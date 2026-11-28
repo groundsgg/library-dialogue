@@ -9,6 +9,7 @@ import gg.grounds.dialogue.core.port.ActionHandler.*
 import gg.grounds.dialogue.core.port.HostBindings
 import gg.grounds.dialogue.core.text.LocaleContext
 import gg.grounds.dialogue.core.validation.HostCatalog
+import java.nio.charset.StandardCharsets
 import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
@@ -43,7 +44,7 @@ internal class DialogueActionsTest {
             )
     }
 
-    private fun rig(jobs: Jobs): TestRig {
+    private fun rig(jobs: ActionHandler): TestRig {
         val definition =
             DialogueBuilder.dialogue("demo:actions")
                 .locales("en", "en", "de")
@@ -167,6 +168,80 @@ internal class DialogueActionsTest {
             rig.scheduler.drain()
             assertEquals(path, handle.snapshot().nodeId())
             assertEquals(1, jobs.executes)
+            val reference = checkNotNull(jobs.request.reference())
+            assertEquals("demo:accept", jobs.request.key())
+            assertEquals(emptyMap<String, Any>(), jobs.request.arguments())
+            assertTrue(jobs.request.durable())
+            assertEquals("player-a", reference.audienceId)
+            assertEquals(1L, reference.hostGeneration)
+            assertEquals(handle.snapshot().sessionId(), reference.sessionId)
+            assertEquals(2L, reference.nodeVisitId)
+            assertEquals(
+                UUID.nameUUIDFromBytes(
+                    "${reference.sessionId}:action:2".toByteArray(StandardCharsets.UTF_8)
+                ),
+                reference.requestId,
+            )
+            handle.stop(DialogueEndReason.DISCONNECTED)
+            rig.scheduler.drain()
+            assertEquals(
+                if (result == ActionResult.UNCERTAIN) listOf(reference) else emptyList(),
+                TestRig.done(handle.completion()).pendingActions(),
+            )
+        }
+    }
+
+    @Test
+    fun synchronousHandlerFailureAndCancellationPreservePendingReference() {
+        for (mode in listOf("throw", "null", "cancel")) {
+            lateinit var rig: TestRig
+            val requests = mutableListOf<ActionRequest>()
+            val late = CompletableFuture<ActionResult>()
+            val handler =
+                object : ActionHandler {
+                    override fun execute(request: ActionRequest): CompletionStage<ActionResult> {
+                        requests.add(request)
+                        return when (mode) {
+                            "throw" -> throw IllegalStateException("handler failure")
+                            "null" -> CompletableFuture.completedFuture(null)
+                            else -> {
+                                rig.cancellation.cancel(DialogueEndReason.DISCONNECTED)
+                                late
+                            }
+                        }
+                    }
+
+                    override fun reconcile(reference: ActionRef): CompletionStage<ActionStatus> =
+                        CompletableFuture.completedFuture(ActionStatus.PENDING)
+                }
+            rig = rig(handler)
+            val handle = rig.start()
+            handle.submit(DialogueInputTest.confirm(handle, 1))
+            rig.scheduler.drain()
+            handle.submit(DialogueInputTest.confirm(handle, 2))
+            rig.scheduler.drain()
+            assertEquals(1, requests.size, mode)
+            val reference = checkNotNull(requests.single().reference())
+            if (mode != "cancel") {
+                assertEquals("uncertain", handle.snapshot().nodeId(), mode)
+                assertEquals(reference, handle.snapshot().pendingAction(), mode)
+                handle.stop(DialogueEndReason.DISCONNECTED)
+                rig.scheduler.drain()
+            }
+            assertEquals(DialogueView.State.CLOSED, handle.snapshot().state(), mode)
+            val terminal = handle.snapshot()
+            assertEquals(
+                listOf(reference),
+                TestRig.done(handle.completion()).pendingActions(),
+                mode,
+            )
+            assertEquals(DialogueEndReason.DISCONNECTED, TestRig.done(handle.completion()).reason())
+            val frameCount = rig.frames.size
+            late.complete(ActionResult.SUCCESS)
+            rig.scheduler.advance(Duration.ofSeconds(10))
+            assertSame(terminal, handle.snapshot(), mode)
+            assertEquals(frameCount, rig.frames.size, mode)
+            assertEquals(1, requests.size, mode)
         }
     }
 

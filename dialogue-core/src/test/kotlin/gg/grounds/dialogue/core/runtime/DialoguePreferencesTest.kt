@@ -26,6 +26,31 @@ internal class DialoguePreferencesTest {
     }
 
     @Test
+    fun acceptedDelayChangeKeepsPartialProgressAndUsesNewCadence() {
+        val rig = TestRig()
+        val handle = rig.start()
+        rig.scheduler.advanceBatched(Duration.ofMillis(123))
+        assertEquals(3, handle.snapshot().revealedGraphemes())
+        val visit = handle.snapshot().nodeVisitId()
+        val updated =
+            handle.updatePreferences(
+                PresentationPreferences("hud", Duration.ofMillis(70), false, emptyMap())
+            )
+        rig.scheduler.drain()
+        TestRig.done(updated)
+        assertEquals(3, handle.snapshot().revealedGraphemes())
+        assertEquals(visit, handle.snapshot().nodeVisitId())
+        rig.scheduler.advance(Duration.ofMillis(69))
+        assertEquals(3, handle.snapshot().revealedGraphemes())
+        rig.scheduler.advance(Duration.ofMillis(1))
+        assertEquals(4, handle.snapshot().revealedGraphemes())
+        assertEquals(DialogueView.State.REVEALING, handle.snapshot().state())
+        rig.scheduler.advance(Duration.ofSeconds(1))
+        assertEquals(handle.snapshot().totalGraphemes(), handle.snapshot().revealedGraphemes())
+        assertEquals(DialogueView.State.WAITING_FOR_INPUT, handle.snapshot().state())
+    }
+
+    @Test
     fun unknownTimedOutHandoffStopsInsteadOfRestoringAnUncertainSurface() {
         val rig = TestRig()
         val renderer = DialogueRenderer {

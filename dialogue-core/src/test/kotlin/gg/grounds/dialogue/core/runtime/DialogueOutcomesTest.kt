@@ -10,10 +10,13 @@ import gg.grounds.dialogue.core.port.HostBindings
 import gg.grounds.dialogue.core.port.OutcomeSink
 import gg.grounds.dialogue.core.text.LocaleContext
 import gg.grounds.dialogue.core.validation.HostCatalog
+import java.nio.charset.StandardCharsets
+import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -70,6 +73,21 @@ internal class DialogueOutcomesTest {
         rig.scheduler.drain()
         assertEquals(2, events.size)
         assertNotEquals(events[0].eventId, events[1].eventId)
+        for ((index, event) in events.withIndex()) {
+            assertEquals("demo:explained", event.milestone)
+            assertEquals(Delivery.LOCAL, event.delivery)
+            assertEquals("player-a", event.audienceId)
+            assertEquals(1L, event.hostGeneration)
+            assertEquals(handle.snapshot().sessionId(), event.sessionId)
+            assertEquals(2L + index * 2, event.nodeVisitId)
+            assertEquals(
+                UUID.nameUUIDFromBytes(
+                    "${event.sessionId}:outcome:${event.nodeVisitId}"
+                        .toByteArray(StandardCharsets.UTF_8)
+                ),
+                event.eventId,
+            )
+        }
     }
 
     @Test
@@ -119,6 +137,71 @@ internal class DialogueOutcomesTest {
                 rig.scheduler.drain()
                 assertEquals("ack", handle.snapshot().nodeId())
             }
+        }
+    }
+
+    @Test
+    fun failedNullAndLateDeliveryCannotAdvanceAgain() {
+        val definition =
+            DialogueBuilder.dialogue("demo:outcome-failures")
+                .node("start", Message("npc", "hello", null, emptyList(), "milestone"))
+                .node(
+                    "milestone",
+                    Outcome("demo:explained", Delivery.LOCAL, "ack", "unavailable", "uncertain"),
+                )
+                .node("ack", Message("npc", "bye", null, emptyList(), "end"))
+                .node("unavailable", Message("npc", "hello", null, emptyList(), "end"))
+                .node("uncertain", Message("npc", "hello", null, emptyList(), "end"))
+                .node("end", End("completed"))
+                .build()
+        for (mode in listOf("throw", "null", "timeout", "stop")) {
+            val rig = TestRig(definition, catalogue(false))
+            val events = mutableListOf<OutcomeSink.OutcomeEvent>()
+            val late = CompletableFuture<OutcomeSink.OutcomeResult>()
+            rig.bindings =
+                HostBindings(
+                    "events",
+                    emptyMap(),
+                    emptyMap(),
+                    { event ->
+                        events.add(event)
+                        when (mode) {
+                            "throw" -> throw IllegalStateException("sink failure")
+                            "null" -> CompletableFuture.completedFuture(null)
+                            else -> late
+                        }
+                    },
+                    rig.bindings.texts(),
+                    rig.bindings.renderer(),
+                    null,
+                    emptySet(),
+                )
+            val handle = rig.start()
+            handle.submit(DialogueInputTest.confirm(handle, 1))
+            rig.scheduler.drain()
+            handle.submit(DialogueInputTest.confirm(handle, 2))
+            rig.scheduler.drain()
+            assertEquals(1, events.size, mode)
+            if (mode == "timeout") rig.scheduler.advance(Duration.ofSeconds(10))
+            if (mode != "stop") {
+                assertEquals("uncertain", handle.snapshot().nodeId(), mode)
+                val uncertainVisit = handle.snapshot().nodeVisitId()
+                late.complete(OutcomeSink.OutcomeResult.ACKNOWLEDGED)
+                rig.scheduler.drain()
+                assertEquals("uncertain", handle.snapshot().nodeId(), mode)
+                assertEquals(uncertainVisit, handle.snapshot().nodeVisitId(), mode)
+            }
+            handle.stop(DialogueEndReason.DISCONNECTED)
+            rig.scheduler.drain()
+            val terminal = handle.snapshot()
+            val frameCount = rig.frames.size
+            assertEquals(DialogueView.State.CLOSED, terminal.state(), mode)
+            late.complete(OutcomeSink.OutcomeResult.ACKNOWLEDGED)
+            rig.scheduler.advance(Duration.ofSeconds(10))
+            assertSame(terminal, handle.snapshot(), mode)
+            assertEquals(frameCount, rig.frames.size, mode)
+            assertTrue(TestRig.done(handle.completion()).pendingActions().isEmpty(), mode)
+            assertEquals(1, events.size, mode)
         }
     }
 
