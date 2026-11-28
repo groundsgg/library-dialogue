@@ -352,10 +352,31 @@ private constructor(
         private var settled = false
         private var applyingIntents = false
         private var running: DialogueHandle? = null
-        private var pendingLocale: LocaleContext? = null
+
+        private class LocaleIntent(
+            val locale: LocaleContext,
+            val observer: CompletableFuture<RefreshResult>,
+        )
+
+        private var pendingLocale: LocaleIntent? = null
+        private var startupDecision: DialogueStartResult? = null
         private var pendingPreferences: PresentationPreferences? = null
         private var localeRevision = request.locale.revision()
         private val intentWaiters = ArrayList<CompletableFuture<Void>>()
+        private val preferenceObservers = HashSet<CompletableFuture<Void>>()
+        private val localeObservers = HashSet<CompletableFuture<RefreshResult>>()
+
+        private fun observerCount() = preferenceObservers.size + localeObservers.size
+
+        private fun publishDecision(value: DialogueStartResult) {
+            val selected =
+                synchronized(lock) {
+                    if (startupDecision == null) startupDecision = value
+                    checkNotNull(startupDecision)
+                }
+            result.complete(selected)
+        }
+
         var predecessor: CompletionStage<Void> = CompletableFuture.completedFuture(null)
 
         fun cancelled(): Boolean = cancelReason.get() != null || token.isCancelled() || close.isDone
@@ -379,7 +400,7 @@ private constructor(
 
         fun ready(value: DialogueStartResult) {
             if (value !is DialogueStartResult.Started) {
-                result.complete(value)
+                publishDecision(value)
                 return
             }
             synchronized(lock) {
@@ -397,38 +418,45 @@ private constructor(
                 if (settled || cancelled()) {
                     return CompletableFuture.failedFuture(CancellationException("Dialogue ended"))
                 }
-                if (intentWaiters.size >= 256) {
+                if (observerCount() >= 256) {
                     return CompletableFuture.failedFuture(IllegalStateException("INTENT_LIMIT"))
                 }
                 pendingPreferences = preferences
                 intentWaiters.add(observer)
+                preferenceObservers.add(observer)
             }
             applyIntents()
             return observer.minimalCompletionStage()
         }
 
         override fun refreshLocale(locale: LocaleContext): CompletionStage<RefreshResult> {
-            val observer = CompletableFuture<Void>()
-            synchronized(lock) {
-                if (settled || cancelled())
-                    return CompletableFuture.completedFuture(RefreshResult.ENDED)
-                if (locale.revision() <= localeRevision)
-                    return CompletableFuture.completedFuture(RefreshResult.STALE)
-                if (intentWaiters.size >= 256) {
-                    return CompletableFuture.failedFuture(IllegalStateException("INTENT_LIMIT"))
+            val observer = CompletableFuture<RefreshResult>()
+            val superseded =
+                synchronized(lock) {
+                    if (settled || cancelled())
+                        return CompletableFuture.completedFuture(RefreshResult.ENDED)
+                    if (locale.revision() <= localeRevision)
+                        return CompletableFuture.completedFuture(RefreshResult.STALE)
+                    val previous = pendingLocale
+                    if (observerCount() >= 256 && previous == null)
+                        return CompletableFuture.failedFuture(IllegalStateException("INTENT_LIMIT"))
+                    // Retire the old owner before completion callbacks can reenter admission.
+                    previous?.let { localeObservers.remove(it.observer) }
+                    localeRevision = locale.revision()
+                    pendingLocale = LocaleIntent(locale, observer)
+                    localeObservers.add(observer)
+                    previous
                 }
-                localeRevision = locale.revision()
-                pendingLocale = locale
-                intentWaiters.add(observer)
-            }
+            superseded?.observer?.complete(RefreshResult.STALE)
             applyIntents()
-            return observer.thenApply { RefreshResult.UPDATED }.minimalCompletionStage()
+            return observer.minimalCompletionStage()
         }
 
         private fun applyIntents() {
-            val locale: LocaleContext?
+            val locale: LocaleIntent?
             val preferences: PresentationPreferences?
             val observers: List<CompletableFuture<Void>>
+            var publish: DialogueStartResult? = null
             val owner =
                 synchronized(lock) {
                     val handle = running
@@ -439,27 +467,77 @@ private constructor(
                     pendingPreferences = null
                     observers = intentWaiters.toList()
                     intentWaiters.clear()
-                    applyingIntents = observers.isNotEmpty()
+                    applyingIntents = locale != null || observers.isNotEmpty()
+                    if (!applyingIntents && startupDecision == null) {
+                        // Admission and cancellation share this one-time publication decision.
+                        startupDecision = DialogueStartResult.Started(handle)
+                        publish = startupDecision
+                    }
                     handle
                 }
-            if (observers.isEmpty()) {
-                result.complete(DialogueStartResult.Started(owner))
-                return
-            }
-            var work: CompletionStage<*> =
-                if (locale == null) CompletableFuture.completedFuture(null)
-                else owner.refreshLocale(locale)
-            if (preferences != null)
-                work = work.thenCompose { owner.updatePreferences(preferences) }
-            work.whenComplete { _, error ->
-                synchronized(lock) { applyingIntents = false }
-                if (error != null) {
-                    observers.forEach { it.completeExceptionally(error) }
-                    cancel(DialogueEndReason.FAILED)
-                } else {
-                    observers.forEach { it.complete(null) }
-                    applyIntents()
+            publish?.let { result.complete(it) }
+            if (locale == null && observers.isEmpty()) return
+            var work: CompletionStage<RefreshResult?> =
+                try {
+                    if (locale == null) CompletableFuture.completedFuture(null)
+                    else
+                        owner
+                            .refreshLocale(locale.locale)
+                            .whenComplete { outcome, error ->
+                                val terminal: Boolean
+                                val owned =
+                                    synchronized(lock) {
+                                        terminal = settled || cancelled()
+                                        localeObservers.remove(locale.observer)
+                                    }
+                                if (owned) {
+                                    if (terminal) locale.observer.complete(RefreshResult.ENDED)
+                                    else if (error != null)
+                                        locale.observer.completeExceptionally(error)
+                                    else locale.observer.complete(checkNotNull(outcome))
+                                }
+                            }
+                            .thenApply { it }
+                } catch (error: Throwable) {
+                    CompletableFuture.failedFuture(error)
                 }
+            if (preferences != null)
+                work = work.thenCompose { outcome ->
+                    if (outcome == RefreshResult.ENDED) CompletableFuture.completedFuture(outcome)
+                    else owner.updatePreferences(preferences).thenApply { outcome }
+                }
+            work.whenComplete { outcome, error ->
+                var rejectStartup = false
+                val terminal: Boolean
+                val ownedPreferences: List<CompletableFuture<Void>>
+                synchronized(lock) {
+                    terminal = settled || cancelled()
+                    // Keep failed/ended batches fenced until their established terminal cleanup.
+                    applyingIntents = terminal || error != null || outcome == RefreshResult.ENDED
+                    if (!terminal && error != null)
+                        cancelReason.compareAndSet(null, DialogueEndReason.FAILED)
+                    ownedPreferences = observers.filter { preferenceObservers.remove(it) }
+                    if (
+                        !terminal &&
+                            startupDecision == null &&
+                            outcome == RefreshResult.STALE &&
+                            pendingLocale == null
+                    ) {
+                        startupDecision = DialogueStartResult.Rejected("START_FAILED", emptyList())
+                        cancelReason.compareAndSet(null, DialogueEndReason.FAILED)
+                        rejectStartup = true
+                    }
+                }
+                ownedPreferences.forEach {
+                    if (terminal || outcome == RefreshResult.ENDED)
+                        it.completeExceptionally(CancellationException("Dialogue ended"))
+                    else if (error != null) it.completeExceptionally(error) else it.complete(null)
+                }
+                if (rejectStartup) {
+                    publishDecision(DialogueStartResult.Rejected("START_FAILED", emptyList()))
+                    cancel(DialogueEndReason.FAILED)
+                } else if (error != null && !terminal) cancel(DialogueEndReason.FAILED)
+                else if (!terminal && outcome != RefreshResult.ENDED) applyIntents()
             }
         }
 
@@ -484,7 +562,7 @@ private constructor(
         }
 
         fun reject(code: String, cleanupError: Throwable?) {
-            result.complete(DialogueStartResult.Rejected(code, emptyList()))
+            publishDecision(DialogueStartResult.Rejected(code, emptyList()))
             val current = synchronized(lock) { session }
             if (current != null) {
                 current.cancel(DialogueEndReason.FAILED)
@@ -497,6 +575,8 @@ private constructor(
 
         fun settled(source: MinestomDialogueSession?, cleanupError: Throwable?) {
             val abandoned: List<CompletableFuture<Void>>
+            val abandonedLocales: List<CompletableFuture<RefreshResult>>
+            val decision: DialogueStartResult
             val callback =
                 synchronized(lock) {
                     if (settled) return
@@ -506,17 +586,23 @@ private constructor(
                     running = null
                     pendingLocale = null
                     pendingPreferences = null
-                    abandoned = intentWaiters.toList()
+                    abandoned = preferenceObservers.toList()
+                    abandonedLocales = localeObservers.toList()
+                    preferenceObservers.clear()
+                    localeObservers.clear()
                     intentWaiters.clear()
+                    if (startupDecision == null) {
+                        val code =
+                            if (cleanupError != null) "CLEANUP_FAILED"
+                            else token.reason()?.name ?: "START_FAILED"
+                        startupDecision = DialogueStartResult.Rejected(code, emptyList())
+                    }
+                    decision = checkNotNull(startupDecision)
                     finished.also { finished = null }
                 }
+            abandonedLocales.forEach { it.complete(RefreshResult.ENDED) }
             abandoned.forEach { it.completeExceptionally(CancellationException("Dialogue ended")) }
-            if (!result.isDone) {
-                val code =
-                    if (cleanupError != null) "CLEANUP_FAILED"
-                    else token.reason()?.name ?: "START_FAILED"
-                result.complete(DialogueStartResult.Rejected(code, emptyList()))
-            }
+            result.complete(decision)
             callback?.invoke(this, if (cleanupError == null) null else source)
             status =
                 PresentationStatus(

@@ -236,3 +236,9 @@ requires its selected actual frame ACK, while a selected invalid page is `STALE`
 after that ACK. Already-stale target/view admission is still denied, and queued
 work keeps the existing absolute deadline. A failed intent cannot be applied
 later by an unrelated refresh.
+
+## Locale completion and malformed stamped input
+
+Await `refreshLocale` when a caller needs confirmation of the explicit corrected publication. Its snapshot can show the accepted locale before completion. `UPDATED` now waits for that operation's bounded renderer acknowledgement; same-locale progression and renderer coalescing remain valid. Superseded/outdated requests return `STALE`, a winning stop returns `ENDED`, and current replacement errors remain exceptional. Native tickets preserve these typed outcomes, including nonfatal stale updates after startup. Locale-only startup waits for corrected output even without a following preference update.
+
+Select/Confirm constructors keep nullable stamps and choice IDs. An active session now rejects a missing stamp nonfatally as `INVALID` without consuming an impulse or changing the view. Queue admission can return `BUSY` first, and inactive owners return `ENDED`. Continue/reveal with a valid stamp and null choice ID is unchanged. No schema or public signature migration is required for these semantic corrections.

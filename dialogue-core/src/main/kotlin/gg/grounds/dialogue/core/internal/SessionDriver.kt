@@ -72,7 +72,47 @@ class SessionDriver(
     private var locale = effectiveLocale(start!!.locale())
     private var preferences = start!!.preferences()
     private var revealTimer: DialogueScheduler.ScheduledTask? = null
-    private var localePending: CompletableFuture<RefreshResult>? = null
+
+    private class LocaleRefresh(val revision: Long, val result: CompletableFuture<RefreshResult>) {
+        var published = false
+    }
+
+    private var localePending: LocaleRefresh? = null
+
+    private fun settleLocale(
+        request: LocaleRefresh,
+        value: RefreshResult?,
+        error: Throwable? = null,
+    ) {
+        if (localePending !== request) return
+        localePending = null
+        if (error != null) request.result.completeExceptionally(error)
+        else request.result.complete(checkNotNull(value))
+    }
+
+    private fun discardUnpublishedLocale(request: LocaleRefresh?) {
+        if (request != null && !request.published)
+            settleLocale(request, if (active()) RefreshResult.STALE else RefreshResult.ENDED)
+    }
+
+    private fun publishLocale(request: LocaleRefresh) {
+        if (localePending !== request) return
+        val frame = view
+        request.published = true
+        // publish completes its bounded acknowledgement on this owner queue, before fail().
+        publish().whenComplete { _, error ->
+            if (localePending !== request || locale.revision() != request.revision)
+                return@whenComplete
+            if (!active()) settleLocale(request, RefreshResult.ENDED)
+            else if (error == null) settleLocale(request, RefreshResult.UPDATED)
+            else if (
+                frame.renderRevision() != renderRevision ||
+                    frame.stateRevision() != view.stateRevision()
+            )
+                settleLocale(request, RefreshResult.STALE)
+            else settleLocale(request, null, error)
+        }
+    }
 
     init {
         setView(State.PREPARING, "", "", emptyList(), null, 0, HintPhase.BUSY, "")
@@ -359,6 +399,7 @@ class SessionDriver(
 
     private fun enter(target: String) {
         if (!active()) return
+        discardUnpublishedLocale(localePending)
         cancelReveal()
         nodeId = target
         visit++
@@ -593,7 +634,7 @@ class SessionDriver(
     private fun resolveMessage(
         revealAll: Boolean,
         cue: Boolean,
-        refresh: CompletableFuture<RefreshResult>?,
+        refresh: LocaleRefresh?,
     ) {
         val m = current() as? Message ?: return
         if (!active()) return
@@ -628,15 +669,20 @@ class SessionDriver(
             CompletableFuture.allOf(*requests.map { it.toCompletableFuture() }.toTypedArray()),
             options.budgets.text,
         ) { _, error ->
-            if (!active() || visit != nodeVisit || textGeneration != generation) return@await
+            if (!active() || visit != nodeVisit || textGeneration != generation) {
+                discardUnpublishedLocale(refresh)
+                return@await
+            }
             if (error != null) {
                 fail("TEXT_UNAVAILABLE")
                 return@await
             }
             val resolved = requests.map { it.toCompletableFuture().join() }
             observeBounded(choices(m, resolved.subList(2, resolved.size))) { offers, choiceError ->
-                if (!active() || visit != nodeVisit || textGeneration != generation)
+                if (!active() || visit != nodeVisit || textGeneration != generation) {
+                    discardUnpublishedLocale(refresh)
                     return@observeBounded
+                }
                 if (choiceError != null || offers == null) {
                     fail("CHOICES_UNAVAILABLE")
                     return@observeBounded
@@ -688,12 +734,8 @@ class SessionDriver(
                             fail("ACTOR_CUE_FAILED")
                     }
                 }
-                publish()
+                if (refresh != null) publishLocale(refresh) else publish()
                 if (!immediate) scheduleReveal()
-                if (refresh != null) {
-                    refresh.complete(RefreshResult.UPDATED)
-                    if (localePending === refresh) localePending = null
-                }
             }
         }
     }
@@ -798,10 +840,12 @@ class SessionDriver(
             return
         }
         val stamp =
-            checkNotNull(
-                if (input is DialogueInput.Select) input.stamp
-                else (input as DialogueInput.Confirm).stamp
-            )
+            if (input is DialogueInput.Select) input.stamp
+            else (input as DialogueInput.Confirm).stamp
+        if (stamp == null) {
+            result.complete(InputResult.INVALID)
+            return
+        }
         if (
             id != stamp.sessionId ||
                 stamp.renderRevision != renderRevision ||
@@ -1026,12 +1070,13 @@ class SessionDriver(
                 return@execute
             }
             invalidateTyping()
-            localePending?.complete(RefreshResult.STALE)
-            localePending = result
+            localePending?.let { settleLocale(it, RefreshResult.STALE) }
+            val refresh = LocaleRefresh(requested.revision(), result)
+            localePending = refresh
             locale = effectiveLocale(requested)
             renderRevision++
             cancelReveal()
-            if (current() is Message) resolveMessage(true, false, result)
+            if (current() is Message) resolveMessage(true, false, refresh)
             else {
                 setView(
                     view.state(),
@@ -1043,9 +1088,7 @@ class SessionDriver(
                     view.hint(),
                     view.notice(),
                 )
-                publish()
-                result.complete(RefreshResult.UPDATED)
-                localePending = null
+                publishLocale(refresh)
             }
         }
         return result.minimalCompletionStage()
@@ -1167,6 +1210,7 @@ class SessionDriver(
         if (closing) return
         closing = true
         invalidateTyping()
+        localePending?.let { settleLocale(it, RefreshResult.ENDED) }
         val e = CancellationException("Session closing")
         renderAcknowledgements.forEach { it.completeExceptionally(e) }
         renderAcknowledgements.clear()
@@ -1175,8 +1219,6 @@ class SessionDriver(
         waits.forEach { it.cancel() }
         waits.clear()
         cancelReveal()
-        localePending?.complete(RefreshResult.ENDED)
-        localePending = null
         pendingConfirm?.complete(InputResult.ENDED)
         pendingConfirm = null
         confirming = false

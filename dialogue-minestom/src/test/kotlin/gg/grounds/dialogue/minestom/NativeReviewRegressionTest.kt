@@ -283,6 +283,314 @@ class NativeReviewRegressionTest {
     }
 
     @Test
+    fun localeOnlyStartupWaitsForDistinctCorrectionWrite(env: Env) {
+        F(env, 2).use { f ->
+            val initial = CompletableFuture<Void>()
+            f.write.set(initial)
+            val ticket = f.start("hud", false)
+            assertTrue(env.tickWhile({ f.pendingWrites.get() < 1 }, Duration.ofSeconds(2)))
+            val correction = CompletableFuture<Void>()
+            val locale = ticket.refreshLocale(LocaleContext("de", 1, "en"))
+            f.write.set(correction)
+            initial.complete(null)
+            assertTrue(env.tickWhile({ f.pendingWrites.get() < 2 }, Duration.ofSeconds(2)))
+            assertFalse(ticket.result().toCompletableFuture().isDone)
+            assertFalse(locale.toCompletableFuture().isDone)
+            correction.complete(null)
+            val h = (done(env, ticket.result()) as DialogueStartResult.Started).handle
+            assertEquals(RefreshResult.UPDATED, done(env, locale))
+            assertEquals("Hallo", h.snapshot().text())
+            assertEquals("hud", ticket.status().effectiveSurface)
+        }
+    }
+
+    @Test
+    fun coalescedUndispatchedLocaleReturnsStale(env: Env) {
+        F(env, 2).use { f ->
+            val initial = CompletableFuture<Void>()
+            f.write.set(initial)
+            val ticket = f.start("hud", false)
+            assertTrue(env.tickWhile({ f.pendingWrites.get() < 1 }, Duration.ofSeconds(2)))
+            val old = ticket.refreshLocale(LocaleContext("de", 1, "en"))
+            val latest = ticket.refreshLocale(LocaleContext("de", 2, "en"))
+            assertEquals(RefreshResult.STALE, TestFuture.done(old))
+            val correction = CompletableFuture<Void>()
+            f.write.set(correction)
+            initial.complete(null)
+            assertTrue(env.tickWhile({ f.pendingWrites.get() < 2 }, Duration.ofSeconds(2)))
+            assertFalse(latest.toCompletableFuture().isDone)
+            correction.complete(null)
+            assertInstanceOf(DialogueStartResult.Started::class.java, done(env, ticket.result()))
+            assertEquals(RefreshResult.UPDATED, done(env, latest))
+        }
+    }
+
+    @Test
+    fun activeTicketPreservesCoreStaleWithoutStoppingSession(env: Env) {
+        F(env, 2).use { f ->
+            val ticket = f.start("hud", false)
+            val h = (done(env, ticket.result()) as DialogueStartResult.Started).handle
+            assertEquals(
+                RefreshResult.UPDATED,
+                done(env, h.refreshLocale(LocaleContext("de", 4, "en"))),
+            )
+            assertEquals(
+                RefreshResult.STALE,
+                done(env, ticket.refreshLocale(LocaleContext("en", 1, "en"))),
+            )
+            assertFalse(h.completion().toCompletableFuture().isDone)
+            assertEquals("de", h.snapshot().localeTag())
+            assertEquals(
+                RefreshResult.UPDATED,
+                done(env, ticket.refreshLocale(LocaleContext("en", 5, "en"))),
+            )
+        }
+    }
+
+    @Test
+    fun intentLimitIncludesInFlightObservers(env: Env) {
+        F(env, 2).use { f ->
+            val ticket = f.start("hud", false)
+            done(env, ticket.result())
+            val held = CompletableFuture<Void>()
+            f.write.set(held)
+            val first = ticket.refreshLocale(LocaleContext("de", 1, "en"))
+            assertTrue(env.tickWhile({ f.pendingWrites.get() < 1 }, Duration.ofSeconds(2)))
+            val preferences = PresentationPreferences("hud", Duration.ZERO, false, emptyMap())
+            val pending = (1..255).map { ticket.updatePreferences(preferences) }
+            val overflow = ticket.updatePreferences(preferences)
+            assertTrue(overflow.toCompletableFuture().isCompletedExceptionally)
+            assertTrue(
+                assertThrows(CompletionException::class.java) {
+                        overflow.toCompletableFuture().join()
+                    }
+                    .cause!!
+                    .message!!
+                    .contains("INTENT_LIMIT")
+            )
+            val reentry = first.thenApply {
+                CompletableFuture.supplyAsync { ticket.updatePreferences(preferences) }
+                    .get(1, TimeUnit.SECONDS)
+            }
+            held.complete(null)
+            assertEquals(RefreshResult.UPDATED, done(env, first))
+            val admitted = done(env, reentry)
+            assertFalse(admitted.toCompletableFuture().isCompletedExceptionally)
+            pending.forEach { done(env, it) }
+            done(env, admitted)
+            done(env, ticket.updatePreferences(preferences))
+        }
+    }
+
+    @Test
+    fun failedOrClosedLocaleOnlyStartupNeverPublishesStarted(env: Env) {
+        for (close in listOf(false, true)) {
+            F(env, 2).use { f ->
+                val initial = CompletableFuture<Void>()
+                f.write.set(initial)
+                val ticket = f.start("hud", false)
+                assertTrue(env.tickWhile({ f.pendingWrites.get() < 1 }, Duration.ofSeconds(2)))
+                val locale = ticket.refreshLocale(LocaleContext("de", 1, "en"))
+                val correction = CompletableFuture<Void>()
+                f.write.set(correction)
+                initial.complete(null)
+                assertTrue(env.tickWhile({ f.pendingWrites.get() < 2 }, Duration.ofSeconds(2)))
+                assertFalse(ticket.result().toCompletableFuture().isDone)
+                f.write.set(CompletableFuture.completedFuture(null))
+                if (close) {
+                    ticket.cancel(DialogueEndReason.HOST_CLOSED)
+                    correction.complete(null)
+                } else correction.completeExceptionally(IllegalStateException("correction write"))
+                assertInstanceOf(
+                    DialogueStartResult.Rejected::class.java,
+                    done(env, ticket.result()),
+                )
+                assertTrue(
+                    env.tickWhile({ !locale.toCompletableFuture().isDone }, Duration.ofSeconds(2))
+                )
+                if (close) assertEquals(RefreshResult.ENDED, locale.toCompletableFuture().join())
+                else
+                    assertTrue(
+                        locale.toCompletableFuture().isCompletedExceptionally ||
+                            locale.toCompletableFuture().join() == RefreshResult.ENDED
+                    )
+                correction.complete(null)
+                assertInstanceOf(
+                    DialogueStartResult.Rejected::class.java,
+                    ticket.result().toCompletableFuture().join(),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun supersededObserverCallbackSeesReleasedCapacityAndCanReenter(env: Env) {
+        F(env, 2).use { f ->
+            val initial = CompletableFuture<Void>()
+            f.write.set(initial)
+            val ticket = f.start("hud", false)
+            assertTrue(env.tickWhile({ f.pendingWrites.get() < 1 }, Duration.ofSeconds(2)))
+            val locale = ticket.refreshLocale(LocaleContext("de", 1, "en"))
+            val preferences = PresentationPreferences("hud", Duration.ZERO, false, emptyMap())
+            val queued = (1..255).map { ticket.updatePreferences(preferences) }
+            val callback = locale.thenApply {
+                assertEquals(RefreshResult.STALE, it)
+                // The replacement occupies the retired locale slot, so admission remains bounded.
+                CompletableFuture.supplyAsync { ticket.updatePreferences(preferences) }
+                    .get(1, TimeUnit.SECONDS)
+            }
+            val latest = ticket.refreshLocale(LocaleContext("de", 2, "en"))
+            assertTrue(TestFuture.done(callback).toCompletableFuture().isCompletedExceptionally)
+            f.write.set(CompletableFuture.completedFuture(null))
+            initial.complete(null)
+            done(env, ticket.result())
+            assertEquals(RefreshResult.UPDATED, done(env, latest))
+            queued.forEach { done(env, it) }
+            done(env, ticket.updatePreferences(preferences))
+        }
+    }
+
+    @Test
+    fun intentCallbackMayAdmitNextLocaleBeforeStartupDecision(env: Env) {
+        F(env, 2).use { f ->
+            val initial = CompletableFuture<Void>()
+            f.write.set(initial)
+            val ticket = f.start("hud", false)
+            assertTrue(env.tickWhile({ f.pendingWrites.get() < 1 }, Duration.ofSeconds(2)))
+            val first = ticket.refreshLocale(LocaleContext("de", 1, "en"))
+            val next = first.thenApply {
+                assertFalse(ticket.result().toCompletableFuture().isDone)
+                CompletableFuture.supplyAsync { ticket.refreshLocale(LocaleContext("en", 2, "en")) }
+                    .get(1, TimeUnit.SECONDS)
+            }
+            f.write.set(CompletableFuture.completedFuture(null))
+            initial.complete(null)
+            val h = (done(env, ticket.result()) as DialogueStartResult.Started).handle
+            assertEquals(RefreshResult.UPDATED, done(env, done(env, next)))
+            assertEquals("en", h.snapshot().localeTag())
+        }
+    }
+
+    @Test
+    fun combinedPreferenceFailureDoesNotEraseStaleCoreLocale(env: Env) {
+        val f = F(env, 2)
+        try {
+            val ticket = f.start("hud", false)
+            val h = (done(env, ticket.result()) as DialogueStartResult.Started).handle
+            val held = CompletableFuture<Void>()
+            f.write.set(held)
+            val first = ticket.refreshLocale(LocaleContext("de", 1, "en"))
+            assertTrue(env.tickWhile({ f.pendingWrites.get() < 1 }, Duration.ofSeconds(2)))
+            val queued = ticket.refreshLocale(LocaleContext("de", 2, "en"))
+            val preferences =
+                ticket.updatePreferences(
+                    PresentationPreferences("missing", Duration.ZERO, false, emptyMap())
+                )
+            f.write.set(CompletableFuture.completedFuture(null))
+            h.refreshLocale(LocaleContext("en", 3, "en"))
+            assertEquals(RefreshResult.STALE, done(env, first))
+            assertTrue(
+                env.tickWhile({ !queued.toCompletableFuture().isDone }, Duration.ofSeconds(2))
+            )
+            assertEquals(RefreshResult.STALE, queued.toCompletableFuture().join())
+            assertTrue(preferences.toCompletableFuture().isCompletedExceptionally)
+            held.complete(null)
+        } finally {
+            f.write.set(CompletableFuture.completedFuture(null))
+            val close = f.host.closeAsync()
+            assertTrue(
+                env.tickWhile({ !close.toCompletableFuture().isDone }, Duration.ofSeconds(2))
+            )
+        }
+    }
+
+    @Test
+    fun resultCallbackAdmitsActiveLocaleAfterStartupDecision(env: Env) {
+        F(env, 2).use { f ->
+            val initial = CompletableFuture<Void>()
+            f.write.set(initial)
+            val ticket = f.start("hud", false)
+            val callback =
+                ticket.result().thenApply {
+                    assertInstanceOf(DialogueStartResult.Started::class.java, it)
+                    CompletableFuture.supplyAsync {
+                            ticket.refreshLocale(LocaleContext("de", 1, "en"))
+                        }
+                        .get(1, TimeUnit.SECONDS)
+                }
+            f.write.set(CompletableFuture.completedFuture(null))
+            initial.complete(null)
+            assertEquals(RefreshResult.UPDATED, done(env, done(env, callback)))
+            val h = (done(env, ticket.result()) as DialogueStartResult.Started).handle
+            assertEquals("de", h.snapshot().localeTag())
+            assertFalse(h.completion().toCompletableFuture().isDone)
+        }
+    }
+
+    @Test
+    fun failedStartupBatchFencesDelayedAdmissionBeforeObserverCallbacks(env: Env) {
+        val f = F(env, 2)
+        val release = java.util.concurrent.CountDownLatch(1)
+        try {
+            val initial = CompletableFuture<Void>()
+            f.write.set(initial)
+            val ticket = f.start("hud", false)
+            assertTrue(env.tickWhile({ f.pendingWrites.get() < 1 }, Duration.ofSeconds(2)))
+            val first = ticket.refreshLocale(LocaleContext("de", 1, "en"))
+            val preferences =
+                ticket.updatePreferences(
+                    PresentationPreferences("missing", Duration.ZERO, false, emptyMap())
+                )
+            val entered = java.util.concurrent.CountDownLatch(1)
+            val blocked = first.thenAccept {
+                assertEquals(RefreshResult.STALE, it)
+                entered.countDown()
+                assertTrue(release.await(2, TimeUnit.SECONDS))
+            }
+            val delayed = CompletableFuture.supplyAsync {
+                ticket.refreshLocale(LocaleContext("de", 2, "en"))
+            }
+            assertTrue(entered.await(1, TimeUnit.SECONDS))
+            val observed = AtomicReference<DialogueStartResult?>()
+            val callback = CompletableFuture<Void>()
+            preferences.whenComplete { _, error ->
+                try {
+                    assertNotNull(error)
+                    release.countDown()
+                    delayed.get(1, TimeUnit.SECONDS)
+                    observed.set(ticket.result().toCompletableFuture().getNow(null))
+                    callback.complete(null)
+                } catch (failure: Throwable) {
+                    callback.completeExceptionally(failure)
+                }
+            }
+            f.write.set(CompletableFuture.completedFuture(null))
+            initial.complete(null)
+            done(env, callback)
+            assertFalse(
+                observed.get() is DialogueStartResult.Started,
+                "Failed startup cannot publish Started through a delayed accepted intent",
+            )
+            TestFuture.done(blocked)
+            assertInstanceOf(DialogueStartResult.Rejected::class.java, done(env, ticket.result()))
+        } finally {
+            release.countDown()
+            f.write.set(CompletableFuture.completedFuture(null))
+            val close = f.host.closeAsync()
+            assertTrue(
+                env.tickWhile({ !close.toCompletableFuture().isDone }, Duration.ofSeconds(2))
+            )
+        }
+    }
+
+    private object TestFuture {
+        fun <T> done(stage: CompletionStage<T>): T {
+            assertTrue(stage.toCompletableFuture().isDone)
+            return stage.toCompletableFuture().join()
+        }
+    }
+
+    @Test
     fun cancelledNativeCandidateRetainsWorkingHudInput(env: Env) {
         F(env, 2).use { fixture ->
             val ticket = fixture.start("hud", false)
