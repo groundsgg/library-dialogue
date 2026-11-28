@@ -1,6 +1,6 @@
 package gg.grounds.dialogue.core.runtime
 
-enum class DialogueEndReason {
+public enum class DialogueEndReason {
     COMPLETED,
     CANCELLED,
     LOOKED_AWAY,

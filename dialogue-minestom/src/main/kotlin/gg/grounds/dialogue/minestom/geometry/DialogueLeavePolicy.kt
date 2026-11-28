@@ -8,7 +8,7 @@ import java.util.Optional
 /**
  * Independent distance and look timers with angle hysteresis. Clock zero is a valid first sample.
  */
-class DialogueLeavePolicy(private val interaction: Interaction, distanceGrace: Duration) {
+public class DialogueLeavePolicy(private val interaction: Interaction, distanceGrace: Duration) {
     private val distanceDelay = distanceGrace.toNanos()
     private val lookDelay = Duration.ofMillis(interaction.lookAway.exitDelayMs).toNanos()
     private var awaySince: Long? = null
@@ -25,7 +25,13 @@ class DialogueLeavePolicy(private val interaction: Interaction, distanceGrace: D
         }
     }
 
-    fun observe(
+    /**
+     * Samples angle in degrees, distance in blocks and one monotonic nanosecond clock. Updates
+     * independent look/distance timers with configured hysteresis; a visible answer resets
+     * look-away timing. Invalid measurements return HOST_CHANGED, expired timers return their
+     * terminal reason, otherwise empty. This query reports a decision without stopping a session.
+     */
+    public fun observe(
         angle: Double,
         distance: Double,
         onVisibleAnswer: Boolean,

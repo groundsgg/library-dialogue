@@ -5,7 +5,7 @@ import java.util.Collections
 import java.util.HashMap
 import java.util.UUID
 
-class TargetSnapshot(
+public class TargetSnapshot(
     /** Session identity associated with this snapshot. */
     @get:JvmName("sessionId") public val sessionId: UUID,
     /** Render revision associated with the issued targets. */
@@ -28,7 +28,7 @@ class TargetSnapshot(
     public val navigation: Map<WidgetFrame.NavigationDirection, WidgetFrame.NavigationButton> =
         Collections.unmodifiableMap(HashMap(navigation))
 
-    constructor(
+    public constructor(
         sessionId: UUID,
         renderRevision: Long,
         nodeVisitId: Long,
@@ -45,7 +45,7 @@ class TargetSnapshot(
         emptyMap(),
     )
 
-    constructor(
+    public constructor(
         sessionId: UUID,
         renderRevision: Long,
         nodeVisitId: Long,
@@ -80,7 +80,7 @@ class TargetSnapshot(
             "stateRevision=$stateRevision, navigation=$navigation]"
 
     @JvmRecord
-    data class Target(
+    public data class Target(
         val sessionId: UUID,
         val renderRevision: Long,
         val nodeVisitId: Long,

@@ -1,7 +1,7 @@
 package gg.grounds.dialogue.presentation
 
 @JvmRecord
-data class LayoutProfile(
+public data class LayoutProfile(
     val key: String,
     val width: Double,
     val choiceWidth: Double,
@@ -16,7 +16,7 @@ data class LayoutProfile(
     val columnGap: Double,
     val navigationButtons: Boolean,
 ) {
-    constructor(
+    public constructor(
         key: String,
         width: Double,
         choiceWidth: Double,
@@ -45,7 +45,7 @@ data class LayoutProfile(
         false,
     )
 
-    constructor(
+    public constructor(
         key: String,
         width: Double,
         choiceWidth: Double,
@@ -72,7 +72,7 @@ data class LayoutProfile(
         gap,
     )
 
-    constructor(
+    public constructor(
         key: String,
         width: Double,
         choiceWidth: Double,
@@ -97,7 +97,7 @@ data class LayoutProfile(
         Style.PANELS,
     )
 
-    constructor(
+    public constructor(
         key: String,
         width: Double,
         choiceWidth: Double,
@@ -142,32 +142,39 @@ data class LayoutProfile(
         }
     }
 
-    enum class Style {
+    public enum class Style {
         PANELS,
         HUD,
         HUD_SPLIT,
         HUD_CARDS,
     }
 
-    enum class ChoicePlacement {
+    public enum class ChoicePlacement {
         BELOW,
         RIGHT,
         LEFT,
     }
 
-    companion object {
+    public companion object {
+        /** Returns the standard HUD layout in shared font/layout units. */
         @JvmStatic
-        fun hud(): LayoutProfile =
+        public fun hud(): LayoutProfile =
             LayoutProfile("hud", 320.0, 320.0, 12.0, 3, 3, 2, ChoicePlacement.BELOW, 6.0)
 
         /**
          * Compact HUD columns; chrome and optional overflow indicators determine the full bounds.
          */
         @JvmStatic
-        fun compactHud(placement: ChoicePlacement): LayoutProfile = compactHud(placement, Style.HUD)
+        public fun compactHud(placement: ChoicePlacement): LayoutProfile =
+            compactHud(placement, Style.HUD)
 
+        /**
+         * Creates compact HUD geometry for the requested placement and HUD style. The explicit
+         * style overload rejects PANELS; coordinates and column limits remain independent of client
+         * pixels.
+         */
         @JvmStatic
-        fun compactHud(placement: ChoicePlacement, style: Style): LayoutProfile {
+        public fun compactHud(placement: ChoicePlacement, style: Style): LayoutProfile {
             require(style != Style.PANELS) { "HUD style required" }
             val below = placement == ChoicePlacement.BELOW
             return LayoutProfile(
@@ -185,11 +192,14 @@ data class LayoutProfile(
             )
         }
 
-        @JvmStatic fun npc(): LayoutProfile = npc(12.0)
+        /**
+         * Creates the standard NPC panel layout; the no-argument factory uses a 12-unit column gap.
+         */
+        @JvmStatic public fun npc(): LayoutProfile = npc(12.0)
 
         /** Minimum clear column gap; the presenter additionally reserves selection growth. */
         @JvmStatic
-        fun npc(columnGap: Double): LayoutProfile =
+        public fun npc(columnGap: Double): LayoutProfile =
             LayoutProfile(
                 "npc",
                 320.0,

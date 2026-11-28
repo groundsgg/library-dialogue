@@ -6,7 +6,7 @@ import net.minestom.server.instance.Instance
 
 /** Borrowed body anchor. The host does not own the shared NPC or its collision entity. */
 @JvmRecord
-data class MinestomSpeakerBinding(
+public data class MinestomSpeakerBinding(
     val generation: String,
     val instance: Instance,
     val snapshot: Supplier<AnchorSnapshot>,
@@ -16,7 +16,7 @@ data class MinestomSpeakerBinding(
     }
 
     @JvmRecord
-    data class AnchorSnapshot(
+    public data class AnchorSnapshot(
         val feet: Point,
         val bodyYaw: Float,
         val lookOrigin: Point,

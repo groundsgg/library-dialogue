@@ -3,10 +3,10 @@ package gg.grounds.dialogue.core.definition
 import java.math.BigDecimal
 
 /** Safe scalar arguments. They never carry commands or executable formatting. */
-sealed interface ArgumentValue {
-    @JvmRecord data class Text(val value: String) : ArgumentValue
+public sealed interface ArgumentValue {
+    @JvmRecord public data class Text(val value: String) : ArgumentValue
 
-    class Number(value: BigDecimal) : ArgumentValue {
+    public class Number(value: BigDecimal) : ArgumentValue {
         /** Decimal value normalized with BigDecimal.stripTrailingZeros. */
         @get:JvmName("value") public val value: BigDecimal = value.stripTrailingZeros()
 
@@ -20,17 +20,29 @@ sealed interface ArgumentValue {
         override fun toString(): String = "Number[value=$value]"
     }
 
-    @JvmRecord data class Flag(val value: Boolean) : ArgumentValue
+    @JvmRecord public data class Flag(val value: Boolean) : ArgumentValue
 
-    enum class Nil : ArgumentValue {
+    public enum class Nil : ArgumentValue {
         INSTANCE
     }
 
-    companion object {
-        @JvmStatic fun of(value: String): ArgumentValue = Text(value)
+    public companion object {
+        /**
+         * Wraps a scalar as an authoring argument; numeric values use the normalized decimal
+         * variant.
+         */
+        @JvmStatic public fun of(value: String): ArgumentValue = Text(value)
 
-        @JvmStatic fun of(value: Boolean): ArgumentValue = Flag(value)
+        /**
+         * Wraps a scalar as an authoring argument; numeric values use the normalized decimal
+         * variant.
+         */
+        @JvmStatic public fun of(value: Boolean): ArgumentValue = Flag(value)
 
-        @JvmStatic fun of(value: Long): ArgumentValue = Number(BigDecimal.valueOf(value))
+        /**
+         * Wraps a scalar as an authoring argument; numeric values use the normalized decimal
+         * variant.
+         */
+        @JvmStatic public fun of(value: Long): ArgumentValue = Number(BigDecimal.valueOf(value))
     }
 }

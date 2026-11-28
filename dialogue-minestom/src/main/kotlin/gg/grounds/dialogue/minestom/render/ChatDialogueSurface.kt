@@ -26,7 +26,7 @@ import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer
  * independent. Each frame must match its open session before sinks, tokens or targets change. Close
  * retires targets and tokens and waits for outstanding transport acknowledgements.
  */
-class ChatDialogueSurface(
+public class ChatDialogueSurface(
     private val scope: MinestomConnectionScope,
     private val targets: SurfaceInputTargets,
     private val tokens: ChatInputTokens,

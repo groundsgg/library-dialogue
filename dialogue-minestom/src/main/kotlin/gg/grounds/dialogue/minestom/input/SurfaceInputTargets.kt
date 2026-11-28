@@ -9,7 +9,7 @@ import java.util.TreeMap
 import java.util.function.BooleanSupplier
 
 /** Successfully published frames, owned and retired by their exact surface generation. */
-class SurfaceInputTargets {
+public class SurfaceInputTargets {
     @JvmRecord
     private data class Published(
         val state: Long,
@@ -21,7 +21,13 @@ class SurfaceInputTargets {
     private val live: NavigableMap<Long, Published> = TreeMap()
     private var highWater = -1L
 
-    fun publish(
+    /**
+     * Publishes copied targets for an already acknowledged frame and exact surface generation.
+     * Older state/render revisions or retired generations cannot replace newer registry state.
+     * Choices/navigation must be offered by the semantic frame. The optional borrowed validity
+     * predicate is checked by current; publishing itself is not a native frame write.
+     */
+    public fun publish(
         frame: WidgetFrame,
         generation: Long,
         choices: Map<String, WidgetFrame.Rect>,
@@ -29,8 +35,14 @@ class SurfaceInputTargets {
         publish(frame, generation, choices) { true }
     }
 
+    /**
+     * Publishes copied targets for an already acknowledged frame and exact surface generation.
+     * Older state/render revisions or retired generations cannot replace newer registry state.
+     * Choices/navigation must be offered by the semantic frame. The optional borrowed validity
+     * predicate is checked by current; publishing itself is not a native frame write.
+     */
     @Synchronized
-    fun publish(
+    public fun publish(
         frame: WidgetFrame,
         generation: Long,
         choices: Map<String, WidgetFrame.Rect>,
@@ -83,19 +95,32 @@ class SurfaceInputTargets {
         highWater = maxOf(highWater, generation)
     }
 
+    /**
+     * Removes the usable snapshot for this live generation while retaining its revision fence. It
+     * does not retire the generation or automatically revive an older visible presentation.
+     */
     @Synchronized
-    fun invalidateCurrent(generation: Long) {
+    public fun invalidateCurrent(generation: Long) {
         val old = live[generation]
         if (old != null) live[generation] = Published(old.state, old.render, null, old.valid)
     }
 
+    /**
+     * Retires this generation and advances the high-water fence so late publication cannot reopen
+     * it.
+     */
     @Synchronized
-    fun clear(generation: Long) {
+    public fun clear(generation: Long) {
         highWater = maxOf(highWater, generation)
         live.remove(generation)
     }
 
-    fun current(): TargetSnapshot? {
+    /**
+     * Returns the highest live generation's snapshot only while its borrowed validity predicate
+     * holds and its registry entry remains unchanged. The predicate runs outside the registry
+     * monitor; null is stale input even when older output remains visible.
+     */
+    public fun current(): TargetSnapshot? {
         val issued = synchronized(this) { if (live.isEmpty()) null else live.lastEntry().value }
         val snapshot = issued?.snapshot
         if (snapshot == null || !issued.valid.asBoolean) return null

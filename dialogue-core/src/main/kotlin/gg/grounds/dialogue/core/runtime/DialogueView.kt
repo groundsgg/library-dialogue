@@ -4,7 +4,7 @@ import gg.grounds.dialogue.core.port.ActionHandler.ActionRef
 import gg.grounds.dialogue.core.validation.ContentPin
 import java.util.UUID
 
-class DialogueView(
+public class DialogueView(
     /** Identity of the owning session. */
     @get:JvmName("sessionId") public val sessionId: UUID,
     /** Identity of the validated content snapshot. */
@@ -86,7 +86,7 @@ class DialogueView(
     override fun toString(): String =
         "DialogueView[sessionId=$sessionId, contentPin=$contentPin, nodeId=$nodeId, nodeVisitId=$nodeVisitId, state=$state, stateRevision=$stateRevision, renderRevision=$renderRevision, localeTag=$localeTag, speaker=$speaker, text=$text, choices=$choices, selectedChoiceId=$selectedChoiceId, totalGraphemes=$totalGraphemes, revealedGraphemes=$revealedGraphemes, hint=$hint, notice=$notice, pendingAction=$pendingAction]"
 
-    enum class State {
+    public enum class State {
         PREPARING,
         REVEALING,
         WAITING_FOR_INPUT,
@@ -95,7 +95,7 @@ class DialogueView(
         CLOSED,
     }
 
-    enum class HintPhase {
+    public enum class HintPhase {
         REVEAL,
         CHOOSE,
         CONTINUE,
@@ -103,13 +103,13 @@ class DialogueView(
         BUSY,
     }
 
-    enum class Availability {
+    public enum class Availability {
         AVAILABLE,
         UNAVAILABLE,
     }
 
     @JvmRecord
-    data class ChoiceView(
+    public data class ChoiceView(
         val id: String,
         val label: String,
         val availability: Availability,

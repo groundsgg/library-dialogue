@@ -8,8 +8,8 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
 
 /** Thread-safe observation of the public core renderer port. */
-class RecordingDialogueRenderer : DialogueRenderer {
-    class PresentationSnapshot(
+public class RecordingDialogueRenderer : DialogueRenderer {
+    public class PresentationSnapshot(
         /** Session identity associated with this recording, or null when absent. */
         @get:JvmName("sessionId") public val sessionId: UUID?,
         /** Audience identity associated with this recording, or null when absent. */
@@ -68,6 +68,13 @@ class RecordingDialogueRenderer : DialogueRenderer {
         val state: RecordingState<DialogueView>,
     )
 
+    /**
+     * Creates a new synchronized recording with the request's initial preferences and returns an
+     * immediately completed handle. Replacements/configurations record values without native
+     * output; close is idempotent in effect and every call is counted. Writes after close fail and
+     * are counted. This test double does not enforce request cancellation/deadlines or perform
+     * gameplay effects.
+     */
     @Synchronized
     override fun prepare(
         request: DialogueRenderer.PresentationRequest
@@ -98,8 +105,13 @@ class RecordingDialogueRenderer : DialogueRenderer {
         )
     }
 
+    /**
+     * Returns a new unmodifiable list of copied recording snapshots under the recorder monitor.
+     * Retained views/configuration lists do not change with later writes; new calls observe live
+     * state.
+     */
     @Synchronized
-    fun snapshots(): List<PresentationSnapshot> =
+    public fun snapshots(): List<PresentationSnapshot> =
         entries
             .stream()
             .map { entry ->

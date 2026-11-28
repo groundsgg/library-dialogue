@@ -4,9 +4,9 @@ import gg.grounds.dialogue.core.definition.ArgumentValue
 import java.util.UUID
 import java.util.concurrent.CompletionStage
 
-fun interface ConditionProvider {
+public fun interface ConditionProvider {
     @JvmSuppressWildcards
-    class ConditionRequest(
+    public class ConditionRequest(
         /** Host condition ID, or null when absent. */
         @get:JvmName("key") public val key: String?,
         arguments: Map<String, ArgumentValue>,
@@ -46,11 +46,17 @@ fun interface ConditionProvider {
             "ConditionRequest[key=$key, arguments=$arguments, audienceId=$audienceId, hostGeneration=$hostGeneration, sessionId=$sessionId, nodeVisitId=$nodeVisitId]"
     }
 
-    enum class ConditionResult {
+    public enum class ConditionResult {
         TRUE,
         FALSE,
         UNAVAILABLE,
     }
 
-    fun evaluate(request: ConditionRequest): CompletionStage<ConditionResult>
+    /**
+     * Evaluates the supplied node-visit request. UNAVAILABLE is distinct from FALSE, including when
+     * a condition is negated. Core bounds waiting and fences late results; a timeout or cancelled
+     * observation does not cancel an external computation. Providers must not apply dialogue
+     * actions.
+     */
+    public fun evaluate(request: ConditionRequest): CompletionStage<ConditionResult>
 }

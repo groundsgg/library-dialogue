@@ -12,7 +12,7 @@ import java.util.function.BiConsumer
  * queue-confined.
  */
 @InternalDialogueApi
-class PendingOperation<T>(
+public class PendingOperation<T>(
     queue: SerialCommandQueue,
     clock: DialogueScheduler,
     budget: Duration,
@@ -42,9 +42,9 @@ class PendingOperation<T>(
         completed.accept(value, error)
     }
 
-    fun isDone(): Boolean = done
+    public fun isDone(): Boolean = done
 
-    fun cancel() {
+    public fun cancel() {
         done = true
         timer?.cancel()
         callback = null

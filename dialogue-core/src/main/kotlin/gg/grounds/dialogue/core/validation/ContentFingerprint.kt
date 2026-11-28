@@ -18,10 +18,14 @@ import java.util.Locale
 import kotlin.math.abs
 
 /** Versioned content fingerprint with no dependency on a JSON implementation. */
-class ContentFingerprint private constructor() {
-    companion object {
+public class ContentFingerprint private constructor() {
+    public companion object {
+        /**
+         * Hashes the versioned canonical definition together with its text-manifest pin. No host
+         * bindings are acquired and fingerprinting does not substitute for validation.
+         */
         @JvmStatic
-        fun pin(definition: DialogueDefinition, texts: TextCatalog): ContentPin =
+        public fun pin(definition: DialogueDefinition, texts: TextCatalog): ContentPin =
             hash(
                 canonicalBytes(
                     mapOf(
@@ -32,8 +36,12 @@ class ContentFingerprint private constructor() {
                 )
             )
 
+        /**
+         * Returns a lowercase SHA-256 pin of the supplied bytes without retaining or modifying the
+         * array.
+         */
         @JvmStatic
-        fun hash(bytes: ByteArray): ContentPin =
+        public fun hash(bytes: ByteArray): ContentPin =
             try {
                 ContentPin(
                     HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
@@ -42,12 +50,20 @@ class ContentFingerprint private constructor() {
                 throw AssertionError(failure)
             }
 
+        /**
+         * Returns newly encoded canonical bytes for the authored definition, preserving semantic
+         * list order.
+         */
         @JvmStatic
-        fun definitionBytes(definition: DialogueDefinition): ByteArray =
+        public fun definitionBytes(definition: DialogueDefinition): ByteArray =
             canonicalBytes(definitionData(definition))
 
+        /**
+         * Projects safe scalar arguments into canonical-data values; Nil becomes null and numbers
+         * retain their normalized decimal value. This does not perform text substitution.
+         */
         @JvmStatic
-        fun argumentData(
+        public fun argumentData(
             values: Map<String, @JvmSuppressWildcards ArgumentValue>
         ): Map<String, Any?> = values.mapValues { (_, value) ->
             when (value) {
@@ -58,8 +74,12 @@ class ContentFingerprint private constructor() {
             }
         }
 
+        /**
+         * Projects the definition into schema-versioned canonical data, sorting unordered
+         * declarations while preserving ordered graph cases and choices.
+         */
         @JvmStatic
-        fun definitionData(d: DialogueDefinition): Map<String, Any> {
+        public fun definitionData(d: DialogueDefinition): Map<String, Any> {
             val lookAway = d.interaction.lookAway
             val presentation = d.presentation
             return mapOf(
@@ -162,8 +182,13 @@ class ContentFingerprint private constructor() {
                 is End -> mapOf("type" to "end", "reason" to node.reason)
             }
 
+        /**
+         * Encodes supported null, scalar, map and iterable data as deterministic UTF-8 bytes. Map
+         * keys are ordered by Unicode code points; unsupported values, invalid Unicode or
+         * depth/number limits throw.
+         */
         @JvmStatic
-        fun canonicalBytes(value: Any?): ByteArray =
+        public fun canonicalBytes(value: Any?): ByteArray =
             buildString { write(value, this, 0) }.toByteArray()
 
         private fun compareCodePoints(a: String, b: String): Int {

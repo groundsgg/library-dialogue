@@ -11,7 +11,7 @@ import java.util.Locale
 
 /** Immutable translations, with a single bounded validation memo for shared catalogues. */
 @JvmSuppressWildcards
-class TextCatalog(source: Map<String, Map<String, String>>) {
+public class TextCatalog(source: Map<String, Map<String, String>>) {
     /** Unmodifiable snapshot of locale maps, each containing copied text-key translations. */
     @get:JvmName("locales")
     public val locales: Map<String, Map<String, String>> =
@@ -24,13 +24,21 @@ class TextCatalog(source: Map<String, Map<String, String>>) {
 
     private data class Cached(val limits: ValidationLimits, val problems: List<Problem>)
 
-    fun contentPin(): ContentPin =
+    /**
+     * Returns the lazily cached fingerprint of this catalogue's copied locale/key data. Computing a
+     * pin does not validate a dialogue or install the catalogue.
+     */
+    public fun contentPin(): ContentPin =
         fingerprint
             ?: ContentFingerprint.hash(ContentFingerprint.canonicalBytes(locales)).also {
                 fingerprint = it
             }
 
-    fun structuralProblems(limits: ValidationLimits): List<Problem> {
+    /**
+     * Reports catalogue structure, Unicode and configured size violations without activating
+     * content.
+     */
+    public fun structuralProblems(limits: ValidationLimits): List<Problem> {
         cached
             ?.takeIf { it.limits == limits }
             ?.let {

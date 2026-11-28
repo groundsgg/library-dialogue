@@ -6,9 +6,14 @@ import net.minestom.server.coordinate.Point
 import net.minestom.server.instance.Instance
 
 /** Uses Minestom's native block collision shapes, including partial blocks. */
-object MinestomOcclusion {
+public object MinestomOcclusion {
+    /**
+     * Tests native block collision shapes between loaded endpoints in the supplied instance.
+     * Missing instance/chunks, nonfinite or over-64-block rays return false. The result is local
+     * geometry evidence and does not grant semantic input or cross-proxy authority.
+     */
     @JvmStatic
-    fun visible(instance: Instance?, from: Point, to: Point): Boolean {
+    public fun visible(instance: Instance?, from: Point, to: Point): Boolean {
         if (instance == null || !instance.isChunkLoaded(from) || !instance.isChunkLoaded(to)) {
             return false
         }

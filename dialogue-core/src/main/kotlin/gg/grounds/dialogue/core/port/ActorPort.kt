@@ -5,8 +5,8 @@ import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
 
-fun interface ActorPort {
-    class ActorRequest(
+public fun interface ActorPort {
+    public class ActorRequest(
         /** Session identity, or null when absent. */
         @get:JvmName("sessionId") public val sessionId: UUID?,
         /** Host-supplied audience identity, or null when absent. */
@@ -47,19 +47,30 @@ fun interface ActorPort {
     }
 
     @JvmRecord
-    data class ActorCue(
+    public data class ActorCue(
         val speaker: String?,
         val gesture: String?,
         val nodeVisitId: Long,
         val cueId: String?,
     )
 
-    interface ActorHandle : OwnedResource {
+    public interface ActorHandle : OwnedResource {
         /** Publish the prepared personal actor once before any node effects or cues. */
-        fun activate(): CompletionStage<Void> = CompletableFuture.completedFuture(null)
+        public fun activate(): CompletionStage<Void> = CompletableFuture.completedFuture(null)
 
-        fun cue(cue: ActorCue): CompletionStage<Void>
+        /**
+         * Acknowledges a cue for the given node visit after activation. Cue failure is observed by
+         * Core; the handle retains cleanup ownership. Callback completion need not occur on an
+         * owner thread.
+         */
+        public fun cue(cue: ActorCue): CompletionStage<Void>
     }
 
-    fun prepare(request: ActorRequest): CompletionStage<ActorHandle>
+    /**
+     * Acquires a session-owned actor handle, initially unpublished. Honor the request token and
+     * monotonic preparation deadline. Core activates an accepted handle before node effects/cues
+     * and closes a handle returned after shutdown. A failed preparation must release partial work;
+     * use OwnedResource.PreparationFailure when release cannot be confirmed.
+     */
+    public fun prepare(request: ActorRequest): CompletionStage<ActorHandle>
 }

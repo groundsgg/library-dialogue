@@ -6,7 +6,7 @@ import gg.grounds.dialogue.core.port.OutcomeSink
 import gg.grounds.dialogue.core.text.TextResolver
 
 @JvmSuppressWildcards
-class DialogueServices(
+public class DialogueServices(
     /** Host-supplied generation identity. */
     @get:JvmName("generation") public val generation: String,
     conditions: Map<String, ConditionProvider>,

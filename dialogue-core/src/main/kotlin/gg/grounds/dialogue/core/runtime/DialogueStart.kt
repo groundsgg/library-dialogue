@@ -6,7 +6,7 @@ import gg.grounds.dialogue.core.text.LocaleContext
 import gg.grounds.dialogue.core.validation.ValidatedDialogue
 
 @JvmSuppressWildcards
-class DialogueStart(
+public class DialogueStart(
     /** Host-assigned nonblank request identity. */
     @get:JvmName("requestId") public val requestId: String,
     /** Host-assigned audience identity. */

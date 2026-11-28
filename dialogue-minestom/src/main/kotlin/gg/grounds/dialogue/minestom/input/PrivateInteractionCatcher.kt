@@ -17,8 +17,8 @@ import net.minestom.server.entity.metadata.other.InteractionMeta
  * idempotent. The caller keeps the instance scheduler alive until acquisition/close settles.
  * Neither hand's item nor the borrowed player/instance is owned by this resource.
  */
-class PrivateInteractionCatcher private constructor(private val scope: MinestomConnectionScope) :
-    OwnedResource {
+public class PrivateInteractionCatcher
+private constructor(private val scope: MinestomConnectionScope) : OwnedResource {
     private val player = scope.player
     private val entity = Entity(EntityType.INTERACTION)
     private val closed = AtomicBoolean()
@@ -35,18 +35,30 @@ class PrivateInteractionCatcher private constructor(private val scope: MinestomC
 
     private fun position(): Pos = player.position.sub(0.0, .5, 0.0).withView(0.0f, 0.0f)
 
-    fun publish() {
+    /**
+     * Adds only the borrowed scope player as a viewer while this catcher is open and the scope is
+     * current.
+     */
+    public fun publish() {
         if (!closed.get() && scope.isCurrent()) entity.addViewer(player)
     }
 
-    fun follow() {
+    /**
+     * Moves the private volume to the current player position while open/current; no shared NPC is
+     * moved.
+     */
+    public fun follow() {
         if (!closed.get() && scope.isCurrent()) {
             val position = position()
             if (position != entity.position) entity.teleport(position)
         }
     }
 
-    fun entityId(): Int = entity.entityId
+    /**
+     * Returns this private volume's entity ID for packet matching; it does not publish or retain
+     * it.
+     */
+    public fun entityId(): Int = entity.entityId
 
     override fun closeAsync(): CompletionStage<Void> {
         if (closed.compareAndSet(false, true)) {
@@ -56,9 +68,17 @@ class PrivateInteractionCatcher private constructor(private val scope: MinestomC
         return CompletableFuture.completedFuture(null)
     }
 
-    companion object {
+    public companion object {
+        /**
+         * Spawns a hidden viewer-specific interaction volume in the borrowed scope instance. On
+         * stale scope or failed spawn it closes the catcher before failing; a late spawn stays
+         * owned until that cleanup settles. The caller must retain the instance scheduler and close
+         * an accepted catcher.
+         */
         @JvmStatic
-        fun open(scope: MinestomConnectionScope): CompletionStage<PrivateInteractionCatcher> {
+        public fun open(
+            scope: MinestomConnectionScope
+        ): CompletionStage<PrivateInteractionCatcher> {
             val catcher = PrivateInteractionCatcher(scope)
             val ready = CompletableFuture<PrivateInteractionCatcher>()
             try {

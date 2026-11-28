@@ -30,6 +30,7 @@ subprojects {
     version = rootProject.version
     repositories { mavenCentral() }
     extensions.configure<KotlinJvmProjectExtension> {
+        explicitApi()
         jvmToolchain(25)
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_25)

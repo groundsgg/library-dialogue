@@ -2,7 +2,7 @@ package gg.grounds.dialogue.core.text
 
 import java.util.Locale
 
-class LocaleContext(
+public class LocaleContext(
     tag: String,
     /** Nonnegative locale context revision. */
     @get:JvmName("revision") public val revision: Long,
@@ -34,6 +34,11 @@ class LocaleContext(
         "LocaleContext[tag=$tag, revision=$revision, fallbackTag=$fallbackTag]"
 
     private companion object {
+        /**
+         * Normalizes a language tag through Locale.forLanguageTag. This does not check membership
+         * in a dialogue or text catalogue and does not guarantee that translations exist for the
+         * tag.
+         */
         fun normalize(tag: String): String {
             val locale = Locale.Builder().setLanguageTag(tag).build()
             require(locale.language.isNotEmpty()) { "Empty locale" }

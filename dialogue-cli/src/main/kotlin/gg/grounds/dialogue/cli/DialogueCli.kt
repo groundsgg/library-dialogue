@@ -9,10 +9,15 @@ import java.io.OutputStream
 import kotlin.system.exitProcess
 
 /** Read-only local author-project validator. */
-class DialogueCli private constructor() {
-    companion object {
+public class DialogueCli private constructor() {
+    public companion object {
+        /**
+         * Runs the command-line validator and exits with its command status. Reads only the
+         * requested project inputs; reports diagnostics in the requested format without activating
+         * runtime content.
+         */
         @JvmStatic
-        fun main(args: Array<String>) {
+        public fun main(args: Array<String>) {
             exitProcess(
                 run(
                     args,

@@ -58,7 +58,7 @@ import net.minestom.server.entity.Player
  * pages can share the selected attempt's ACK and ACCEPTED/STALE outcome. Page staging and drawing
  * run in the same existing serialized attempt so pending requests cannot relabel an earlier draw.
  */
-class MinestomDialogueRenderer(
+public class MinestomDialogueRenderer(
     private val scope: MinestomConnectionScope,
     profiles: Map<String, DialoguePresenter.SurfaceProfile>,
     private val clock: DialogueScheduler,
@@ -73,7 +73,7 @@ class MinestomDialogueRenderer(
     @Volatile private var active: Run? = null
     private val refreshing = AtomicBoolean()
 
-    constructor(
+    public constructor(
         scope: MinestomConnectionScope,
         profiles: Map<String, DialoguePresenter.SurfaceProfile>,
         clock: DialogueScheduler,
@@ -646,7 +646,7 @@ class MinestomDialogueRenderer(
         }
     }
 
-    companion object {
+    public companion object {
         private val KNOWN =
             setOf(
                 "MISSING_PACK",

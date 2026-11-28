@@ -43,10 +43,10 @@ import java.util.LinkedHashMap
 import java.util.LinkedHashSet
 
 /** Bounded strict codec. Serializer classes never escape this module. */
-class DialogueJsonCodec
+public class DialogueJsonCodec
 @JvmOverloads
 constructor(private val limits: ValidationLimits = ValidationLimits.defaults()) {
-    class DecodeResult(
+    public class DecodeResult(
         problems: List<Problem>,
         /** Validator-issued dialogue, or null when validation failed. */
         @get:JvmName("validated") public val validated: ValidatedDialogue?,
@@ -55,7 +55,11 @@ constructor(private val limits: ValidationLimits = ValidationLimits.defaults()) 
         @get:JvmName("problems")
         public val problems: List<Problem> = java.util.List.copyOf(problems)
 
-        fun isValid(): Boolean = validated != null
+        /**
+         * Returns whether this result contains its successfully validated/prepared value. It does
+         * not register content or activate a runtime.
+         */
+        public fun isValid(): Boolean = validated != null
 
         override fun equals(other: Any?): Boolean =
             this === other ||
@@ -68,7 +72,7 @@ constructor(private val limits: ValidationLimits = ValidationLimits.defaults()) 
         override fun toString(): String = "DecodeResult[problems=$problems, validated=$validated]"
     }
 
-    class PreparedContext
+    public class PreparedContext
     private constructor(
         /** Prepared text catalogue snapshot. */
         @get:JvmName("texts") public val texts: TextCatalog,
@@ -77,7 +81,7 @@ constructor(private val limits: ValidationLimits = ValidationLimits.defaults()) 
         internal val limits: ValidationLimits,
     ) {
 
-        companion object {
+        public companion object {
             internal fun create(
                 texts: TextCatalog,
                 catalog: HostCatalog,
@@ -86,7 +90,7 @@ constructor(private val limits: ValidationLimits = ValidationLimits.defaults()) 
         }
     }
 
-    class ContextResult(
+    public class ContextResult(
         problems: List<Problem>,
         /** Prepared author context, or null when preparation failed. */
         @get:JvmName("context") public val context: PreparedContext?,
@@ -95,7 +99,11 @@ constructor(private val limits: ValidationLimits = ValidationLimits.defaults()) 
         @get:JvmName("problems")
         public val problems: List<Problem> = java.util.List.copyOf(problems)
 
-        fun isValid(): Boolean = context != null
+        /**
+         * Returns whether this result contains its successfully validated/prepared value. It does
+         * not register content or activate a runtime.
+         */
+        public fun isValid(): Boolean = context != null
 
         override fun equals(other: Any?): Boolean =
             this === other ||
@@ -106,7 +114,16 @@ constructor(private val limits: ValidationLimits = ValidationLimits.defaults()) 
         override fun toString(): String = "ContextResult[problems=$problems, context=$context]"
     }
 
-    fun prepareContext(texts: Map<String, ByteArray>, hostCatalog: ByteArray): ContextResult {
+    /**
+     * Decodes bounded strict UTF-8 text and host-catalogue inputs and checks their structure.
+     * Returns copied diagnostics plus an issued context only on success; malformed content becomes
+     * a diagnostic result. Preparation records validation limits and neither activates nor
+     * registers content.
+     */
+    public fun prepareContext(
+        texts: Map<String, ByteArray>,
+        hostCatalog: ByteArray,
+    ): ContextResult {
         var file = "texts"
         try {
             var total = 0L
@@ -164,7 +181,12 @@ constructor(private val limits: ValidationLimits = ValidationLimits.defaults()) 
         }
     }
 
-    fun decode(
+    /**
+     * Prepares the supplied text/host context, then decodes and validates the definition under the
+     * same limits. Returns diagnostics instead of activating content; caller byte arrays are not
+     * retained.
+     */
+    public fun decode(
         definition: ByteArray,
         texts: Map<String, ByteArray>,
         hostCatalog: ByteArray,
@@ -177,7 +199,13 @@ constructor(private val limits: ValidationLimits = ValidationLimits.defaults()) 
         }
     }
 
-    fun decodeDefinition(definition: ByteArray, context: PreparedContext): DecodeResult {
+    /**
+     * Decodes and validates a definition using an already prepared text/host context. A context
+     * issued with different limits is rejected with CONTEXT_POLICY_MISMATCH. The returned validated
+     * value and copied diagnostics are snapshots; no loader generation is installed by this
+     * operation.
+     */
+    public fun decodeDefinition(definition: ByteArray, context: PreparedContext): DecodeResult {
         try {
             if (limits != context.limits) {
                 throw fail(
@@ -233,7 +261,11 @@ constructor(private val limits: ValidationLimits = ValidationLimits.defaults()) 
         }
     }
 
-    fun encode(definition: DialogueDefinition): ByteArray =
+    /**
+     * Returns newly encoded canonical definition bytes. Encoding preserves authored semantics and
+     * does not validate the graph against a host/text context or install it into a loader.
+     */
+    public fun encode(definition: DialogueDefinition): ByteArray =
         ContentFingerprint.definitionBytes(definition)
 
     private fun parse(bytes: ByteArray, max: Int, file: String): JsonElement {

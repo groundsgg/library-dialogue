@@ -8,7 +8,7 @@ import gg.grounds.dialogue.presentation.UiLabelSource
 import java.time.Duration
 
 @JvmRecord
-data class MinestomDialogueOptions(
+public data class MinestomDialogueOptions(
     val budgets: RuntimeOptions.Budgets,
     val profile: MinecraftPackProfile,
     val assets: AssetBundle,

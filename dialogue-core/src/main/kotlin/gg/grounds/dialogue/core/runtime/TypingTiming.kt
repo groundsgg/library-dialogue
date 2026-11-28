@@ -6,7 +6,7 @@ import java.util.UUID
  * Immutable typing phase in the injected DialogueScheduler nanoTime clock. Absolute timestamps may
  * be negative. Compare durations by subtraction, including across wrap.
  */
-class TypingTiming(
+public class TypingTiming(
     /** Identity of the owning session. */
     @get:JvmName("sessionId") public val sessionId: UUID,
     /** Identity of this visit to the node. */
@@ -21,5 +21,9 @@ class TypingTiming(
     @get:JvmName("endNanos") public val endNanos: Long,
 ) {
 
-    fun remainingNanos(now: Long): Long = (endNanos - now).coerceAtLeast(0)
+    /**
+     * Returns the nonnegative signed difference from now to endNanos in the same monotonic clock.
+     * Long subtraction follows wrapping clock semantics; this does not read or advance the clock.
+     */
+    public fun remainingNanos(now: Long): Long = (endNanos - now).coerceAtLeast(0)
 }

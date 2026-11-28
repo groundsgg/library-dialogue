@@ -2,10 +2,10 @@ package gg.grounds.dialogue.core.runtime
 
 import gg.grounds.dialogue.core.validation.ValidationReport.Problem
 
-sealed interface DialogueStartResult {
-    @JvmRecord data class Started(val handle: DialogueHandle) : DialogueStartResult
+public sealed interface DialogueStartResult {
+    @JvmRecord public data class Started(val handle: DialogueHandle) : DialogueStartResult
 
-    class Rejected(
+    public class Rejected(
         /** Rejection code, or null when no code is supplied. */
         @get:JvmName("code") public val code: String?,
         problems: List<Problem>,

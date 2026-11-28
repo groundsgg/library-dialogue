@@ -8,8 +8,8 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
 
 /** Thread-safe observation of the shared presentation surface port. */
-class RecordingDialogueSurface : DialogueSurface {
-    class SurfaceSnapshot(
+public class RecordingDialogueSurface : DialogueSurface {
+    public class SurfaceSnapshot(
         /** Session identity associated with this recording, or null when absent. */
         @get:JvmName("sessionId") public val sessionId: UUID?,
         /** Audience identity associated with this recording, or null when absent. */
@@ -78,6 +78,12 @@ class RecordingDialogueSurface : DialogueSurface {
         val state: RecordingState<WidgetFrame>,
     )
 
+    /**
+     * Creates a new synchronized surface recording with initial preferences and an immediately
+     * completed handle. Frame/configuration writes are recorded without native output. Close is
+     * idempotent in effect, all close calls are counted and later writes fail/count as rejected.
+     * This test double does not enforce context cancellation or deadlines.
+     */
     @Synchronized
     override fun open(
         request: DialogueSurface.SurfaceContext
@@ -110,8 +116,12 @@ class RecordingDialogueSurface : DialogueSurface {
         )
     }
 
+    /**
+     * Returns a new unmodifiable list of copied surface recordings under the recorder monitor. This
+     * is observation of current recorder state; retained frame/configuration lists remain stable.
+     */
     @Synchronized
-    fun snapshots(): List<SurfaceSnapshot> =
+    public fun snapshots(): List<SurfaceSnapshot> =
         entries
             .stream()
             .map { entry ->

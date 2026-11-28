@@ -5,7 +5,7 @@ import gg.grounds.dialogue.core.text.ResolvedText
 import java.time.Duration
 
 /** Explicit interaction metadata; visual scaling never mutates hit rectangles. */
-class WidgetFrame(
+public class WidgetFrame(
     /** Semantic view associated with this frame. */
     @get:JvmName("semantic") public val semantic: DialogueView,
     widgets: List<Widget>,
@@ -21,7 +21,7 @@ class WidgetFrame(
     /** Unmodifiable snapshot of the supplied widgets. */
     @get:JvmName("widgets") public val widgets: List<Widget> = java.util.List.copyOf(widgets)
 
-    constructor(
+    public constructor(
         semantic: DialogueView,
         widgets: List<Widget>,
         fontPin: String,
@@ -29,14 +29,14 @@ class WidgetFrame(
         chrome: Chrome?,
     ) : this(semantic, widgets, fontPin, theme, chrome, null)
 
-    constructor(
+    public constructor(
         semantic: DialogueView,
         widgets: List<Widget>,
         fontPin: String,
         theme: DialogueTheme,
     ) : this(semantic, widgets, fontPin, theme, null)
 
-    constructor(
+    public constructor(
         semantic: DialogueView,
         widgets: List<Widget>,
         fontPin: String,
@@ -44,7 +44,7 @@ class WidgetFrame(
     ) : this(semantic, widgets, fontPin, DialogueTheme(themeId, emptyMap(), 1.0, Duration.ZERO))
 
     /** Union includes negative coordinates, e.g. choices to the left of the speaker. */
-    fun canvasBounds(): Rect {
+    public fun canvasBounds(): Rect {
         val rects = ArrayList<Rect>()
         widgets.forEach { rects.add(it.bounds) }
         chrome?.let { rects.add(it.bounds) }
@@ -60,7 +60,8 @@ class WidgetFrame(
         return Rect(left, top, right - left, bottom - top)
     }
 
-    fun themeId(): String = theme.id
+    /** Returns the ID of this frame's theme, including host-defined or built-in factory IDs. */
+    public fun themeId(): String = theme.id
 
     override fun equals(other: Any?): Boolean =
         other is WidgetFrame &&
@@ -80,26 +81,26 @@ class WidgetFrame(
 
     /** Shared backdrop metadata, independent of a concrete game/client API. */
     @JvmRecord
-    data class Chrome(val key: String, val bounds: Rect, val baseline: Double) {
+    public data class Chrome(val key: String, val bounds: Rect, val baseline: Double) {
         init {
             require(baseline.isFinite()) { "Invalid chrome baseline" }
         }
     }
 
-    enum class NavigationDirection {
+    public enum class NavigationDirection {
         PREVIOUS,
         NEXT,
     }
 
     /** Page offsets browse presentation only; the legacy choice target constructor is retained. */
     @JvmRecord
-    data class NavigationButton(
+    public data class NavigationButton(
         val direction: NavigationDirection,
         val bounds: Rect,
         val choiceId: String?,
         val pageStart: Int?,
     ) {
-        constructor(
+        public constructor(
             direction: NavigationDirection,
             bounds: Rect,
             choiceId: String?,
@@ -112,17 +113,29 @@ class WidgetFrame(
             require(choiceId == null || choiceId.isNotBlank()) { "Invalid navigation choice" }
         }
 
-        fun enabled(): Boolean = choiceId != null || pageStart != null
+        /**
+         * Returns whether this navigation control has a semantic choice ID or a presentation page
+         * offset.
+         */
+        public fun enabled(): Boolean = choiceId != null || pageStart != null
 
-        companion object {
+        public companion object {
+            /**
+             * Creates a presentation-page control. A null start creates a disabled control; a
+             * negative start fails the existing constructor validation. It does not authorize
+             * semantic input.
+             */
             @JvmStatic
-            fun page(direction: NavigationDirection, bounds: Rect, start: Int?): NavigationButton =
-                NavigationButton(direction, bounds, null, start)
+            public fun page(
+                direction: NavigationDirection,
+                bounds: Rect,
+                start: Int?,
+            ): NavigationButton = NavigationButton(direction, bounds, null, start)
         }
     }
 
     /** Overflow indicator and optional page controls in the shared layout coordinate system. */
-    class Scrollbar(
+    public class Scrollbar(
         /** Scrollbar track in shared layout coordinates. */
         @get:JvmName("track") public val track: Rect,
         /** Scrollbar thumb in shared layout coordinates. */
@@ -133,7 +146,7 @@ class WidgetFrame(
         @get:JvmName("buttons")
         public val buttons: List<NavigationButton> = java.util.List.copyOf(buttons)
 
-        constructor(track: Rect, thumb: Rect) : this(track, thumb, emptyList())
+        public constructor(track: Rect, thumb: Rect) : this(track, thumb, emptyList())
 
         init {
             require(
@@ -166,7 +179,7 @@ class WidgetFrame(
         override fun toString(): String = "Scrollbar[track=$track, thumb=$thumb, buttons=$buttons]"
     }
 
-    enum class Kind {
+    public enum class Kind {
         SPEAKER,
         TEXT,
         CHOICE,
@@ -175,7 +188,7 @@ class WidgetFrame(
     }
 
     @JvmRecord
-    data class Rect(val x: Double, val y: Double, val width: Double, val height: Double) {
+    public data class Rect(val x: Double, val y: Double, val width: Double, val height: Double) {
         init {
             require(
                 x.isFinite() &&
@@ -189,12 +202,16 @@ class WidgetFrame(
             }
         }
 
-        fun contains(px: Double, py: Double): Boolean =
+        /**
+         * Tests inclusive rectangle bounds in shared layout coordinates; this does not perform
+         * world projection, line-of-sight checks or semantic input authorization.
+         */
+        public fun contains(px: Double, py: Double): Boolean =
             px >= x && px <= x + width && py >= y && py <= y + height
     }
 
     @JvmRecord
-    data class Widget(
+    public data class Widget(
         val id: String,
         val kind: Kind,
         val bounds: Rect,
@@ -208,6 +225,7 @@ class WidgetFrame(
         val transition: Duration,
         val choiceId: String?,
     ) {
-        fun hitRect(): Rect = bounds
+        /** Returns this widget's authored hit rectangle in shared layout coordinates. */
+        public fun hitRect(): Rect = bounds
     }
 }

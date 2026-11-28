@@ -57,7 +57,7 @@ import net.minestom.server.network.packet.server.play.BundlePacket
  * stop behavior. Owns private displays and leases, never the shared NPC; close retires input and
  * releases late acquisitions through [clock].
  */
-class NpcDialogueSurface
+public class NpcDialogueSurface
 internal constructor(
     private val scope: MinestomConnectionScope,
     private val packs: PackStateTracker,
@@ -76,7 +76,7 @@ internal constructor(
         fun spawn(entity: Entity, instance: Instance, position: Pos): CompletionStage<Void>
     }
 
-    constructor(
+    public constructor(
         scope: MinestomConnectionScope,
         packs: PackStateTracker,
         assets: AssetBundle,
@@ -97,7 +97,7 @@ internal constructor(
         Entity::setInstance,
     )
 
-    class Geometry(
+    public class Geometry(
         /** World transform captured for this geometry. */
         @get:JvmName("transform") public val transform: NpcPanelTransform,
         fronts: List<WidgetFrame.Rect>,
@@ -112,7 +112,7 @@ internal constructor(
         @get:JvmName("choiceBounds")
         public val choiceBounds: Map<String, WidgetFrame.Rect> = java.util.Map.copyOf(choiceBounds)
 
-        constructor(
+        public constructor(
             transform: NpcPanelTransform,
             fronts: List<WidgetFrame.Rect>,
             surfaceGeneration: Long,
@@ -151,7 +151,11 @@ internal constructor(
     private val geometries = ConcurrentHashMap<Long, Geometry>()
     private val displayCount = synchronized(COUNTS) { COUNTS.getOrPut(player, ::AtomicInteger) }
 
-    fun geometry(): Geometry? = targets.current()?.let { geometries[it.surfaceGeneration] }
+    /**
+     * Returns geometry for the currently published target generation, or null when unavailable.
+     * Retained geometry alone does not authorize input against a later semantic view.
+     */
+    public fun geometry(): Geometry? = targets.current()?.let { geometries[it.surfaceGeneration] }
 
     private fun nextNativeBank(): NativeVignetteBank =
         synchronized(NATIVE_BANKS) {

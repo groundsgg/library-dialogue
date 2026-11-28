@@ -44,7 +44,7 @@ import net.minestom.server.sound.SoundEvent
 /**
  * One concrete connection's owned core runtime. Shared NPCs and service objects remain borrowed.
  */
-class MinestomDialogueSession(
+public class MinestomDialogueSession(
     request: MinestomDialogueRequest,
     options: MinestomDialogueOptions,
     private val guard: MinestomConnectionScope,
@@ -131,7 +131,7 @@ class MinestomDialogueSession(
             )
     }
 
-    fun begin() {
+    public fun begin() {
         if (finishing.get()) return
         if (!guard.isCurrent() || token.isCancelled()) {
             cancel(
@@ -436,15 +436,15 @@ class MinestomDialogueSession(
         }
     }
 
-    fun packet(event: PlayerPacketEvent) {
+    public fun packet(event: PlayerPacketEvent) {
         inputs.receive(event)
     }
 
-    fun tickInput() {
+    public fun tickInput() {
         inputs.tick()
     }
 
-    fun checkConnection() {
+    public fun checkConnection() {
         if (finishing.get()) return
         if (!guard.isCurrent() || !validAnchor()) {
             cancel(DialogueEndReason.HOST_CHANGED)
@@ -510,7 +510,7 @@ class MinestomDialogueSession(
         }
     }
 
-    fun cancel(reason: DialogueEndReason) {
+    public fun cancel(reason: DialogueEndReason) {
         guard.invalidate()
         try {
             token.cancel(reason)
@@ -519,13 +519,13 @@ class MinestomDialogueSession(
         }
     }
 
-    fun snapshot(): DialogueView? = view
+    public fun snapshot(): DialogueView? = view
 
-    fun refreshPresentation() {
+    public fun refreshPresentation() {
         (renderer as? DialogueInputSource)?.refreshOutput()
     }
 
-    fun chat(value: String) {
+    public fun chat(value: String) {
         val currentRequest = request ?: return
         val current = view ?: return
         if (!guard.isCurrent()) return
@@ -589,9 +589,9 @@ class MinestomDialogueSession(
             target.nodeVisitId == current.nodeVisitId &&
             target.renderRevision == current.renderRevision
 
-    fun nextImpulse(): Long = impulse.incrementAndGet()
+    public fun nextImpulse(): Long = impulse.incrementAndGet()
 
-    fun submit(input: DialogueInput): CompletionStage<InputResult> {
+    public fun submit(input: DialogueInput): CompletionStage<InputResult> {
         val result = CompletableFuture<InputResult>()
         scheduler.execute {
             try {

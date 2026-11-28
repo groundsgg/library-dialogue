@@ -5,9 +5,13 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
 
 /** Acknowledges and records events without applying gameplay side effects. */
-class RecordingOutcomeSink : OutcomeSink {
+public class RecordingOutcomeSink : OutcomeSink {
     private val events = ArrayList<OutcomeSink.OutcomeEvent>()
 
+    /**
+     * Records the supplied event under the sink monitor and immediately returns ACKNOWLEDGED. No
+     * gameplay effect or durable deduplication is applied; repeated deliveries remain observable.
+     */
     @Synchronized
     override fun deliver(
         event: OutcomeSink.OutcomeEvent
@@ -16,5 +20,10 @@ class RecordingOutcomeSink : OutcomeSink {
         return CompletableFuture.completedFuture(OutcomeSink.OutcomeResult.ACKNOWLEDGED)
     }
 
-    @Synchronized fun events(): List<OutcomeSink.OutcomeEvent> = java.util.List.copyOf(events)
+    /**
+     * Returns an unmodifiable snapshot of delivered events under the recorder monitor; later
+     * deliveries are visible only to a subsequent call and no gameplay effects are applied.
+     */
+    @Synchronized
+    public fun events(): List<OutcomeSink.OutcomeEvent> = java.util.List.copyOf(events)
 }

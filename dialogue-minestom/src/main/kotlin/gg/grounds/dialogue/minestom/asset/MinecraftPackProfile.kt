@@ -2,7 +2,7 @@ package gg.grounds.dialogue.minestom.asset
 
 /** Exact supported wire/pack combinations; the application supplies its corresponding runtime. */
 @JvmRecord
-data class MinecraftPackProfile(
+public data class MinecraftPackProfile(
     val id: String,
     val minecraft: String,
     val protocol: Int,
@@ -29,13 +29,20 @@ data class MinecraftPackProfile(
         }
     }
 
-    companion object {
+    public companion object {
+        /**
+         * Returns the public 26.2 profile (protocol 776, pack 88.0), without native post effects.
+         */
         @JvmStatic
-        fun public262(): MinecraftPackProfile =
+        public fun public262(): MinecraftPackProfile =
             MinecraftPackProfile("public-26.2", "26.2", 776, 88, 0, false)
 
+        /**
+         * Returns the Grounds 26.3 profile (protocol 777, pack 97.1), with native post-effect
+         * capability.
+         */
         @JvmStatic
-        fun grounds263(): MinecraftPackProfile =
+        public fun grounds263(): MinecraftPackProfile =
             MinecraftPackProfile("grounds-26.3", "26.3", 777, 97, 1, true)
     }
 }

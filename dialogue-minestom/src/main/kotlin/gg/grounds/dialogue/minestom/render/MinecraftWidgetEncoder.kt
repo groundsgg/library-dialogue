@@ -23,8 +23,13 @@ import net.kyori.adventure.text.format.TextDecoration
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer
 
 /** Native projection only. All wrapping, reveal and hit rectangles come from the presenter. */
-class MinecraftWidgetEncoder {
-    fun encode(frame: WidgetFrame, bundle: AssetBundle): EncodedFrame {
+public class MinecraftWidgetEncoder {
+    /**
+     * Encodes a graphical widget frame using the validated bundle's pinned font/assets. Unsupported
+     * geometry, raster values or missing glyph metadata throw before transport; this pure
+     * conversion does not publish targets or acknowledge a native write.
+     */
+    public fun encode(frame: WidgetFrame, bundle: AssetBundle): EncodedFrame {
         val chrome = frame.chrome
         val prototype = chrome != null
         if (frame.fontPin != (if (prototype) bundle.hudMetrics.pin() else bundle.pin)) {

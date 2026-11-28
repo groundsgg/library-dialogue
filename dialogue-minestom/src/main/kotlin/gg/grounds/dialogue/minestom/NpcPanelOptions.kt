@@ -5,7 +5,7 @@ import gg.grounds.dialogue.presentation.DialoguePresenter
 
 /** Native NPC answer-column options are per-viewer preferences. */
 @JvmRecord
-data class NpcPanelOptions(val choiceGap: Double, val choiceAngle: Double) {
+public data class NpcPanelOptions(val choiceGap: Double, val choiceAngle: Double) {
     init {
         require(
             choiceGap.isFinite() &&
@@ -18,9 +18,14 @@ data class NpcPanelOptions(val choiceGap: Double, val choiceAngle: Double) {
         }
     }
 
-    companion object {
+    public companion object {
+        /**
+         * Parses npcChoiceGap and npcChoiceAngle (each defaulting to 12) into validated panel
+         * options. Invalid numbers or unsupported geometry throw FallbackRequired with
+         * UNSUPPORTED_RASTER; this operation does not apply effects or mutate native displays.
+         */
         @JvmStatic
-        fun from(preferences: PresentationPreferences): NpcPanelOptions =
+        public fun from(preferences: PresentationPreferences): NpcPanelOptions =
             try {
                 NpcPanelOptions(
                     preferences.effects.getOrDefault("npcChoiceGap", "12").toDouble(),

@@ -3,7 +3,7 @@ package gg.grounds.dialogue.minestom.asset
 import gg.grounds.dialogue.presentation.FontMetrics
 
 /** Native bitmap advances from the frozen atlas, never host-installed font metrics. */
-class MinecraftFontMetrics
+public class MinecraftFontMetrics
 internal constructor(
     private val pin: String,
     advances: Map<Int, Int>,

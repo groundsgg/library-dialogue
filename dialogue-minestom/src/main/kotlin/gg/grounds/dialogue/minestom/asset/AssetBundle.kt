@@ -15,7 +15,7 @@ import java.util.Properties
 import java.util.TreeMap
 
 /** Immutable verified pack contribution. The host owns pack metadata, composition and hosting. */
-class AssetBundle
+public class AssetBundle
 private constructor(
     /** Minecraft pack profile verified for this bundle. */
     @get:JvmName("profile") public val profile: MinecraftPackProfile,
@@ -25,7 +25,7 @@ private constructor(
     /** Verified fingerprint of profile, file hashes and glyph metadata. */
     @get:JvmName("pin") public val pin: String,
 ) {
-    @JvmRecord data class Glyph(val column: Int, val row: Int, val advance: Int)
+    @JvmRecord public data class Glyph(val column: Int, val row: Int, val advance: Int)
 
     private val manifest = manifest.clone()
     private val files: Map<String, ByteArray> =
@@ -148,27 +148,35 @@ private constructor(
         hudBackdropAdvances = Collections.unmodifiableMap(HashMap(backdropAdvances))
     }
 
-    fun hasEntry(path: String): Boolean = files.containsKey(path)
+    /** Tests whether this validated bundle contains a path without returning its mutable bytes. */
+    public fun hasEntry(path: String): Boolean = files.containsKey(path)
 
     /** Frozen native bitmap advances, including transparent viewport gutters. */
-    fun hudBackdropAdvance(key: String, half: Int): OptionalInt {
+    public fun hudBackdropAdvance(key: String, half: Int): OptionalInt {
         if (half < 0 || half > 1) throw IllegalArgumentException("Invalid backdrop half")
         val width = hudBackdropAdvances["$key.$half"]
         return if (width == null) OptionalInt.empty() else OptionalInt.of(width)
     }
 
-    fun manifestBytes(): ByteArray = manifest.clone()
+    /** Returns a fresh copy of the captured manifest bytes on every call. */
+    public fun manifestBytes(): ByteArray = manifest.clone()
 
-    fun entries(): Map<String, ByteArray> =
+    /** Returns an unmodifiable sorted map whose byte arrays are freshly cloned on every call. */
+    public fun entries(): Map<String, ByteArray> =
         Collections.unmodifiableMap(
             TreeMap<String, ByteArray>().also { copied ->
                 files.forEach { (path, bytes) -> copied[path] = bytes.clone() }
             }
         )
 
-    companion object {
+    public companion object {
+        /**
+         * Loads the bundled classpath profile and verifies its declared asset hashes/metadata.
+         * Missing resources, malformed manifests or profile mismatches throw; no player pack is
+         * sent.
+         */
         @JvmStatic
-        fun loadDefault(profile: MinecraftPackProfile): AssetBundle {
+        public fun loadDefault(profile: MinecraftPackProfile): AssetBundle {
             val base = "/default-minecraft/${profile.id}/"
             val manifest = read(base + "manifest.json")
             val data = JsonParser.parseString(String(manifest, StandardCharsets.UTF_8)).asJsonObject
@@ -179,8 +187,13 @@ private constructor(
             return load(profile, manifest, files)
         }
 
+        /**
+         * Validates manifest schema/profile, exact entry set, paths, budgets and hashes, then
+         * captures defensive byte copies and derived metrics/glyph metadata. Invalid inputs throw
+         * without sending a pack or registering client readiness.
+         */
         @JvmStatic
-        fun load(
+        public fun load(
             profile: MinecraftPackProfile,
             manifest: ByteArray,
             entries: Map<String, ByteArray>,

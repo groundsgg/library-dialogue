@@ -4,7 +4,7 @@ import gg.grounds.dialogue.core.definition.DialogueDefinition
 import gg.grounds.dialogue.core.text.TextCatalog
 
 /** Only the validator issues activation proof. */
-class ValidatedDialogue
+public class ValidatedDialogue
 private constructor(
     /** Definition snapshot that passed validation. */
     @get:JvmName("definition") public val definition: DialogueDefinition,
@@ -19,7 +19,7 @@ private constructor(
     @get:JvmName("contentPin")
     public val contentPin: ContentPin = ContentFingerprint.pin(definition, texts)
 
-    companion object {
+    public companion object {
         @JvmSynthetic
         internal fun issue(
             definition: DialogueDefinition,

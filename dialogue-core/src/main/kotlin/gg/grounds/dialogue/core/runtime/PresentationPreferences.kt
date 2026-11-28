@@ -2,13 +2,13 @@ package gg.grounds.dialogue.core.runtime
 
 import java.time.Duration
 
-class PresentationPreferences(
-    @get:JvmName("surfaceKey") val surfaceKey: String = "hud",
-    @get:JvmName("graphemeDelay") val graphemeDelay: Duration = Duration.ofMillis(35),
-    @get:JvmName("reducedMotion") val reducedMotion: Boolean = false,
+public class PresentationPreferences(
+    @get:JvmName("surfaceKey") public val surfaceKey: String = "hud",
+    @get:JvmName("graphemeDelay") public val graphemeDelay: Duration = Duration.ofMillis(35),
+    @get:JvmName("reducedMotion") public val reducedMotion: Boolean = false,
     effects: Map<String, String> = emptyMap(),
 ) {
-    @get:JvmName("effects") val effects: Map<String, String> = java.util.Map.copyOf(effects)
+    @get:JvmName("effects") public val effects: Map<String, String> = java.util.Map.copyOf(effects)
 
     init {
         require(!graphemeDelay.isNegative && graphemeDelay <= Duration.ofSeconds(60)) {
@@ -34,7 +34,11 @@ class PresentationPreferences(
     override fun toString(): String =
         "PresentationPreferences[surfaceKey=$surfaceKey, graphemeDelay=$graphemeDelay, reducedMotion=$reducedMotion, effects=$effects]"
 
-    companion object {
-        @JvmStatic fun defaults(): PresentationPreferences = PresentationPreferences()
+    public companion object {
+        /**
+         * Returns the default hud preferences: 35 ms per grapheme, reduced motion off and no
+         * effects.
+         */
+        @JvmStatic public fun defaults(): PresentationPreferences = PresentationPreferences()
     }
 }

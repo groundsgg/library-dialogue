@@ -5,9 +5,9 @@ import java.util.UUID
 import java.util.concurrent.CompletionStage
 
 /** Durable handlers register and deduplicate before dispatch. */
-interface ActionHandler {
+public interface ActionHandler {
     @JvmRecord
-    data class ActionRef(
+    public data class ActionRef(
         val requestId: UUID,
         val payloadHash: String?,
         val audienceId: String?,
@@ -17,7 +17,7 @@ interface ActionHandler {
     )
 
     @JvmSuppressWildcards
-    class ActionRequest(
+    public class ActionRequest(
         /** Action identity and payload reference, or null when absent. */
         @get:JvmName("reference") public val reference: ActionRef?,
         /** Host action ID, or null when absent. */
@@ -49,21 +49,33 @@ interface ActionHandler {
             "ActionRequest[reference=$reference, key=$key, arguments=$arguments, durable=$durable]"
     }
 
-    enum class ActionResult {
+    public enum class ActionResult {
         SUCCESS,
         REJECTED,
         UNAVAILABLE,
         UNCERTAIN,
     }
 
-    enum class ActionStatus {
+    public enum class ActionStatus {
         PENDING,
         SUCCEEDED,
         REJECTED,
         UNAVAILABLE,
     }
 
-    fun execute(request: ActionRequest): CompletionStage<ActionResult>
+    /**
+     * Dispatches this action once for its supplied reference. Durable handlers must register and
+     * deduplicate before dispatch. SUCCESS, REJECTED and UNAVAILABLE select their authored paths;
+     * UNCERTAIN, timeout or failure cannot certify that an external side effect did not occur. Core
+     * retains uncertain durable references for reconciliation and fences late session results.
+     */
+    public fun execute(request: ActionRequest): CompletionStage<ActionResult>
 
-    fun reconcile(reference: ActionRef): CompletionStage<ActionStatus>
+    /**
+     * Queries durable state for the exact action reference without redispatching the action.
+     * PENDING does not establish success or release. This host operation does not restore a closed
+     * dialogue; the host owns durable storage, retries and reconciliation beyond session
+     * completion.
+     */
+    public fun reconcile(reference: ActionRef): CompletionStage<ActionStatus>
 }

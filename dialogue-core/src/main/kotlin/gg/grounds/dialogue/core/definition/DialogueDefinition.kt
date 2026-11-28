@@ -4,7 +4,7 @@ import java.util.Collections
 
 /** Immutable author model shared by builders and the JSON codec. */
 @JvmSuppressWildcards
-class DialogueDefinition(
+public class DialogueDefinition(
     /** Author-defined dialogue identity. */
     @get:JvmName("id") public val id: String,
     /** Author-defined content version. */
@@ -51,7 +51,7 @@ class DialogueDefinition(
     override fun toString(): String =
         "DialogueDefinition[id=$id, contentVersion=$contentVersion, entry=$entry, locales=$locales, capabilities=$capabilities, interaction=$interaction, presentation=$presentation, nodes=$nodes]"
 
-    class LocaleSpec(
+    public class LocaleSpec(
         /** Declared default locale tag. */
         @get:JvmName("defaultTag") public val defaultTag: String,
         supported: List<String>,
@@ -72,7 +72,7 @@ class DialogueDefinition(
         override fun toString(): String = "LocaleSpec[defaultTag=$defaultTag, supported=$supported]"
     }
 
-    class Capabilities(
+    public class Capabilities(
         required: Set<String>,
         optional: Set<String>,
     ) {
@@ -94,16 +94,16 @@ class DialogueDefinition(
     }
 
     @JvmRecord
-    data class LookAway(
+    public data class LookAway(
         val enabled: Boolean,
         val exitAngleDegrees: Double,
         val exitDelayMs: Long,
         val resetAngleDegrees: Double,
     )
 
-    @JvmRecord data class Interaction(val lookAway: LookAway, val maxDistanceBlocks: Double)
+    @JvmRecord public data class Interaction(val lookAway: LookAway, val maxDistanceBlocks: Double)
 
-    class Presentation(
+    public class Presentation(
         /** Declared focus mode. */
         @get:JvmName("focus") public val focus: String,
         /** Declared near-framing mode. */
@@ -134,9 +134,9 @@ class DialogueDefinition(
             "Presentation[focus=$focus, nearFraming=$nearFraming, vignette=$vignette, hideHud=$hideHud]"
     }
 
-    sealed interface Node
+    public sealed interface Node
 
-    class Message(
+    public class Message(
         /** Logical speaker ID from the host catalogue. */
         @get:JvmName("speaker") public val speaker: String,
         /** Catalogue key for the message text. */
@@ -176,7 +176,7 @@ class DialogueDefinition(
     }
 
     @JvmRecord
-    data class Choice(
+    public data class Choice(
         val id: String,
         val text: String,
         val to: String,
@@ -185,7 +185,7 @@ class DialogueDefinition(
     )
 
     @JvmSuppressWildcards
-    class Condition(
+    public class Condition(
         /** Host handler key. */
         @get:JvmName("key") public val key: String,
         arguments: Map<String, ArgumentValue>,
@@ -213,9 +213,9 @@ class DialogueDefinition(
             "Condition[key=$key, arguments=$arguments, negated=$negated]"
     }
 
-    @JvmRecord data class Case(val condition: Condition, val to: String)
+    @JvmRecord public data class Case(val condition: Condition, val to: String)
 
-    class Branch(
+    public class Branch(
         cases: List<Case>,
         /** Destination when no branch case matches. */
         @get:JvmName("defaultTo") public val defaultTo: String,
@@ -243,7 +243,7 @@ class DialogueDefinition(
     }
 
     @JvmSuppressWildcards
-    class Action(
+    public class Action(
         /** Host handler key. */
         @get:JvmName("key") public val key: String,
         arguments: Map<String, ArgumentValue>,
@@ -283,13 +283,13 @@ class DialogueDefinition(
             "Action[key=$key, arguments=$arguments, onSuccess=$onSuccess, onRejected=$onRejected, onUnavailable=$onUnavailable, onUncertain=$onUncertain]"
     }
 
-    enum class Delivery {
+    public enum class Delivery {
         LOCAL,
         DURABLE,
     }
 
     @JvmRecord
-    data class Outcome(
+    public data class Outcome(
         val milestone: String,
         val delivery: Delivery,
         val onAcknowledged: String,
@@ -297,5 +297,5 @@ class DialogueDefinition(
         val onUncertain: String,
     ) : Node
 
-    @JvmRecord data class End(val reason: String) : Node
+    @JvmRecord public data class End(val reason: String) : Node
 }

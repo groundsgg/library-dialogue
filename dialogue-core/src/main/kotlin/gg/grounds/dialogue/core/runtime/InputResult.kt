@@ -1,6 +1,6 @@
 package gg.grounds.dialogue.core.runtime
 
-enum class InputResult {
+public enum class InputResult {
     ACCEPTED,
     REVEAL_ONLY,
     STALE,

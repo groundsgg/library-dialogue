@@ -3,7 +3,7 @@ package gg.grounds.dialogue.core.runtime
 import gg.grounds.dialogue.core.port.ActionHandler.ActionRef
 import java.util.UUID
 
-class DialogueEnd(
+public class DialogueEnd(
     /** Session identity; null where no session identity is available. */
     @get:JvmName("sessionId") public val sessionId: UUID?,
     /** Terminal reason, or null when no reason is available. */
