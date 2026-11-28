@@ -1,7 +1,6 @@
 package gg.grounds.dialogue.core.internal
 
 import gg.grounds.dialogue.core.InternalDialogueApi
-import gg.grounds.dialogue.core.definition.ArgumentValue
 import gg.grounds.dialogue.core.definition.DialogueDefinition.*
 import gg.grounds.dialogue.core.port.*
 import gg.grounds.dialogue.core.port.ActionHandler.*
@@ -11,9 +10,7 @@ import gg.grounds.dialogue.core.runtime.*
 import gg.grounds.dialogue.core.runtime.DialogueView.*
 import gg.grounds.dialogue.core.runtime.TypingTiming
 import gg.grounds.dialogue.core.text.*
-import gg.grounds.dialogue.core.validation.ContentFingerprint
 import gg.grounds.dialogue.core.validation.ContentPin
-import java.nio.charset.StandardCharsets
 import java.time.Duration
 import java.util.*
 import java.util.Optional
@@ -513,20 +510,6 @@ class SessionDriver(
         }
     }
 
-    private fun payloadHash(key: String, args: Map<String, ArgumentValue>) =
-        ContentFingerprint.hash(
-                ContentFingerprint.canonicalBytes(
-                    mapOf(
-                        "key" to key,
-                        "arguments" to ContentFingerprint.argumentData(args),
-                        "audience" to start!!.audienceId(),
-                        "hostGeneration" to start!!.hostGeneration(),
-                        "contentPin" to pin.sha256,
-                    )
-                )
-            )
-            .sha256
-
     private fun action(a: Action) {
         val h =
             start!!.bindings().actions()[a.key()]
@@ -540,13 +523,15 @@ class SessionDriver(
         }
         val expected = visit
         val ref =
-            ActionRef(
-                UUID.nameUUIDFromBytes("$id:action:$visit".toByteArray(StandardCharsets.UTF_8)),
-                payloadHash(a.key(), a.arguments()),
-                start!!.audienceId(),
-                start!!.hostGeneration(),
-                id,
-                visit,
+            SessionEffectPolicy.actionReference(
+                a,
+                SessionEffectPolicy.Identity(
+                    start!!.audienceId(),
+                    start!!.hostGeneration(),
+                    id,
+                    visit,
+                    pin,
+                ),
             )
         setView(State.WAITING_FOR_PROVIDER, "", "", emptyList(), null, 0, HintPhase.BUSY, "")
         publish()
@@ -555,10 +540,9 @@ class SessionDriver(
         pendingActions[ref.requestId] = ref
         val execution = call {
             h.execute(
-                ActionRequest(
+                SessionEffectPolicy.actionRequest(
+                    a,
                     ref,
-                    a.key(),
-                    a.arguments(),
                     start!!.content().catalog().actions()[a.key()]!!.durable(),
                 )
             )
@@ -570,19 +554,12 @@ class SessionDriver(
         if (!active()) return
         await(execution, options.budgets.action) { v, e ->
             if (!active() || visit != expected) return@await
-            val r = if (e == null && v != null) v else ActionResult.UNCERTAIN
-            if (r != ActionResult.UNCERTAIN) {
+            val decision = SessionEffectPolicy.actionDecision(a, v, e != null)
+            if (!decision.retainPending) {
                 pendingActions.remove(ref.requestId)
                 if (pendingAction == ref) pendingAction = null
             }
-            enter(
-                when (r) {
-                    ActionResult.SUCCESS -> a.onSuccess()
-                    ActionResult.REJECTED -> a.onRejected()
-                    ActionResult.UNAVAILABLE -> a.onUnavailable()
-                    ActionResult.UNCERTAIN -> a.onUncertain()
-                }
-            )
+            enter(decision.target)
         }
     }
 
@@ -599,15 +576,15 @@ class SessionDriver(
         }
         val expected = visit
         val event =
-            OutcomeEvent(
-                UUID.nameUUIDFromBytes("$id:outcome:$visit".toByteArray(StandardCharsets.UTF_8)),
-                o.milestone,
-                o.delivery,
-                start!!.audienceId(),
-                start!!.hostGeneration(),
-                id,
-                visit,
-                payloadHash(o.milestone, emptyMap()),
+            SessionEffectPolicy.outcomeEvent(
+                o,
+                SessionEffectPolicy.Identity(
+                    start!!.audienceId(),
+                    start!!.hostGeneration(),
+                    id,
+                    visit,
+                    pin,
+                ),
             )
         publish()
         if (!admitEffect()) return
@@ -615,13 +592,7 @@ class SessionDriver(
         if (!active()) return
         await(delivery, options.budgets.action) { v, e ->
             if (!active() || visit != expected) return@await
-            enter(
-                when (val r = if (e == null && v != null) v else OutcomeResult.UNCERTAIN) {
-                    OutcomeResult.ACKNOWLEDGED -> o.onAcknowledged
-                    OutcomeResult.UNAVAILABLE -> o.onUnavailable
-                    OutcomeResult.UNCERTAIN -> o.onUncertain
-                }
-            )
+            enter(SessionEffectPolicy.outcomeTarget(o, v, e != null))
         }
     }
 
