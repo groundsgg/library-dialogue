@@ -250,12 +250,14 @@ private constructor(
     private fun current(player: Player): Ticket? = synchronized(lock) { active[player] }
 
     /**
-     * Admits a local start ticket, sharing an identical request ID/identity for the exact player
-     * reference. Conflicts, closed admission and register exhaustion return rejected tickets. A new
-     * start for the same player waits for predecessor cleanup before preparation; no-instance or
-     * changed-connection starts reject. Host generations and cross-proxy identity remain host
-     * authority. The ticket owns cancellation before Core produces a handle; cancelling result
-     * observation does not.
+     * Resolves an existing request ID before checking closed admission. An identical identity and
+     * exact player reference returns the original ticket, including an already published Started
+     * result while host-close cleanup retains the register; conflicting reuse returns a rejection.
+     * Fresh IDs are rejected once admission closes, and the register is cleared after cleanup
+     * settles. Register exhaustion also rejects new starts. A new start for the same player waits
+     * for predecessor cleanup; missing/changed connections reject. Host generations and cross-proxy
+     * identity remain host authority. The ticket owns cancellation before Core produces a handle;
+     * cancelling result observation does not.
      */
     public fun begin(request: MinestomDialogueRequest): MinestomDialogueStart {
         val identity = identity(request)

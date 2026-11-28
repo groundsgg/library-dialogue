@@ -5,11 +5,15 @@ import java.util.concurrent.CompletionStage
 
 public interface DialogueHandle {
     /**
-     * Admits host input to the bounded owner queue. Select/Confirm need the current session and
-     * render revision plus an impulse newer than the opening/last consumed impulse. Missing stamps
-     * return INVALID without consuming an impulse; queue admission can return BUSY first and an
-     * inactive owner returns ENDED. Cancel requests stop immediately. ACCEPTED is semantic
-     * admission, not a renderer acknowledgement. Cancelling observation does not stop the session.
+     * Admits ordinary inputs to the bounded owner queue: a full queue may return BUSY before
+     * freshness checks, and an inactive owner returns ENDED. Select/Confirm require the current
+     * session/render revision and an impulse newer than the opening/last consumed one; missing
+     * stamps return INVALID without consuming an impulse. Cancel requires a nonnull reason,
+     * otherwise this call throws synchronously. It bypasses queue admission and the active check,
+     * calls stop and immediately returns ACCEPTED, even after the session ended. That result proves
+     * neither active admission nor completed cleanup; observe stop/completion for cleanup. Ordinary
+     * ACCEPTED results do not acknowledge renderer output. Cancelling observation does not stop the
+     * session.
      */
     public fun submit(input: DialogueInput): CompletionStage<InputResult>
 

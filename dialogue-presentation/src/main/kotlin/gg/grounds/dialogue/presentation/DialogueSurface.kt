@@ -102,10 +102,12 @@ public fun interface DialogueSurface {
     }
 
     /**
-     * Acquires a hidden surface handle using borrowed context dependencies. Output becomes visible
-     * only with its first acknowledged frame. The owner closes late acquisitions after shutdown;
-     * failed preparation must release partial work or report OwnedResource.PreparationFailure. The
-     * token and monotonic deadline bound admission, not proof that external work was cancelled.
+     * Acquires a surface handle hidden when opened, using borrowed context dependencies. A first
+     * frame write may make output or effects visible before its acknowledgement settles and may
+     * partially commit before failing; only FrameRejected proves no owned mutation. The owner
+     * closes late acquisitions after shutdown. Failed preparation must release partial work or
+     * report OwnedResource.PreparationFailure. The token and monotonic deadline bound admission,
+     * not proof that external work was cancelled.
      */
     public fun open(context: SurfaceContext): CompletionStage<SurfaceHandle>
 }

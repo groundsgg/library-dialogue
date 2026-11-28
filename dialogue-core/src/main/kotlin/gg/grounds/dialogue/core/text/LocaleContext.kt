@@ -35,8 +35,9 @@ public class LocaleContext(
 
     private companion object {
         /**
-         * Normalizes a language tag through Locale.forLanguageTag. This does not check membership
-         * in a dialogue or text catalogue and does not guarantee that translations exist for the
+         * Normalizes a tag with Locale.Builder.setLanguageTag and rejects an empty language.
+         * Ill-formed tags fail instead of being permissively truncated. This does not check
+         * dialogue/catalogue membership or guarantee that translations exist for the normalized
          * tag.
          */
         fun normalize(tag: String): String {

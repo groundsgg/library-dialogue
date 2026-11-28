@@ -99,18 +99,18 @@ public class ChoiceViewport {
 
     /**
      * Returns a copied choice window for a positive capacity. A supplied requestedStart is clamped
-     * and aligned to a page; otherwise selection determines the page. A nonnull unoffered selection
-     * throws IllegalArgumentException. Empty offers produce an empty window with selection index
-     * -1.
+     * and aligned to a page; otherwise selection determines the page. For nonempty offers, a
+     * nonnull unoffered selection throws IllegalArgumentException. Empty offers return an empty
+     * window with selection index -1 regardless of selectedId.
      */
     public fun window(choices: List<ChoiceView>, selectedId: String?, capacity: Int): ChoiceWindow =
         window(choices, selectedId, capacity, null)
 
     /**
      * Returns a copied choice window for a positive capacity. A supplied requestedStart is clamped
-     * and aligned to a page; otherwise selection determines the page. A nonnull unoffered selection
-     * throws IllegalArgumentException. Empty offers produce an empty window with selection index
-     * -1.
+     * and aligned to a page; otherwise selection determines the page. For nonempty offers, a
+     * nonnull unoffered selection throws IllegalArgumentException. Empty offers return an empty
+     * window with selection index -1 regardless of selectedId.
      */
     public fun window(
         choices: List<ChoiceView>,

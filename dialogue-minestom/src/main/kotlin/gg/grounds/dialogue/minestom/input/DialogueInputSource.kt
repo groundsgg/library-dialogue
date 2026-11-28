@@ -40,10 +40,12 @@ public interface DialogueInputSource {
     public fun refreshOutput() {}
 
     /**
-     * Requests a presentation-only page for the exact displayed target snapshot. The default
-     * returns STALE. The native renderer requires a current acknowledged NPC view and resolves
-     * ACCEPTED/STALE after its selected page intent is attempted and acknowledged; no Core
-     * selection occurs.
+     * Requests a presentation-only page for the exact displayed target snapshot; no Core selection
+     * occurs. The default returns STALE. The native renderer can return STALE before any write when
+     * the displayed view is no longer current. Pending browse requests share the last selected page
+     * and its batch acknowledgement: ACCEPTED does not prove that this caller's requested offset
+     * was drawn. A selected page rejected by the controller returns STALE after its frame write;
+     * page staging or frame writing can instead fail the stage exceptionally.
      */
     public fun browse(displayed: TargetSnapshot, start: Int): CompletionStage<InputResult> =
         CompletableFuture.completedFuture(InputResult.STALE)

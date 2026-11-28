@@ -256,9 +256,12 @@ internal constructor(
     }
 
     /**
-     * Filters packets for the exact active player and consumes matching dialogue controls/fences.
-     * Packet-event cancellation occurs during this call; semantic work is queued and stamped from
-     * current targets. Unrelated players or inactive scope/token produce no input work.
+     * For the exact active player, synchronously consumes the reserved held-item, use, interact,
+     * attack, block-placement and player-action packet families, then queues routing and necessary
+     * inventory/block repairs. Packets can be consumed and repaired even when no configured trigger
+     * or authorized dialogue action matches; semantic trigger/target checks happen later. Pong is
+     * consumed only for this cursor's matching outstanding fence. Unrelated players or an inactive
+     * scope/token produce no input work.
      */
     public fun receive(event: PlayerPacketEvent) {
         if (event.player !== player || !active()) return
