@@ -3,7 +3,7 @@ package gg.grounds.dialogue.presentation
 import java.time.Duration
 
 class DialogueTheme(
-    /** Host-supplied theme identity. */
+    /** Identity of this theme. */
     @get:JvmName("id") public val id: String,
     colours: Map<String, Int>,
     /** Finite selected-widget scale, between 1.0 and 2.0 inclusive. */

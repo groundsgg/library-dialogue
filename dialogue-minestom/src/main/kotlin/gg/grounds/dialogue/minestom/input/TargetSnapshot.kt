@@ -15,7 +15,7 @@ class TargetSnapshot(
     /** Surface generation associated with this snapshot. */
     @get:JvmName("surfaceGeneration") public val surfaceGeneration: Long,
     choices: Map<String, WidgetFrame.Rect>,
-    /** State revision associated with the targets; legacy constructors use -1. */
+    /** State revision of the targets; the five-argument legacy constructor defaults to -1. */
     @get:JvmName("stateRevision") public val stateRevision: Long,
     navigation: Map<WidgetFrame.NavigationDirection, WidgetFrame.NavigationButton>,
 ) {

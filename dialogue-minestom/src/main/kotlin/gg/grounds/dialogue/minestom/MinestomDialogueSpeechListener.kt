@@ -44,7 +44,7 @@ interface MinestomDialogueSpeechListener {
 class MinestomDialogueSpeechEvent(
     /** Semantic view associated with this speech event. */
     @get:JvmName("view") public val view: DialogueView,
-    /** Speaker role from the semantic view. */
+    /** Logical speaker identifier from the active authored message. */
     @get:JvmName("speakerRole") public val speakerRole: String,
     /** Borrowed binding for the resolved speaker; its anchor supplier remains live. */
     @get:JvmName("speaker") public val speaker: MinestomSpeakerBinding,
@@ -56,7 +56,7 @@ class MinestomDialogueSpeechEvent(
 class MinestomDialogueSpeechBeginEvent(
     /** Semantic view associated with this speech event. */
     @get:JvmName("view") public val view: DialogueView,
-    /** Speaker role from the semantic view. */
+    /** Logical speaker identifier from the active authored message. */
     @get:JvmName("speakerRole") public val speakerRole: String,
     /** Borrowed binding for the resolved speaker; its anchor supplier remains live. */
     @get:JvmName("speaker") public val speaker: MinestomSpeakerBinding,

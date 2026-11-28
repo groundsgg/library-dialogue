@@ -8,7 +8,7 @@ fun interface UiLabelSource {
     class LabelRequest
     @JvmOverloads
     constructor(
-        /** Host-supplied locale tag used for label selection. */
+        /** Locale tag used to resolve this UI label. */
         @get:JvmName("localeTag") public val localeTag: String,
         /** Semantic hint phase for this label request. */
         @get:JvmName("phase") public val phase: DialogueView.HintPhase,
