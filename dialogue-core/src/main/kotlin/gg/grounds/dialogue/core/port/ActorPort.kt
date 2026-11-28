@@ -7,26 +7,21 @@ import java.util.concurrent.CompletionStage
 
 fun interface ActorPort {
     class ActorRequest(
-        private val sessionId: UUID?,
-        private val audienceId: String?,
-        private val hostGeneration: Long,
+        /** Session identity, or null when absent. */
+        @get:JvmName("sessionId") public val sessionId: UUID?,
+        /** Host-supplied audience identity, or null when absent. */
+        @get:JvmName("audienceId") public val audienceId: String?,
+        /** Host-supplied connection generation. */
+        @get:JvmName("hostGeneration") public val hostGeneration: Long,
         speakerIds: Set<String>,
-        private val cancellation: CancellationToken?,
-        private val deadlineNanos: Long,
+        /** Preparation cancellation token, or null when absent. */
+        @get:JvmName("cancellation") public val cancellation: CancellationToken?,
+        /** Absolute deadline in the host monotonic clock, in nanoseconds. */
+        @get:JvmName("deadlineNanos") public val deadlineNanos: Long,
     ) {
-        private val speakerIds = java.util.Set.copyOf(speakerIds)
-
-        fun sessionId(): UUID? = sessionId
-
-        fun audienceId(): String? = audienceId
-
-        fun hostGeneration(): Long = hostGeneration
-
-        fun speakerIds(): Set<String> = speakerIds
-
-        fun cancellation(): CancellationToken? = cancellation
-
-        fun deadlineNanos(): Long = deadlineNanos
+        /** Unmodifiable snapshot of host speaker IDs to prepare. */
+        @get:JvmName("speakerIds")
+        public val speakerIds: Set<String> = java.util.Set.copyOf(speakerIds)
 
         override fun equals(other: Any?): Boolean =
             other is ActorRequest &&

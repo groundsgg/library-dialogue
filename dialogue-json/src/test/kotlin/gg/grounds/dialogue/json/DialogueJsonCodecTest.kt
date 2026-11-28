@@ -40,16 +40,16 @@ class DialogueJsonCodecTest {
                     ),
                     ValidationLimits.defaults(),
                 )
-        assertEquals(definition, result.validated()!!.definition())
+        assertEquals(definition, result.validated()!!.definition)
         assertEquals(
-            checkNotNull(validated.validated()).contentPin(),
-            result.validated()!!.contentPin(),
+            checkNotNull(validated.validated).contentPin,
+            result.validated()!!.contentPin,
         )
         assertEquals(
-            result.validated()!!.contentPin(),
+            result.validated()!!.contentPin,
             decode(String(DialogueJsonCodec().encode(definition), StandardCharsets.UTF_8))
                 .validated()!!
-                .contentPin(),
+                .contentPin,
         )
     }
 

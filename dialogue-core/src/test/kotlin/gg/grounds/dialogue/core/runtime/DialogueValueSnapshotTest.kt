@@ -44,7 +44,7 @@ internal class DialogueValueSnapshotTest {
         val view =
             DialogueView(
                 UUID.randomUUID(),
-                rig.content.contentPin(),
+                rig.content.contentPin,
                 "start",
                 1,
                 DialogueView.State.WAITING_FOR_INPUT,

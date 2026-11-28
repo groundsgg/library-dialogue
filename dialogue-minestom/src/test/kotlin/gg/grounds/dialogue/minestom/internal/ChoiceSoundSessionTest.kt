@@ -462,7 +462,7 @@ class ChoiceSoundSessionTest {
                     ),
                     ValidationLimits.defaults(),
                 )
-                .validated()!!
+                .validated!!
         }
     }
 }

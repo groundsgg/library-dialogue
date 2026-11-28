@@ -15,18 +15,18 @@ internal class CatalogueTextResolver(
 ) : TextResolver {
     override fun resolve(request: TextResolver.TextRequest): CompletionStage<ResolvedText> =
         try {
-            val locale = request.locale() ?: throw NullPointerException("locale")
+            val locale = request.locale ?: throw NullPointerException("locale")
             val chain =
                 linkedSetOf(
-                    locale.tag(),
-                    Locale.forLanguageTag(locale.tag()).language,
-                    locale.fallbackTag(),
+                    locale.tag,
+                    Locale.forLanguageTag(locale.tag).language,
+                    locale.fallbackTag,
                     defaultTag,
                 )
             val (tag, value) =
                 chain.firstNotNullOfOrNull { candidate ->
-                    catalog.locales()[candidate]?.get(request.key())?.let { candidate to it }
-                } ?: throw IllegalArgumentException("TEXT_MISSING: " + request.key())
+                    catalog.locales[candidate]?.get(request.key)?.let { candidate to it }
+                } ?: throw IllegalArgumentException("TEXT_MISSING: " + request.key)
             require(value.length <= LIMIT * 2 && value.codePointCount(0, value.length) <= LIMIT) {
                 "TEXT_OUTPUT_LIMIT"
             }
@@ -44,7 +44,7 @@ internal class CatalogueTextResolver(
                         else -> {
                             val key = matcher.group(1)
                             val argument =
-                                request.arguments()[key]
+                                request.arguments[key]
                                     ?: throw IllegalArgumentException(
                                         "TEXT_ARGUMENT_MISSING: " + key
                                     )

@@ -18,20 +18,17 @@ interface ActionHandler {
 
     @JvmSuppressWildcards
     class ActionRequest(
-        private val reference: ActionRef?,
-        private val key: String?,
+        /** Action identity and payload reference, or null when absent. */
+        @get:JvmName("reference") public val reference: ActionRef?,
+        /** Host action ID, or null when absent. */
+        @get:JvmName("key") public val key: String?,
         arguments: Map<String, ArgumentValue>,
-        private val durable: Boolean,
+        /** Whether this action request requires durable handling. */
+        @get:JvmName("durable") public val durable: Boolean,
     ) {
-        private val arguments = java.util.Map.copyOf(arguments)
-
-        fun reference(): ActionRef? = reference
-
-        fun key(): String? = key
-
-        fun arguments(): Map<String, ArgumentValue> = arguments
-
-        fun durable(): Boolean = durable
+        /** Unmodifiable snapshot of the supplied arguments. */
+        @get:JvmName("arguments")
+        public val arguments: Map<String, ArgumentValue> = java.util.Map.copyOf(arguments)
 
         override fun equals(other: Any?): Boolean =
             other is ActionRequest &&

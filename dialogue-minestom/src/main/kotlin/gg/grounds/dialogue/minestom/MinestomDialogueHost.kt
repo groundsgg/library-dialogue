@@ -185,7 +185,7 @@ private constructor(
                 targets,
                 clock,
                 { view ->
-                    val node = request.content.definition().nodes[view.nodeId]
+                    val node = request.content.definition.nodes[view.nodeId]
                     if (node is Message) lastSpeaker.set(request.speakers[node.speaker])
                     lastSpeaker.get()
                 },
@@ -361,7 +361,7 @@ private constructor(
         private var pendingLocale: LocaleIntent? = null
         private var startupDecision: DialogueStartResult? = null
         private var pendingPreferences: PresentationPreferences? = null
-        private var localeRevision = request.locale.revision()
+        private var localeRevision = request.locale.revision
         private val intentWaiters = ArrayList<CompletableFuture<Void>>()
         private val preferenceObservers = HashSet<CompletableFuture<Void>>()
         private val localeObservers = HashSet<CompletableFuture<RefreshResult>>()
@@ -435,14 +435,14 @@ private constructor(
                 synchronized(lock) {
                     if (settled || cancelled())
                         return CompletableFuture.completedFuture(RefreshResult.ENDED)
-                    if (locale.revision() <= localeRevision)
+                    if (locale.revision <= localeRevision)
                         return CompletableFuture.completedFuture(RefreshResult.STALE)
                     val previous = pendingLocale
                     if (observerCount() >= 256 && previous == null)
                         return CompletableFuture.failedFuture(IllegalStateException("INTENT_LIMIT"))
                     // Retire the old owner before completion callbacks can reenter admission.
                     previous?.let { localeObservers.remove(it.observer) }
-                    localeRevision = locale.revision()
+                    localeRevision = locale.revision
                     pendingLocale = LocaleIntent(locale, observer)
                     localeObservers.add(observer)
                     previous
@@ -647,9 +647,9 @@ private constructor(
                 mapOf(
                     "player" to request.player.uuid.toString(),
                     "hostGeneration" to request.hostGeneration,
-                    "content" to request.content.contentPin().sha256,
-                    "author" to request.content.catalog().generation(),
-                    "policy" to request.content.limits().toString(),
+                    "content" to request.content.contentPin.sha256,
+                    "author" to request.content.catalog.generation,
+                    "policy" to request.content.limits.toString(),
                     "services" to request.services.generation(),
                     "speakers" to
                         request.speakers.mapValues { (_, binding) ->
@@ -660,7 +660,7 @@ private constructor(
                         },
                     "actors" to (request.actors != null),
                     "capabilities" to request.services.capabilities().sorted(),
-                    "locale" to listOf(locale.tag(), locale.revision(), locale.fallbackTag()),
+                    "locale" to listOf(locale.tag, locale.revision, locale.fallbackTag),
                     "preferences" to
                         mapOf(
                             "surface" to preferences.surfaceKey,

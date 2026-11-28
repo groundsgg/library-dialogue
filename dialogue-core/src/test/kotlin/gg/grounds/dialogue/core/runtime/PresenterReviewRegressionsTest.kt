@@ -96,7 +96,7 @@ internal class PresenterReviewRegressionsTest {
                     emptyMap(),
                     emptyMap(),
                     null,
-                    rig.bindings.texts(),
+                    rig.bindings.texts,
                     { request ->
                         presenter.prepare(request).thenApply { handle ->
                             presentation.set(handle)

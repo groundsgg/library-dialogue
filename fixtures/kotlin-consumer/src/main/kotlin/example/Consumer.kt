@@ -45,7 +45,23 @@ fun main() {
         HostCatalog("public", setOf("npc"), emptyMap(), emptyMap(), emptySet(), emptySet(), false)
     val report =
         DialogueValidator().validate(definition, texts, catalog, ValidationLimits.defaults())
-    check(report.isValid()) { report.problems().toString() }
+    check(report.isValid()) { report.problems.toString() }
+    val localeContext = gg.grounds.dialogue.core.text.LocaleContext("EN-us", 7, "DE-de")
+    check(
+        localeContext.tag == "en-US" &&
+            localeContext.fallbackTag == "de-DE" &&
+            localeContext.revision == 7L
+    )
+    check(catalog.generation == "public" && catalog.speakers == setOf("npc"))
+    check(texts.locales.getValue("en").getValue("line") == "Hello Kotlin")
+    check(report.validated?.definition === definition && report.problems.isEmpty())
+    val textRequest =
+        gg.grounds.dialogue.core.text.TextResolver.TextRequest("line", emptyMap(), localeContext)
+    check(
+        textRequest.key == "line" &&
+            textRequest.arguments.isEmpty() &&
+            textRequest.locale === localeContext
+    )
     val codec = DialogueJsonCodec()
     val decoded =
         codec.decode(
@@ -55,10 +71,7 @@ fun main() {
                 .toByteArray(),
         )
     check(decoded.isValid()) { decoded.problems().toString() }
-    check(
-        checkNotNull(decoded.validated()).contentPin() ==
-            checkNotNull(report.validated()).contentPin()
-    )
+    check(checkNotNull(decoded.validated()).contentPin == checkNotNull(report.validated).contentPin)
     val layout =
         TextLayout()
             .layout(

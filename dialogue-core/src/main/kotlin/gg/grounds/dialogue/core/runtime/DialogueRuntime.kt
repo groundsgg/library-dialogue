@@ -74,15 +74,15 @@ class DialogueRuntime private constructor(private val options: RuntimeOptions) {
                 mapOf(
                     "audience" to request.audienceId,
                     "hostGeneration" to request.hostGeneration,
-                    "content" to request.content.contentPin().sha256,
-                    "bindings" to request.bindings.generation(),
-                    "authorGeneration" to request.content.catalog().generation(),
-                    "validationPolicy" to request.content.limits().toString(),
+                    "content" to request.content.contentPin.sha256,
+                    "bindings" to request.bindings.generation,
+                    "authorGeneration" to request.content.catalog.generation,
+                    "validationPolicy" to request.content.limits.toString(),
                     "locale" to
                         mapOf(
-                            "tag" to locale.tag(),
-                            "revision" to locale.revision(),
-                            "fallback" to locale.fallbackTag(),
+                            "tag" to locale.tag,
+                            "revision" to locale.revision,
+                            "fallback" to locale.fallbackTag,
                         ),
                     "preferences" to
                         mapOf(

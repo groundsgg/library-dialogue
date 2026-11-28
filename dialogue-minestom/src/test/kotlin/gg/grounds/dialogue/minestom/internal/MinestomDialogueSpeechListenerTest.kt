@@ -79,7 +79,7 @@ class MinestomDialogueSpeechListenerTest {
                         ),
                         ValidationLimits.defaults(),
                     )
-            return checkNotNull(report.validated()) { report.toString() }
+            return checkNotNull(report.validated) { report.toString() }
         }
     }
 

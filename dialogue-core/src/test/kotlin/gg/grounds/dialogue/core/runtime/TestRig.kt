@@ -76,8 +76,8 @@ constructor(
                     catalog,
                     ValidationLimits.defaults(),
                 )
-        if (!report.isValid()) throw AssertionError(report.problems())
-        content = checkNotNull(report.validated())
+        if (!report.isValid()) throw AssertionError(report.problems)
+        content = checkNotNull(report.validated)
         val renderer = DialogueRenderer {
             CompletableFuture.completedFuture(
                 object : DialogueRenderer.PresentationHandle {
@@ -128,8 +128,8 @@ constructor(
                 emptyMap(),
                 null,
                 TextResolver.catalogue(
-                    content.texts(),
-                    content.definition().locales.defaultTag,
+                    content.texts,
+                    content.definition.locales.defaultTag,
                 ),
                 renderer,
                 actors,

@@ -160,7 +160,7 @@ class RendererFallbackTest {
                         ),
                         ValidationLimits.defaults(),
                     )
-                    .validated()!!
+                    .validated!!
             return core.start(
                 DialogueStart(
                     "test",

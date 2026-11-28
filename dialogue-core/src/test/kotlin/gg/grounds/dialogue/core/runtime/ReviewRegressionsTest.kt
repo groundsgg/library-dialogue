@@ -56,8 +56,8 @@ internal class ReviewRegressionsTest {
                 mapOf("review:ok" to provider),
                 emptyMap(),
                 null,
-                rig.bindings.texts(),
-                rig.bindings.renderer(),
+                rig.bindings.texts,
+                rig.bindings.renderer,
                 null,
                 emptySet(),
             )
@@ -111,7 +111,7 @@ internal class ReviewRegressionsTest {
                         calls.incrementAndGet()
                         CompletableFuture.completedFuture(OutcomeSink.OutcomeResult.ACKNOWLEDGED)
                     },
-                    rig.bindings.texts(),
+                    rig.bindings.texts,
                     { CompletableFuture.completedFuture(surface) },
                     null,
                     emptySet(),
@@ -242,22 +242,22 @@ internal class ReviewRegressionsTest {
         val rig = TestRig()
         val request = rig.request("pin")
         rig.runtime.start(request)
-        val catalog = rig.content.catalog()
+        val catalog = rig.content.catalog
         val v2 =
             HostCatalog(
                 "v2",
-                catalog.speakers(),
-                catalog.conditions(),
-                catalog.actions(),
-                catalog.gestures(),
-                catalog.capabilities(),
-                catalog.durableOutcomes(),
+                catalog.speakers,
+                catalog.conditions,
+                catalog.actions,
+                catalog.gestures,
+                catalog.capabilities,
+                catalog.durableOutcomes,
             )
         val content =
             DialogueValidator()
-                .validate(rig.content.definition(), rig.content.texts(), v2, rig.content.limits())
-                .validated()!!
-        assertEquals(rig.content.contentPin(), content.contentPin())
+                .validate(rig.content.definition, rig.content.texts, v2, rig.content.limits)
+                .validated!!
+        assertEquals(rig.content.contentPin, content.contentPin)
         val other =
             DialogueStart(
                 request.requestId,
@@ -275,7 +275,7 @@ internal class ReviewRegressionsTest {
             "START_REQUEST_CONFLICT",
             (TestRig.done(rig.runtime.start(other)) as DialogueStartResult.Rejected).code,
         )
-        val limits = rig.content.limits()
+        val limits = rig.content.limits
         val stricter =
             ValidationLimits(
                 limits.definitionBytes,
@@ -292,8 +292,8 @@ internal class ReviewRegressionsTest {
             )
         val c2 =
             DialogueValidator()
-                .validate(rig.content.definition(), rig.content.texts(), catalog, stricter)
-                .validated()!!
+                .validate(rig.content.definition, rig.content.texts, catalog, stricter)
+                .validated!!
         val request2 =
             DialogueStart(
                 request.requestId,
@@ -332,12 +332,12 @@ internal class ReviewRegressionsTest {
         val validated =
             DialogueValidator()
                 .validate(
-                    rig.content.definition(),
+                    rig.content.definition,
                     texts,
-                    rig.content.catalog(),
-                    rig.content.limits(),
+                    rig.content.catalog,
+                    rig.content.limits,
                 )
-                .validated()!!
+                .validated!!
         val request = rig.request("labels")
         val bindings =
             HostBindings(
@@ -346,7 +346,7 @@ internal class ReviewRegressionsTest {
                 emptyMap(),
                 null,
                 TextResolver.catalogue(texts, "en"),
-                rig.bindings.renderer(),
+                rig.bindings.renderer,
                 null,
                 emptySet(),
             )

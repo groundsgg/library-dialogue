@@ -174,7 +174,7 @@ internal class MinestomDialogueHostTest {
                     ),
                     ValidationLimits.defaults(),
                 )
-                .validated()!!
+                .validated!!
         }
 
         @JvmStatic

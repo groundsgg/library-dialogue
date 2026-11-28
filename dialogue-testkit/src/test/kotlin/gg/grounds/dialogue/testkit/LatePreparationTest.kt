@@ -28,7 +28,7 @@ internal class LatePreparationTest {
                 emptyMap(),
                 emptyMap(),
                 null,
-                TextResolver.catalogue(fixture.content.texts(), "en"),
+                TextResolver.catalogue(fixture.content.texts, "en"),
                 renderer,
                 { pending },
                 emptySet(),

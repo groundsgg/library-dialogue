@@ -4,33 +4,29 @@ import gg.grounds.dialogue.core.validation.ValidationReport.Problem
 import gg.grounds.dialogue.core.validation.ValidationReport.Severity
 
 class HostCatalog(
-    private val generation: String,
+    /** Host-supplied catalogue generation identity. */
+    @get:JvmName("generation") public val generation: String,
     speakers: Set<String>,
     conditions: Map<String, ProviderSpec>,
     actions: Map<String, ProviderSpec>,
     gestures: Set<String>,
     capabilities: Set<String>,
-    private val durableOutcomes: Boolean,
+    /** Whether the host declares durable outcome support. */
+    @get:JvmName("durableOutcomes") public val durableOutcomes: Boolean,
 ) {
-    private val speakers = java.util.Set.copyOf(speakers)
-    private val conditions = java.util.Map.copyOf(conditions)
-    private val actions = java.util.Map.copyOf(actions)
-    private val gestures = java.util.Set.copyOf(gestures)
-    private val capabilities = java.util.Set.copyOf(capabilities)
-
-    fun generation(): String = generation
-
-    fun speakers(): Set<String> = speakers
-
-    fun conditions(): Map<String, ProviderSpec> = conditions
-
-    fun actions(): Map<String, ProviderSpec> = actions
-
-    fun gestures(): Set<String> = gestures
-
-    fun capabilities(): Set<String> = capabilities
-
-    fun durableOutcomes(): Boolean = durableOutcomes
+    /** Unmodifiable snapshot of declared host speaker IDs. */
+    @get:JvmName("speakers") public val speakers: Set<String> = java.util.Set.copyOf(speakers)
+    /** Unmodifiable snapshot indexed by host condition IDs. */
+    @get:JvmName("conditions")
+    public val conditions: Map<String, ProviderSpec> = java.util.Map.copyOf(conditions)
+    /** Unmodifiable snapshot indexed by host action IDs. */
+    @get:JvmName("actions")
+    public val actions: Map<String, ProviderSpec> = java.util.Map.copyOf(actions)
+    /** Unmodifiable snapshot of declared host gesture IDs. */
+    @get:JvmName("gestures") public val gestures: Set<String> = java.util.Set.copyOf(gestures)
+    /** Unmodifiable snapshot of host capability IDs. */
+    @get:JvmName("capabilities")
+    public val capabilities: Set<String> = java.util.Set.copyOf(capabilities)
 
     override fun equals(other: Any?): Boolean =
         other is HostCatalog &&
@@ -87,7 +83,7 @@ class HostCatalog(
             ->
             providers.forEach { (key, spec) ->
                 id(key, "/$group")
-                spec.arguments().keys.forEach { id(it, "/$group/$key/arguments") }
+                spec.arguments.keys.forEach { id(it, "/$group/$key/arguments") }
             }
         }
         return java.util.List.copyOf(problems)
@@ -104,13 +100,12 @@ class HostCatalog(
 
     class ProviderSpec(
         arguments: Map<String, ArgumentSpec>,
-        private val durable: Boolean,
+        /** Whether the provider declares durable handling support. */
+        @get:JvmName("durable") public val durable: Boolean,
     ) {
-        private val arguments = java.util.Map.copyOf(arguments)
-
-        fun arguments(): Map<String, ArgumentSpec> = arguments
-
-        fun durable(): Boolean = durable
+        /** Unmodifiable snapshot of argument declarations indexed by argument IDs. */
+        @get:JvmName("arguments")
+        public val arguments: Map<String, ArgumentSpec> = java.util.Map.copyOf(arguments)
 
         override fun equals(other: Any?): Boolean =
             other is ProviderSpec && arguments == other.arguments && durable == other.durable

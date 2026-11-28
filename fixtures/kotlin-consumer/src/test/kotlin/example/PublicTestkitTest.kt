@@ -60,7 +60,7 @@ class PublicTestkitTest {
             )
         val report =
             DialogueValidator().validate(definition, texts, catalog, ValidationLimits.defaults())
-        assertTrue(report.isValid(), report.problems().toString())
+        assertTrue(report.isValid(), report.problems.toString())
         val pending = CompletableFuture<ActionHandler.ActionResult>()
         val late = CompletableFuture<ActionHandler.ActionResult>()
         val responses = java.util.ArrayDeque(listOf(pending, late))
@@ -97,7 +97,7 @@ class PublicTestkitTest {
                     "kotlin",
                     "player",
                     1,
-                    checkNotNull(report.validated()),
+                    checkNotNull(report.validated),
                     bindings,
                     emptyMap(),
                     LocaleContext("en", 0, "en"),
@@ -149,7 +149,7 @@ class PublicTestkitTest {
                     "kotlin-late",
                     "other",
                     1,
-                    checkNotNull(report.validated()),
+                    checkNotNull(report.validated),
                     bindings,
                     emptyMap(),
                     LocaleContext("en", 0, "en"),

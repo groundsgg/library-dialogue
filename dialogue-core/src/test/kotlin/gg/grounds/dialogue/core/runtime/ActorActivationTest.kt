@@ -84,7 +84,7 @@ internal class ActorActivationTest {
                 emptyMap(),
                 mapOf("test:action" to handler),
                 null,
-                old.texts(),
+                old.texts,
                 {
                     CompletableFuture.completedFuture(
                         object : DialogueRenderer.PresentationHandle {

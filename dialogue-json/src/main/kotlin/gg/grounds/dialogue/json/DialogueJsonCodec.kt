@@ -188,7 +188,7 @@ constructor(private val limits: ValidationLimits = ValidationLimits.defaults()) 
                 definition(obj(parse(definition, limits.definitionBytes, "dialogue.json")))
             val result =
                 DialogueValidator().validate(dialogue, context.texts(), context.catalog(), limits)
-            return DecodeResult(result.problems(), result.validated())
+            return DecodeResult(result.problems, result.validated)
         } catch (failure: DecodeFailure) {
             val node =
                 if (failure.path.startsWith("/nodes/")) {

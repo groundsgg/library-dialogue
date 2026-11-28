@@ -40,7 +40,7 @@ internal class DialogueLifecycleTest {
                     emptyMap(),
                     emptyMap(),
                     null,
-                    rig.bindings.texts(),
+                    rig.bindings.texts,
                     renderer,
                     actors,
                     emptySet(),

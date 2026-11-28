@@ -59,7 +59,7 @@ internal class DemoPreparationProbe(
                 }
             MinecraftServer.getSchedulerManager()
                 .buildTask {
-                    reasonAtHandoff = request.cancellation()?.reason()
+                    reasonAtHandoff = request.cancellation?.reason()
                     handed = true
                     phase = "LATE_HANDOFF"
                     late.complete(observed)

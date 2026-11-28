@@ -71,7 +71,7 @@ class DialogueValidator {
         private fun text(key: String, path: String, node: String) {
             id(key, path, node)
             for (tag in definition.locales.supported) {
-                if (texts.locales()[tag]?.containsKey(key) != true) {
+                if (texts.locales[tag]?.containsKey(key) != true) {
                     problem("TEXT_MISSING", path, node, "Missing text key " + key + " for " + tag)
                 }
             }
@@ -79,7 +79,7 @@ class DialogueValidator {
 
         private fun condition(condition: Condition?, path: String, node: String) {
             if (condition != null)
-                provider(condition.key, condition.arguments, host.conditions(), path, node)
+                provider(condition.key, condition.arguments, host.conditions, path, node)
         }
 
         private fun provider(
@@ -96,7 +96,7 @@ class DialogueValidator {
                 problem("PROVIDER_UNKNOWN", path, node, "Unknown provider " + key)
                 return
             }
-            for ((name, shape) in spec.arguments()) {
+            for ((name, shape) in spec.arguments) {
                 if (shape.required && name !in values) {
                     problem(
                         "ARGUMENT_REQUIRED",
@@ -108,7 +108,7 @@ class DialogueValidator {
             }
             for ((name, value) in values) {
                 val argumentPath = path + "/arguments/" + name
-                val shape = spec.arguments()[name]
+                val shape = spec.arguments[name]
                 if (shape == null) {
                     problem("ARGUMENT_UNKNOWN", argumentPath, node, "Undeclared argument")
                     continue
@@ -214,7 +214,7 @@ class DialogueValidator {
             val presentation = definition.presentation
             presentation.hideHud.forEach { id(it, "/presentation/hideHud", null) }
             for (capability in capabilities.required) {
-                if (capability !in host.capabilities()) {
+                if (capability !in host.capabilities) {
                     problem(
                         "CAPABILITY_MISSING",
                         "/capabilities/required",
@@ -255,7 +255,7 @@ class DialogueValidator {
                     is Message -> message(node, path, name)
                     is Branch ->
                         node.cases.forEach { condition(it.condition, path + "/cases", name) }
-                    is Action -> provider(node.key, node.arguments, host.actions(), path, name)
+                    is Action -> provider(node.key, node.arguments, host.actions, path, name)
                     is Outcome -> id(node.milestone, path + "/milestone", name)
                     is End ->
                         if (node.reason !in END_REASONS) {
@@ -269,7 +269,7 @@ class DialogueValidator {
         }
 
         private fun message(message: Message, path: String, name: String) {
-            if (message.speaker !in host.speakers()) {
+            if (message.speaker !in host.speakers) {
                 problem(
                     "SPEAKER_UNKNOWN",
                     path + "/speaker",
@@ -279,7 +279,7 @@ class DialogueValidator {
             }
             text(message.text, path + "/text", name)
             val gesture = message.gesture
-            if (gesture != null && gesture !in host.gestures()) {
+            if (gesture != null && gesture !in host.gestures) {
                 problem("GESTURE_UNKNOWN", path + "/presentation/gesture", name, "Unknown gesture")
             }
             val choices = message.choices

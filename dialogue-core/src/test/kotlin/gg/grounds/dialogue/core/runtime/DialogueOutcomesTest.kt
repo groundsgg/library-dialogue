@@ -53,8 +53,8 @@ internal class DialogueOutcomesTest {
                     events.add(it)
                     CompletableFuture.completedFuture(OutcomeSink.OutcomeResult.ACKNOWLEDGED)
                 },
-                rig.bindings.texts(),
-                rig.bindings.renderer(),
+                rig.bindings.texts,
+                rig.bindings.renderer,
                 null,
                 emptySet(),
             )
@@ -117,8 +117,8 @@ internal class DialogueOutcomesTest {
                         log.putIfAbsent(event.eventId, event)
                         ack
                     },
-                    rig.bindings.texts(),
-                    rig.bindings.renderer(),
+                    rig.bindings.texts,
+                    rig.bindings.renderer,
                     null,
                     if (declared) setOf("outcome.durable") else emptySet(),
                 )
@@ -171,8 +171,8 @@ internal class DialogueOutcomesTest {
                             else -> late
                         }
                     },
-                    rig.bindings.texts(),
-                    rig.bindings.renderer(),
+                    rig.bindings.texts,
+                    rig.bindings.renderer,
                     null,
                     emptySet(),
                 )

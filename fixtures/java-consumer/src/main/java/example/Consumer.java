@@ -58,6 +58,19 @@ public final class Consumer {
                 bytes(host));
     if (!decoded.isValid()) throw new AssertionError(decoded.problems());
     var content = decoded.validated();
+    var localeContext = new LocaleContext("EN-us", 7, "DE-de");
+    var textRequest = new TextResolver.TextRequest("line", Map.of(), localeContext);
+    if (!localeContext.tag().equals("en-US")
+        || !localeContext.fallbackTag().equals("de-DE")
+        || localeContext.revision() != 7
+        || !textRequest.key().equals("line")
+        || !textRequest.arguments().isEmpty()
+        || textRequest.locale() != localeContext
+        || !content.catalog().generation().equals("public")
+        || content.texts().locales().isEmpty()
+        || content.limits() == null
+        || content.contentPin() != content.contentPin())
+      throw new AssertionError("Host/localeContext Java accessors changed");
     var author = content.definition();
     if (!author.id().equals("consumer:hello")
         || !author.entry().equals("hello")

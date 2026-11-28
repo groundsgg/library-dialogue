@@ -108,7 +108,7 @@ internal class DialogueLocaleTest {
         init {
             val b = rig.bindings
             val renderer = DialogueRenderer { request ->
-                b.renderer().prepare(request).thenApply { delegate ->
+                b.renderer.prepare(request).thenApply { delegate ->
                     object : DialogueRenderer.PresentationHandle by delegate {
                         override fun replace(
                             view: DialogueView,
@@ -124,22 +124,22 @@ internal class DialogueLocaleTest {
             }
             rig.bindings =
                 HostBindings(
-                    b.generation(),
-                    b.conditions(),
-                    b.actions(),
-                    b.outcomes(),
+                    b.generation,
+                    b.conditions,
+                    b.actions,
+                    b.outcomes,
                     TextResolver { request ->
                         if (
-                            request.locale()?.tag() == "de" &&
-                                request.key() == "hello" &&
+                            request.locale?.tag == "de" &&
+                                request.key == "hello" &&
                                 translation != null
                         )
                             translation!!
-                        else b.texts().resolve(request)
+                        else b.texts.resolve(request)
                     },
                     renderer,
-                    b.actors(),
-                    b.capabilities(),
+                    b.actors,
+                    b.capabilities,
                 )
         }
 
@@ -312,14 +312,14 @@ internal class DialogueLocaleTest {
             }
         rig.bindings =
             HostBindings(
-                b.generation(),
-                b.conditions(),
+                b.generation,
+                b.conditions,
                 mapOf("demo:job" to action),
-                b.outcomes(),
-                b.texts(),
-                b.renderer(),
-                b.actors(),
-                b.capabilities(),
+                b.outcomes,
+                b.texts,
+                b.renderer,
+                b.actors,
+                b.capabilities,
             )
         return rig
     }

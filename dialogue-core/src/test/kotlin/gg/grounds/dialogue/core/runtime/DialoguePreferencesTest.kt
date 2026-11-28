@@ -74,7 +74,7 @@ internal class DialoguePreferencesTest {
                 emptyMap(),
                 emptyMap(),
                 null,
-                rig.bindings.texts(),
+                rig.bindings.texts,
                 renderer,
                 null,
                 emptySet(),

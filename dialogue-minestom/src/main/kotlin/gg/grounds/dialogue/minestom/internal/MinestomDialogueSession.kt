@@ -373,7 +373,7 @@ class MinestomDialogueSession(
         val currentRequest = request ?: return null
         val currentView = view
         if (currentView != null) {
-            val node = currentRequest.content.definition().nodes[currentView.nodeId]
+            val node = currentRequest.content.definition.nodes[currentView.nodeId]
             if (node is DialogueDefinition.Message) {
                 lastSpeaker = currentRequest.speakers[node.speaker]
             }
@@ -385,7 +385,7 @@ class MinestomDialogueSession(
         if (value.state != DialogueView.State.REVEALING) return null
         val currentRequest = request ?: return null
         val message =
-            currentRequest.content.definition().nodes[value.nodeId] as? DialogueDefinition.Message
+            currentRequest.content.definition.nodes[value.nodeId] as? DialogueDefinition.Message
                 ?: return null
         val binding = currentRequest.speakers[message.speaker] ?: return null
         return SessionSpeechObserver.Identity(
@@ -462,7 +462,7 @@ class MinestomDialogueSession(
                 sampledSpeaker = binding
                 leave =
                     DialogueLeavePolicy(
-                        currentRequest.content.definition().interaction,
+                        currentRequest.content.definition.interaction,
                         distanceGrace,
                     )
             }

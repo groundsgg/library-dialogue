@@ -198,8 +198,8 @@ class ReviewFormatRegressionsTest {
                 )
             assertTrue(decoded.isValid(), "$number ${decoded.problems()}")
             assertEquals(
-                checkNotNull(validated.validated()).contentPin(),
-                decoded.validated()!!.contentPin(),
+                checkNotNull(validated.validated).contentPin,
+                decoded.validated()!!.contentPin,
             )
         }
     }

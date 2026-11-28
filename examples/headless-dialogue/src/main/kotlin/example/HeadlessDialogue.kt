@@ -206,7 +206,7 @@ object HeadlessDialogue {
                     events += it
                     CompletableFuture.completedFuture(OutcomeSink.OutcomeResult.ACKNOWLEDGED)
                 },
-                TextResolver.catalogue(content.texts(), "en"),
+                TextResolver.catalogue(content.texts, "en"),
                 renderer,
                 null,
                 setOf("dialogue.choices"),

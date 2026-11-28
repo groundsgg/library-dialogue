@@ -261,7 +261,7 @@ class SessionCleanupTest {
             val validated =
                 DialogueValidator()
                     .validate(builder.build(), texts, catalog, ValidationLimits.defaults())
-                    .validated()!!
+                    .validated!!
             assertNotNull(validated)
             val executions = AtomicInteger()
             val gate = CompletableFuture<ActionHandler.ActionResult>()

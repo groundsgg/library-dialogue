@@ -284,3 +284,23 @@ later by an unrelated refresh.
 Await `refreshLocale` when a caller needs confirmation of the explicit corrected publication. Its snapshot can show the accepted locale before completion. `UPDATED` now waits for that operation's bounded renderer acknowledgement; same-locale progression and renderer coalescing remain valid. Superseded/outdated requests return `STALE`, a winning stop returns `ENDED`, and current replacement errors remain exceptional. Native tickets preserve these typed outcomes, including nonfatal stale updates after startup. Locale-only startup waits for corrected output even without a following preference update.
 
 Select/Confirm constructors keep nullable stamps and choice IDs. An active session now rejects a missing stamp nonfatally as `INVALID` without consuming an impulse or changing the view. Queue admission can return `BUSY` first, and inactive owners return `ENDED`. Continue/reveal with a valid stamp and null choice ID is unchanged. No schema or public signature migration is required for these semantic corrections.
+
+## Host, catalogue and context values
+
+Stored values in `HostCatalog`, `ProviderSpec`, `ValidatedDialogue`,
+`ValidationReport`, `LocaleContext`, `TextCatalog`, `HostBindings`, and the final
+actor, condition, action and text request payloads now use Kotlin properties.
+For example, migrate `report.validated()` to `report.validated`,
+`locale.tag()` to `locale.tag`, and `request.arguments()` to `request.arguments`.
+Java retains the original accessor names and descriptors through getter-level
+`@JvmName`; Kotlin source and callable references require the property form.
+The existing Kotlin metadata/reflection source-major caveat applies.
+
+Collection snapshots, locale normalization and host-owned provider references
+retain their existing behavior. `LocaleContext.tag` and `fallbackTag` are
+normalized context tags and do not guarantee catalogue support. Host condition,
+action and speaker IDs and text catalogue keys remain distinct from resolved
+view text. The stored `ValidatedDialogue.contentPin` is a property;
+`TextCatalog.contentPin()`, `structuralProblems(...)` and
+`ValidationReport.isValid()` remain computations. All port, provider, resolver,
+lifecycle and builder operations remain methods.

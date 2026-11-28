@@ -338,7 +338,7 @@ class DialogueDemo private constructor() {
                         ValidationLimits.defaults(),
                     )
             check(report.isValid()) { report.toString() }
-            return checkNotNull(report.validated())
+            return checkNotNull(report.validated)
         }
     }
 
@@ -453,7 +453,7 @@ class DialogueDemo private constructor() {
             command("lang") { live, args ->
                 require(args.size >= 2 && args[1] in setOf("en", "de")) { "/lang en|de" }
                 val selected = args[1]
-                live.locale = LocaleContext(selected, live.locale.revision() + 1, "en")
+                live.locale = LocaleContext(selected, live.locale.revision + 1, "en")
                 val ticket = live.ticket
                 val change =
                     if (
@@ -933,7 +933,7 @@ class DialogueDemo private constructor() {
                                             end.reason == DialogueEndReason.OUT_OF_RANGE
                                     ) {
                                         val maxDistance =
-                                            dialogue.definition().interaction.maxDistanceBlocks
+                                            dialogue.definition.interaction.maxDistanceBlocks
                                         player.sendMessage(
                                             "Dialogue ended: too far from the NPC (max $maxDistance" +
                                                 " blocks). Move closer and use /dialogue again."

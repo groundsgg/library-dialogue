@@ -27,7 +27,7 @@ class SessionDriver(
     private val started: CompletableFuture<DialogueStartResult>,
 ) : DialogueHandle {
     private val id = UUID.randomUUID()
-    private val pin: ContentPin = start!!.content.contentPin()
+    private val pin: ContentPin = start!!.content.contentPin
     private val queue = SerialCommandQueue(options.scheduler, ::unexpected)
     private val scope = OwnedScope(queue, options.scheduler, options.budgets.cleanup)
     private val ended = CompletableFuture<DialogueEnd>()
@@ -57,7 +57,7 @@ class SessionDriver(
     private var translating = false
     private var switching = false
     private var startupCode: String? = null
-    private var nodeId = start!!.content.definition().entry
+    private var nodeId = start!!.content.definition.entry
     private var visit = 0L
     private var renderRevision = 0L
     private var stateRevision = 0L
@@ -98,7 +98,7 @@ class SessionDriver(
         request.published = true
         // publish completes its bounded acknowledgement on this owner queue, before fail().
         publish().whenComplete { _, error ->
-            if (localePending !== request || locale.revision() != request.revision)
+            if (localePending !== request || locale.revision != request.revision)
                 return@whenComplete
             if (!active()) settleLocale(request, RefreshResult.ENDED)
             else if (error == null) settleLocale(request, RefreshResult.UPDATED)
@@ -173,15 +173,15 @@ class SessionDriver(
     }
 
     private fun effectiveLocale(requested: LocaleContext): LocaleContext {
-        val s = start!!.content.definition().locales
-        var tag = requested.tag()
+        val s = start!!.content.definition.locales
+        var tag = requested.tag
         if (!s.supported.contains(tag)) tag = Locale.forLanguageTag(tag).language
-        if (!s.supported.contains(tag)) tag = requested.fallbackTag()
+        if (!s.supported.contains(tag)) tag = requested.fallbackTag
         if (!s.supported.contains(tag)) tag = s.defaultTag
-        return LocaleContext(tag, requested.revision(), s.defaultTag)
+        return LocaleContext(tag, requested.revision, s.defaultTag)
     }
 
-    private fun current(): Node = start!!.content.definition().nodes[nodeId]!!
+    private fun current(): Node = start!!.content.definition.nodes[nodeId]!!
 
     private fun setView(
         state: State,
@@ -202,7 +202,7 @@ class SessionDriver(
                 state,
                 ++stateRevision,
                 renderRevision,
-                locale.tag(),
+                locale.tag,
                 speaker,
                 text,
                 choices,
@@ -278,10 +278,10 @@ class SessionDriver(
                 CompletableFuture.completedFuture(start!!.cancellation.onCancel(::stop))
             }
             if (!active()) return@execute
-            val required = start!!.content.definition().capabilities.required
+            val required = start!!.content.definition.capabilities.required
             if (
-                !start!!.bindings.capabilities().containsAll(required) ||
-                    required.contains("actor.gesture") && start!!.bindings.actors() == null
+                !start!!.bindings.capabilities.containsAll(required) ||
+                    required.contains("actor.gesture") && start!!.bindings.actors == null
             ) {
                 fail("CAPABILITY_MISSING")
                 return@execute
@@ -290,7 +290,7 @@ class SessionDriver(
             val presentation = scope.prepare {
                 start!!
                     .bindings
-                    .renderer()
+                    .renderer
                     .prepare(
                         DialogueRenderer.PresentationRequest(
                             id,
@@ -314,13 +314,13 @@ class SessionDriver(
                     }
                 }
             }
-            val actors = start!!.bindings.actors()
+            val actors = start!!.bindings.actors
             if (actors == null) {
                 actorReady = true
                 tryReady()
             } else {
                 val speakers = HashSet<String>()
-                start!!.content.definition().nodes.values.forEach {
+                start!!.content.definition.nodes.values.forEach {
                     if (it is Message) speakers.add(it.speaker)
                 }
                 val prep = scope.prepare {
@@ -376,7 +376,7 @@ class SessionDriver(
                 enter(nodeId)
                 return@await
             }
-            if (start!!.content.definition().capabilities.required.contains("actor.gesture")) {
+            if (start!!.content.definition.capabilities.required.contains("actor.gesture")) {
                 fail("ACTOR_ACTIVATION_FAILED")
                 return@await
             }
@@ -424,7 +424,7 @@ class SessionDriver(
                 resolveMessage(false, true, null)
             }
             else -> {
-                if (++automaticSteps > start!!.content.limits().automaticSteps) {
+                if (++automaticSteps > start!!.content.limits.automaticSteps) {
                     fail("AUTOMATIC_STEP_LIMIT")
                     return
                 }
@@ -452,13 +452,13 @@ class SessionDriver(
     }
 
     private fun text(key: String) = call {
-        start!!.bindings.texts().resolve(TextResolver.TextRequest(key, start!!.context, locale))
+        start!!.bindings.texts.resolve(TextResolver.TextRequest(key, start!!.context, locale))
     }
 
     private fun condition(c: Condition?): CompletionStage<ConditionResult> {
         if (c == null) return CompletableFuture.completedFuture(ConditionResult.TRUE)
         val p =
-            start!!.bindings.conditions()[c.key]
+            start!!.bindings.conditions[c.key]
                 ?: return CompletableFuture.completedFuture(ConditionResult.UNAVAILABLE)
         val result = CompletableFuture<ConditionResult>()
         val req =
@@ -509,7 +509,7 @@ class SessionDriver(
 
     private fun action(a: Action) {
         val h =
-            start!!.bindings.actions()[a.key]
+            start!!.bindings.actions[a.key]
                 ?: run {
                     enter(a.onUnavailable)
                     return
@@ -540,7 +540,7 @@ class SessionDriver(
                 SessionEffectPolicy.actionRequest(
                     a,
                     ref,
-                    start!!.content.catalog().actions()[a.key]!!.durable(),
+                    start!!.content.catalog.actions[a.key]!!.durable,
                 )
             )
         }
@@ -561,12 +561,12 @@ class SessionDriver(
     }
 
     private fun outcome(o: Outcome) {
-        val sink = start!!.bindings.outcomes()
+        val sink = start!!.bindings.outcomes
         if (
             sink == null ||
                 o.delivery == Delivery.DURABLE &&
-                    (!start!!.content.catalog().durableOutcomes() ||
-                        !start!!.bindings.capabilities().contains("outcome.durable"))
+                    (!start!!.content.catalog.durableOutcomes ||
+                        !start!!.bindings.capabilities.contains("outcome.durable"))
         ) {
             enter(o.onUnavailable)
             return
@@ -609,22 +609,22 @@ class SessionDriver(
         val speakerKey = "speaker.${m.speaker}"
         val named =
             linkedSetOf(
-                    locale.tag(),
-                    Locale.forLanguageTag(locale.tag()).language,
-                    locale.fallbackTag(),
-                    start!!.content.definition().locales.defaultTag,
+                    locale.tag,
+                    Locale.forLanguageTag(locale.tag).language,
+                    locale.fallbackTag,
+                    start!!.content.definition.locales.defaultTag,
                 )
                 .any {
                     start!!
                         .content
-                        .texts()
-                        .locales()
+                        .texts
+                        .locales
                         .getOrDefault(it, emptyMap())
                         .containsKey(speakerKey)
                 }
         requests.add(
             if (named) text(speakerKey)
-            else CompletableFuture.completedFuture(ResolvedText(m.speaker, locale.tag()))
+            else CompletableFuture.completedFuture(ResolvedText(m.speaker, locale.tag))
         )
         m.choices.forEach { requests.add(text(it.text)) }
         await(
@@ -673,7 +673,7 @@ class SessionDriver(
                     selected,
                     progress.revealedGraphemes,
                     if (progress.complete)
-                        SessionGraphEvaluator.hint(m, offers, start!!.content.definition())
+                        SessionGraphEvaluator.hint(m, offers, start!!.content.definition)
                     else HintPhase.REVEAL,
                     "",
                 )
@@ -691,7 +691,7 @@ class SessionDriver(
                                 e != null &&
                                 start!!
                                     .content
-                                    .definition()
+                                    .definition
                                     .capabilities
                                     .required
                                     .contains("actor.gesture")
@@ -740,7 +740,7 @@ class SessionDriver(
                             SessionGraphEvaluator.hint(
                                 current() as Message,
                                 view.choices,
-                                start!!.content.definition(),
+                                start!!.content.definition,
                             )
                         else HintPhase.REVEAL,
                         view.notice,
@@ -846,7 +846,7 @@ class SessionDriver(
                 view.choices,
                 view.selectedChoiceId,
                 view.totalGraphemes,
-                SessionGraphEvaluator.hint(m, view.choices, start!!.content.definition()),
+                SessionGraphEvaluator.hint(m, view.choices, start!!.content.definition),
                 view.notice,
             )
             publish()
@@ -924,7 +924,7 @@ class SessionDriver(
                     oldOffers,
                     selected,
                     view.totalGraphemes,
-                    SessionGraphEvaluator.hint(m, oldOffers, start!!.content.definition()),
+                    SessionGraphEvaluator.hint(m, oldOffers, start!!.content.definition),
                     "CHOICES_UNAVAILABLE",
                 )
                 publish()
@@ -953,7 +953,7 @@ class SessionDriver(
                     offers,
                     next,
                     view.totalGraphemes,
-                    SessionGraphEvaluator.hint(m, offers, start!!.content.definition()),
+                    SessionGraphEvaluator.hint(m, offers, start!!.content.definition),
                     "CHOICES_CHANGED",
                 )
                 publish()
@@ -981,7 +981,7 @@ class SessionDriver(
             selected,
             view.totalGraphemes,
             if (busy) HintPhase.BUSY
-            else SessionGraphEvaluator.hint(m, offers, start!!.content.definition()),
+            else SessionGraphEvaluator.hint(m, offers, start!!.content.definition),
             notice,
         )
         publish()
@@ -1000,7 +1000,7 @@ class SessionDriver(
                 view.selectedChoiceId,
                 view.revealedGraphemes,
                 if (reveal) HintPhase.REVEAL
-                else SessionGraphEvaluator.hint(m, view.choices, start!!.content.definition()),
+                else SessionGraphEvaluator.hint(m, view.choices, start!!.content.definition),
                 view.notice,
             )
             if (reveal) scheduleReveal()
@@ -1014,13 +1014,13 @@ class SessionDriver(
                 result.complete(RefreshResult.ENDED)
                 return@execute
             }
-            if (requested.revision() <= locale.revision()) {
+            if (requested.revision <= locale.revision) {
                 result.complete(RefreshResult.STALE)
                 return@execute
             }
             invalidateTyping()
             localePending?.let { settleLocale(it, RefreshResult.STALE) }
-            val refresh = LocaleRefresh(requested.revision(), result)
+            val refresh = LocaleRefresh(requested.revision, result)
             localePending = refresh
             locale = effectiveLocale(requested)
             renderRevision++
@@ -1091,7 +1091,7 @@ class SessionDriver(
                                 SessionGraphEvaluator.hint(
                                     m,
                                     view.choices,
-                                    start!!.content.definition(),
+                                    start!!.content.definition,
                                 ),
                             view.notice,
                         )

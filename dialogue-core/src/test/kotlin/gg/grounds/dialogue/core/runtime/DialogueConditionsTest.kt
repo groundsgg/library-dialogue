@@ -57,8 +57,8 @@ internal class DialogueConditionsTest {
                 ),
                 emptyMap(),
                 null,
-                rig.bindings.texts(),
-                rig.bindings.renderer(),
+                rig.bindings.texts,
+                rig.bindings.renderer,
                 null,
                 emptySet(),
             )
@@ -130,7 +130,7 @@ internal class DialogueConditionsTest {
                     false,
                 ),
             )
-        val resolver = rig.bindings.texts()
+        val resolver = rig.bindings.texts
         rig.bindings =
             HostBindings(
                 "translated",
@@ -139,11 +139,11 @@ internal class DialogueConditionsTest {
                 null,
                 { request ->
                     resolver.resolve(request).thenApply { text ->
-                        if (request.key() == "c") ResolvedText("Resolved answer", text.localeTag)
+                        if (request.key == "c") ResolvedText("Resolved answer", text.localeTag)
                         else text
                     }
                 },
-                rig.bindings.renderer(),
+                rig.bindings.renderer,
                 null,
                 emptySet(),
             )
@@ -208,8 +208,8 @@ internal class DialogueConditionsTest {
                     },
                     emptyMap(),
                     null,
-                    rig.bindings.texts(),
-                    rig.bindings.renderer(),
+                    rig.bindings.texts,
+                    rig.bindings.renderer,
                     null,
                     emptySet(),
                 )
@@ -220,7 +220,7 @@ internal class DialogueConditionsTest {
             rig.scheduler.drain()
             val branchVisit = handle.snapshot().nodeVisitId
             assertEquals("route", handle.snapshot().nodeId)
-            assertEquals(listOf(keys[0]), calls.map { it.key() })
+            assertEquals(listOf(keys[0]), calls.map { it.key })
             if (scenario == "stopped") {
                 rig.cancellation.cancel(DialogueEndReason.DISCONNECTED)
                 rig.scheduler.drain()
@@ -228,7 +228,7 @@ internal class DialogueConditionsTest {
                 val writes = rig.frames.size
                 pending.getValue(keys[0]).complete(ConditionProvider.ConditionResult.FALSE)
                 rig.scheduler.drain()
-                assertEquals(listOf(keys[0]), calls.map { it.key() })
+                assertEquals(listOf(keys[0]), calls.map { it.key })
                 assertEquals(DialogueView.State.CLOSED, handle.snapshot().state)
                 assertEquals(branchVisit, handle.snapshot().nodeVisitId)
                 assertEquals(writes, rig.frames.size)
@@ -239,7 +239,7 @@ internal class DialogueConditionsTest {
             } else {
                 pending.getValue(keys[0]).complete(ConditionProvider.ConditionResult.FALSE)
                 rig.scheduler.drain()
-                assertEquals(keys.take(2), calls.map { it.key() })
+                assertEquals(keys.take(2), calls.map { it.key })
                 assertEquals("route", handle.snapshot().nodeId)
                 pending
                     .getValue(keys[1])
@@ -249,10 +249,10 @@ internal class DialogueConditionsTest {
                     )
                 rig.scheduler.drain()
                 if (scenario == "positive") {
-                    assertEquals(keys.take(2), calls.map { it.key() })
+                    assertEquals(keys.take(2), calls.map { it.key })
                     assertEquals("target1", handle.snapshot().nodeId)
                 } else {
-                    assertEquals(keys, calls.map { it.key() })
+                    assertEquals(keys, calls.map { it.key })
                     assertEquals("route", handle.snapshot().nodeId)
                     pending.getValue(keys[2]).complete(ConditionProvider.ConditionResult.FALSE)
                     rig.scheduler.drain()
@@ -260,8 +260,8 @@ internal class DialogueConditionsTest {
                 }
                 assertEquals(branchVisit + 1, handle.snapshot().nodeVisitId)
             }
-            assertEquals(setOf(branchVisit), calls.map { it.nodeVisitId() }.toSet())
-            assertEquals(setOf(handle.snapshot().sessionId), calls.map { it.sessionId() }.toSet())
+            assertEquals(setOf(branchVisit), calls.map { it.nodeVisitId }.toSet())
+            assertEquals(setOf(handle.snapshot().sessionId), calls.map { it.sessionId }.toSet())
         }
     }
 
@@ -332,8 +332,8 @@ internal class DialogueConditionsTest {
                 ),
                 emptyMap(),
                 null,
-                rig.bindings.texts(),
-                rig.bindings.renderer(),
+                rig.bindings.texts,
+                rig.bindings.renderer,
                 null,
                 emptySet(),
             )

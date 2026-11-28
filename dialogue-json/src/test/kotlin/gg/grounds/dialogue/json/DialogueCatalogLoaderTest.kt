@@ -29,9 +29,9 @@ class DialogueCatalogLoaderTest {
         val loader = DialogueCatalogLoader()
         assertTrue(loader.reload(source("Hello", DialogueJsonCodecTest.SOURCE)).isValid())
         val pinned = loader.current().orElseThrow().entries()["demo:test"]!!
-        val first = pinned.contentPin()
+        val first = pinned.contentPin
         assertTrue(loader.reload(source("Changed", DialogueJsonCodecTest.SOURCE)).isValid())
-        val second = loader.current().orElseThrow().entries()["demo:test"]!!.contentPin()
+        val second = loader.current().orElseThrow().entries()["demo:test"]!!.contentPin
         assertNotEquals(first, second)
         assertFalse(
             loader
@@ -46,8 +46,8 @@ class DialogueCatalogLoaderTest {
                 )
                 .isValid()
         )
-        assertEquals(second, loader.current().orElseThrow().entries()["demo:test"]!!.contentPin())
-        assertEquals("Hello", pinned.texts().locales()["en"]!!["line"])
+        assertEquals(second, loader.current().orElseThrow().entries()["demo:test"]!!.contentPin)
+        assertEquals("Hello", pinned.texts.locales["en"]!!["line"])
     }
 
     @Test
@@ -108,7 +108,7 @@ class DialogueCatalogLoaderTest {
                     emptyMap(),
                     emptyMap(),
                     null,
-                    TextResolver.catalogue(validated.texts(), "en"),
+                    TextResolver.catalogue(validated.texts, "en"),
                     renderer,
                     null,
                     emptySet(),
@@ -135,8 +135,8 @@ class DialogueCatalogLoaderTest {
         val secondHandle = start("b", second)
         assertEquals("Hello", firstHandle.snapshot().text)
         assertEquals("Changed", secondHandle.snapshot().text)
-        assertEquals(first.contentPin(), firstHandle.snapshot().contentPin)
-        assertEquals(second.contentPin(), secondHandle.snapshot().contentPin)
+        assertEquals(first.contentPin, firstHandle.snapshot().contentPin)
+        assertEquals(second.contentPin, secondHandle.snapshot().contentPin)
         runtime.closeAsync().toCompletableFuture().join()
     }
 
@@ -158,8 +158,8 @@ class DialogueCatalogLoaderTest {
         val loader = DialogueCatalogLoader()
         assertTrue(loader.reload(sources).isValid())
         val entries = loader.current().orElseThrow().entries()
-        assertSame(entries["demo:test"]!!.texts(), entries["demo:other"]!!.texts())
-        assertSame(entries["demo:test"]!!.catalog(), entries["demo:other"]!!.catalog())
+        assertSame(entries["demo:test"]!!.texts, entries["demo:other"]!!.texts)
+        assertSame(entries["demo:test"]!!.catalog, entries["demo:other"]!!.catalog)
     }
 
     companion object {

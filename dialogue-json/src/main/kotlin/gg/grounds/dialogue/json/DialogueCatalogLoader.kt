@@ -154,7 +154,7 @@ class DialogueCatalogLoader {
             }
             if (decoded.isValid()) {
                 val validated = decoded.validated()!!
-                val id = validated.definition().id
+                val id = validated.definition.id
                 if (entries.putIfAbsent(id, validated) != null) {
                     problems +=
                         Problem(
@@ -171,7 +171,7 @@ class DialogueCatalogLoader {
         if (problems.any { it.severity == Severity.ERROR })
             return ReloadResult(problems, null, false)
         val pins = LinkedHashMap<String, String>()
-        entries.forEach { (id, validated) -> pins[id] = validated.contentPin().sha256 }
+        entries.forEach { (id, validated) -> pins[id] = validated.contentPin.sha256 }
         val pin =
             ContentFingerprint.hash(
                 ContentFingerprint.canonicalBytes(

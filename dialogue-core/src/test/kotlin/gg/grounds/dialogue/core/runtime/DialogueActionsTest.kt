@@ -28,11 +28,11 @@ internal class DialogueActionsTest {
         override fun execute(request: ActionRequest): CompletionStage<ActionResult> {
             executes++
             this.request = request
-            registry.putIfAbsent(checkNotNull(request.reference()).requestId, ActionStatus.PENDING)
+            registry.putIfAbsent(checkNotNull(request.reference).requestId, ActionStatus.PENDING)
             response.thenAccept { result ->
                 if (result == ActionResult.SUCCESS) {
                     effects++
-                    registry[checkNotNull(request.reference()).requestId] = ActionStatus.SUCCEEDED
+                    registry[checkNotNull(request.reference).requestId] = ActionStatus.SUCCEEDED
                 }
             }
             return response
@@ -85,8 +85,8 @@ internal class DialogueActionsTest {
                 emptyMap(),
                 mapOf("demo:accept" to jobs),
                 null,
-                rig.bindings.texts(),
-                rig.bindings.renderer(),
+                rig.bindings.texts,
+                rig.bindings.renderer,
                 null,
                 emptySet(),
             )
@@ -168,10 +168,10 @@ internal class DialogueActionsTest {
             rig.scheduler.drain()
             assertEquals(path, handle.snapshot().nodeId)
             assertEquals(1, jobs.executes)
-            val reference = checkNotNull(jobs.request.reference())
-            assertEquals("demo:accept", jobs.request.key())
-            assertEquals(emptyMap<String, Any>(), jobs.request.arguments())
-            assertTrue(jobs.request.durable())
+            val reference = checkNotNull(jobs.request.reference)
+            assertEquals("demo:accept", jobs.request.key)
+            assertEquals(emptyMap<String, Any>(), jobs.request.arguments)
+            assertTrue(jobs.request.durable)
             assertEquals("player-a", reference.audienceId)
             assertEquals(1L, reference.hostGeneration)
             assertEquals(handle.snapshot().sessionId, reference.sessionId)
@@ -221,7 +221,7 @@ internal class DialogueActionsTest {
             handle.submit(DialogueInputTest.confirm(handle, 2))
             rig.scheduler.drain()
             assertEquals(1, requests.size, mode)
-            val reference = checkNotNull(requests.single().reference())
+            val reference = checkNotNull(requests.single().reference)
             if (mode != "cancel") {
                 assertEquals("uncertain", handle.snapshot().nodeId, mode)
                 assertEquals(reference, handle.snapshot().pendingAction, mode)
