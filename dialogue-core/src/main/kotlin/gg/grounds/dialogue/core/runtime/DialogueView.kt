@@ -21,9 +21,9 @@ class DialogueView(
     @get:JvmName("renderRevision") public val renderRevision: Long,
     /** Locale tag used by this view. */
     @get:JvmName("localeTag") public val localeTag: String,
-    /** Speaker key for the message or resolved view. */
+    /** Resolved speaker display text; may be empty. */
     @get:JvmName("speaker") public val speaker: String,
-    /** Message text key or resolved view text. */
+    /** Full resolved text; revealedGraphemes controls the visible prefix. */
     @get:JvmName("text") public val text: String,
     choices: List<ChoiceView>,
     /** Selected choice identity, or null when none is selected. */
@@ -34,7 +34,7 @@ class DialogueView(
     @get:JvmName("revealedGraphemes") public val revealedGraphemes: Int,
     /** Input hint phase captured by this view. */
     @get:JvmName("hint") public val hint: HintPhase,
-    /** Resolved notice text. */
+    /** Machine-readable notice code; empty when absent. */
     @get:JvmName("notice") public val notice: String,
     /** Pending action reference, or null when none is pending. */
     @get:JvmName("pendingAction") public val pendingAction: ActionRef?,
