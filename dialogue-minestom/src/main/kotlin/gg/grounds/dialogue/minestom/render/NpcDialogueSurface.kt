@@ -4,7 +4,6 @@ import gg.grounds.dialogue.core.InternalDialogueApi
 import gg.grounds.dialogue.core.internal.OwnedScope
 import gg.grounds.dialogue.core.internal.SerialCommandQueue
 import gg.grounds.dialogue.core.port.DialogueScheduler
-import gg.grounds.dialogue.core.port.OwnedResource
 import gg.grounds.dialogue.core.runtime.DialogueEndReason
 import gg.grounds.dialogue.core.runtime.DialogueFailure
 import gg.grounds.dialogue.core.runtime.DialogueView
@@ -34,7 +33,6 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.function.Consumer
 import java.util.function.Function
 import kotlin.math.PI
-import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -46,9 +44,7 @@ import net.minestom.server.coordinate.Point
 import net.minestom.server.coordinate.Pos
 import net.minestom.server.coordinate.Vec
 import net.minestom.server.entity.Entity
-import net.minestom.server.entity.EntityType
 import net.minestom.server.entity.Player
-import net.minestom.server.entity.metadata.display.AbstractDisplayMeta
 import net.minestom.server.entity.metadata.display.TextDisplayMeta
 import net.minestom.server.instance.Instance
 import net.minestom.server.network.packet.server.play.BundlePacket
@@ -184,43 +180,6 @@ internal constructor(
         else CompletableFuture.failedFuture(DialoguePresenter.FallbackRequired("MISSING_PACK"))
     }
 
-    private inner class Display : OwnedResource {
-        val entity: Entity
-        private val removed = AtomicBoolean()
-
-        init {
-            if (displayCount.incrementAndGet() > 32) {
-                displayCount.decrementAndGet()
-                throw DialogueFailure("DISPLAY_LIMIT", "NPC connection display budget exceeded")
-            }
-            entity = Entity(EntityType.TEXT_DISPLAY)
-            entity.setAutoViewable(false)
-            entity.setNoGravity(true)
-            entity.setHasPhysics(false)
-            val meta = entity.entityMeta as TextDisplayMeta
-            meta.setBillboardRenderConstraints(AbstractDisplayMeta.BillboardConstraints.FIXED)
-            meta.setBrightness(15, 15)
-            meta.setLineWidth(32_767)
-            meta.setAlignLeft(true)
-            meta.setUseDefaultBackground(false)
-            meta.setBackgroundColor(0)
-            meta.setShadow(false)
-            meta.setSeeThrough(false)
-            meta.setWidth(12f)
-            meta.setHeight(8f)
-            meta.setText(Component.empty())
-        }
-
-        override fun closeAsync(): CompletionStage<Void> {
-            if (removed.compareAndSet(false, true)) {
-                entity.removeViewer(player)
-                entity.remove()
-                displayCount.decrementAndGet()
-            }
-            return CompletableFuture.completedFuture(null)
-        }
-    }
-
     private data class PanelSlot(val kind: WidgetFrame.Kind, val key: String)
 
     private fun panelSlots(frame: EncodedFrame): Map<PanelSlot, EncodedFrame.EncodedWidget> {
@@ -285,41 +244,21 @@ internal constructor(
         private var hudRefreshing = false
         private var movement: CompletionStage<Void> = CompletableFuture.completedFuture(null)
 
+        private val panelOutput =
+            NpcPanelOutput(player, scope.instance, displayCount, queue, resources, spawn)
+
         private inner class PanelPair(position: Pos) {
-            val displays = arrayOfNulls<Display>(2)
-            val ready = CompletableFuture<Void>()
+            val output = panelOutput.createPair(position)
+            val displays
+                get() = output.displays
+
+            val ready
+                get() = output.ready
+
             var shown = false
             var choice: String? = null
 
-            init {
-                val spawns =
-                    displays.indices.map { index ->
-                        create(position).thenAccept { displays[index] = it }.toCompletableFuture()
-                    }
-                CompletableFuture.allOf(*spawns.toTypedArray()).whenComplete { _, error ->
-                    if (error == null) ready.complete(null) else ready.completeExceptionally(error)
-                }
-            }
-
-            fun release(): CompletionStage<Void> {
-                val result = CompletableFuture<Void>()
-                ready.whenComplete { _, creationError ->
-                    queue.execute {
-                        val removals =
-                            displays.filterNotNull().map {
-                                resources.release(it).toCompletableFuture()
-                            }
-                        CompletableFuture.allOf(*removals.toTypedArray()).whenComplete {
-                            _,
-                            removalError ->
-                            val error = removalError ?: creationError
-                            if (error == null) result.complete(null)
-                            else result.completeExceptionally(error)
-                        }
-                    }
-                }
-                return result.minimalCompletionStage()
-            }
+            fun release(): CompletionStage<Void> = output.release()
         }
 
         override fun configure(preferences: PresentationPreferences): CompletionStage<Void> {
@@ -332,27 +271,6 @@ internal constructor(
                 }
             }
             return result.minimalCompletionStage()
-        }
-
-        private fun create(position: Pos): CompletionStage<Display> = resources.prepare {
-            val display = Display()
-            val result = CompletableFuture<Display>()
-            try {
-                spawn.spawn(display.entity, scope.instance, position).whenComplete { _, error ->
-                    if (error == null) result.complete(display)
-                    else
-                        display.closeAsync().whenComplete { _, cleanupError ->
-                            result.completeExceptionally(
-                                if (cleanupError == null) error
-                                else OwnedResource.PreparationFailure(cleanupError)
-                            )
-                        }
-                }
-            } catch (error: Throwable) {
-                display.closeAsync()
-                result.completeExceptionally(error)
-            }
-            result
         }
 
         override fun replace(frame: WidgetFrame): CompletionStage<Void> {
@@ -628,14 +546,7 @@ internal constructor(
             try {
                 for ((slot, pair) in panels) {
                     if (slot !in slots && pair.shown) {
-                        for (display in pair.displays) {
-                            checkNotNull(display).entity.editEntityMeta(
-                                TextDisplayMeta::class.java
-                            ) { meta ->
-                                meta.setText(Component.empty())
-                                meta.setTransformationInterpolationDuration(0)
-                            }
-                        }
+                        panelOutput.hide(pair.output)
                         pair.shown = false
                     }
                 }
@@ -647,51 +558,7 @@ internal constructor(
                 for ((slot, widget) in slots) {
                     val pair = panels.getValue(slot)
                     val contentChanged = !pair.shown || pair.choice != widget.choiceId
-                    val factor = widget.visualScale
-                    val scale = 0.32 * factor
-                    val bounds = widget.bounds
-                    val angle =
-                        if (pose.planeFor(bounds) === pose) 0.0 else Math.toRadians(nextAngle)
-                    for ((side, entry) in pair.displays.withIndex()) {
-                        val display = checkNotNull(entry)
-                        val back = side == 1
-                        display.entity.editEntityMeta(TextDisplayMeta::class.java) { meta ->
-                            meta.setText(if (back) widget.back else widget.front)
-                            meta.setTransformationInterpolationStartDelta(-1)
-                            meta.setTransformationInterpolationDuration(
-                                if (poseChanged || contentChanged) 0
-                                else ceil(widget.transition.toMillis() / 50.0).toInt()
-                            )
-                            val turn = (if (back) PI else 0.0) - angle
-                            meta.setLeftRotation(
-                                floatArrayOf(
-                                    0f,
-                                    sin(turn / 2).toFloat(),
-                                    0f,
-                                    cos(turn / 2).toFloat(),
-                                )
-                            )
-                            meta.setScale(Vec(scale, scale, scale))
-                            // Native one-line origin uses x = 1 - width / 2 and y = -9 + 7.
-                            val x =
-                                (bounds.x + bounds.width / 2 - 160 +
-                                    (if (back) factor else -factor)) * NpcPanelTransform.UNIT
-                            val z = if (back) -0.012 else 0.0
-                            val hinge =
-                                fold?.let { (it.pivot - 160) * NpcPanelTransform.UNIT } ?: 0.0
-                            val rotatedX =
-                                if (angle == 0.0) x
-                                else hinge + (x - hinge) * cos(angle) - z * sin(angle)
-                            val rotatedZ =
-                                if (angle == 0.0) z else (x - hinge) * sin(angle) + z * cos(angle)
-                            val y =
-                                (pose.speechHeight - bounds.y + bounds.height * (factor - 1) / 2 -
-                                    (2 + widget.paintBaseline) * factor) * NpcPanelTransform.UNIT
-                            meta.setTranslation(Vec(rotatedX, y, rotatedZ))
-                            meta.setTransformationInterpolationStartDelta(0)
-                        }
-                        display.entity.addViewer(player)
-                    }
+                    panelOutput.paint(pair.output, widget, pose, poseChanged, contentChanged)
                 }
                 for ((slot, widget) in slots) {
                     val pair = panels.getValue(slot)
