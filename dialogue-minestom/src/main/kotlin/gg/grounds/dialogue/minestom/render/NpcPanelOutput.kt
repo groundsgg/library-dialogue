@@ -25,11 +25,11 @@ import net.minestom.server.entity.metadata.display.TextDisplayMeta
 import net.minestom.server.instance.Instance
 
 /**
- * Paired native displays borrowing the surface owner's queue, resource scope and connection budget.
- * The owner calls this output from its queue; spawn completions retain the scope's late-acquisition
- * cleanup. Pair release waits for both preparations and returns to that same queue. This output has
- * no independent lifecycle, frame acknowledgement or content cache: the owner brackets the native
- * bundle and commits visibility/pose caches only after every panel has been painted.
+ * Paired native displays borrow the owner's queue, resource scope and connection budget. Calls use
+ * that queue; spawn completion retains the scope's late-acquisition cleanup. Pair release waits for
+ * both preparations, then uses the same queue. The owner bundles writes, marks obsolete slots
+ * hidden after both hides, and commits newly painted panel/pose caches after all panel paints. This
+ * output owns no lifecycle, frame acknowledgement or cache.
  */
 @OptIn(InternalDialogueApi::class)
 internal class NpcPanelOutput(
