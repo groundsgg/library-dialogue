@@ -1,5 +1,6 @@
 package gg.grounds.dialogue.minestom.render
 
+import gg.grounds.dialogue.core.InternalDialogueApi
 import gg.grounds.dialogue.core.internal.OwnedScope
 import gg.grounds.dialogue.core.internal.PendingOperation
 import gg.grounds.dialogue.core.internal.SerialCommandQueue
@@ -119,6 +120,7 @@ class MinestomDialogueRenderer(
     override fun browse(displayed: TargetSnapshot, start: Int): CompletionStage<InputResult> =
         active?.browse(displayed, start) ?: CompletableFuture.completedFuture(InputResult.STALE)
 
+    @OptIn(InternalDialogueApi::class)
     override fun refreshOutput() {
         val run = active
         if (run != null && refreshing.compareAndSet(false, true)) {
@@ -157,6 +159,7 @@ class MinestomDialogueRenderer(
         return run.ready.minimalCompletionStage()
     }
 
+    @OptIn(InternalDialogueApi::class)
     private inner class Run(val request: DialogueRenderer.PresentationRequest) :
         DialogueRenderer.PresentationHandle {
         val queue = SerialCommandQueue(clock, ::fatal)

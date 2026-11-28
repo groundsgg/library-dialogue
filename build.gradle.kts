@@ -1,4 +1,6 @@
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.jetbrains.dokka.gradle.DokkaExtension
+import org.jetbrains.dokka.gradle.engine.parameters.VisibilityModifier
 import org.jetbrains.dokka.gradle.tasks.DokkaGeneratePublicationTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
@@ -38,6 +40,17 @@ subprojects {
         toolchain.languageVersion.set(JavaLanguageVersion.of(25))
         withSourcesJar()
         withJavadocJar()
+    }
+    extensions.configure<DokkaExtension> {
+        dokkaSourceSets.configureEach {
+            documentedVisibilities.set(
+                setOf(VisibilityModifier.Public, VisibilityModifier.Protected)
+            )
+            perPackageOption {
+                matchingRegex.set("gg\\.grounds\\.dialogue\\.[^.]+\\.internal(\\..*)?")
+                suppress.set(true)
+            }
+        }
     }
     tasks.named<Jar>("javadocJar") {
         from(

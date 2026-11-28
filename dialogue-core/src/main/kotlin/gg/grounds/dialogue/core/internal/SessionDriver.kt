@@ -1,5 +1,6 @@
 package gg.grounds.dialogue.core.internal
 
+import gg.grounds.dialogue.core.InternalDialogueApi
 import gg.grounds.dialogue.core.definition.ArgumentValue
 import gg.grounds.dialogue.core.definition.DialogueDefinition.*
 import gg.grounds.dialogue.core.port.*
@@ -22,6 +23,7 @@ import java.util.function.BiConsumer
 import java.util.function.Supplier
 
 @Suppress("REDUNDANT_ELSE_IN_WHEN")
+@OptIn(InternalDialogueApi::class)
 class SessionDriver(
     private var start: DialogueStart?,
     private val options: RuntimeOptions,

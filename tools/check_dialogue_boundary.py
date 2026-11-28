@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Verify supported signatures and actual Dokka publications independently of the JVM inventory."""
+import argparse
+from pathlib import Path
+import subprocess
+import sys
+import zipfile
+from verify_public_artifacts import MODULES, artifact
+
+ROOT = Path(__file__).resolve().parents[1]
+HIDDEN = ('OwnedScope', 'PendingOperation', 'SerialCommandQueue')
+
+
+def documentation(jar, module):
+    with zipfile.ZipFile(jar) as archive:
+        names = archive.namelist()
+
+        def resolve_page(filename):
+            matches = [name for name in names if name.endswith('/' + filename)]
+            if len(matches) != 1:
+                raise ValueError('DOKKA_SUPPORTED_PAGE_MISSING_OR_AMBIGUOUS page=' + filename)
+            return matches[0]
+        for name in names:
+            if name.endswith('.html') and 'internal' in name.split('/'):
+                raise ValueError('DOKKA_IMPLEMENTATION_PAGE module=' + module + ' entry=' + name)
+            if name.endswith(('.js', '.json')) and ('index' in name.lower() or 'search' in name.lower()):
+                if any(value in archive.read(name).decode('utf-8') for value in HIDDEN):
+                    raise ValueError('DOKKA_IMPLEMENTATION_INDEX module=' + module + ' entry=' + name)
+        if module == 'dialogue-core':
+            required = ['gg/grounds/dialogue/core/InternalDialogueApi.html']
+        elif module == 'dialogue-minestom':
+            required = ['gg/grounds/dialogue/minestom/MinestomConnectionScope.html',
+                        'gg/grounds/dialogue/minestom/input/DialogueInputSource.html',
+                        'gg/grounds/dialogue/minestom/input/PrivateInteractionCatcher.html']
+            for page, forbidden in [('NpcDialogueSurface.html', 'SpawnOperation'),
+                                    ('MinestomDialogueHost.html', 'RendererFactory')]:
+                name = resolve_page(page)
+                if forbidden in archive.read(name).decode('utf-8'):
+                    raise ValueError('DOKKA_INTERNAL_CONSTRUCTOR entry=' + name)
+            npc = archive.read('gg/grounds/dialogue/minestom/render/NpcDialogueSurface.html').decode()
+            if 'MinestomConnectionScope' not in npc:
+                raise ValueError('DOKKA_SUPPORTED_NATIVE_CONSTRUCTOR_MISSING')
+            metrics = archive.read(resolve_page('MinecraftFontMetrics.html')).decode()
+            if 'lineHeight' not in metrics:
+                raise ValueError('DOKKA_PUBLIC_OVERRIDE_MISSING')
+        else:
+            required = []
+        for name in required:
+            if name not in names:
+                raise ValueError('DOKKA_SUPPORTED_PAGE_MISSING entry=' + name)
+
+
+def verify(repository, version, evidence):
+    evidence.mkdir(parents=True, exist_ok=True)
+    args = []
+    for module in MODULES:
+        directory = repository / 'gg/grounds' / module / version
+        jar = artifact(directory, module, version, 'jar')
+        args += ['--artifact', module, str(jar.resolve()), '--kotlin-output', module,
+                 str(ROOT / module / 'build/classes/kotlin/main')]
+        java = ROOT / module / 'build/classes/java/main'
+        if java.is_dir():
+            args += ['--java-output', module, str(java)]
+        documentation(artifact(directory, module, version, 'jar', 'javadoc'), module)
+    args += ['--audit', 'all', str(evidence.resolve() / 'source-signatures.tsv')]
+    command = [str(ROOT / 'gradlew'), '--no-parallel', '--max-workers=1',
+               ':tools:checkSupportedSignatures', '-PboundaryArguments=' + '\x1f'.join(args)]
+    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+    log = evidence / 'supported-signatures.log'
+    log.write_text('COMMAND ' + repr(command) + '\n' + result.stdout + result.stderr)
+    if result.returncode:
+        raise ValueError('SUPPORTED_SIGNATURE_CHECK_FAILED log=' + str(log))
+    print('DIALOGUE_BOUNDARY_OK modules=6 strictMetadata=true compilerOrigin=true dokkaAligned=true')
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument('--repository', type=Path, required=True)
+    p.add_argument('--version', required=True)
+    p.add_argument('--evidence', type=Path, required=True)
+    a = p.parse_args()
+    try:
+        verify(a.repository.resolve(), a.version, a.evidence)
+    except (ValueError, OSError, zipfile.BadZipFile) as error:
+        print('DIALOGUE_BOUNDARY_FAILED: ' + str(error), file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

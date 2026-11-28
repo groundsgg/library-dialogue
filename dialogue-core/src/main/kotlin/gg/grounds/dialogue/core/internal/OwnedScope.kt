@@ -1,5 +1,6 @@
 package gg.grounds.dialogue.core.internal
 
+import gg.grounds.dialogue.core.InternalDialogueApi
 import gg.grounds.dialogue.core.port.DialogueScheduler
 import gg.grounds.dialogue.core.port.OwnedResource
 import gg.grounds.dialogue.core.runtime.DialogueFailure
@@ -14,6 +15,7 @@ import java.util.concurrent.ExecutionException
 import java.util.function.Supplier
 
 /** Queue-confined acquisition ownership. Closed resources are weakly remembered. */
+@InternalDialogueApi
 class OwnedScope(
     private val queue: SerialCommandQueue,
     private val clock: DialogueScheduler,

@@ -124,7 +124,7 @@ Default host surfaces use the neutral profiles. `DialoguePresenter`,
 `MinestomDialogueRenderer`, the native surfaces and widget encoder are public
 building blocks for a custom presentation pipeline; the default host's internal
 factory is not a general dependency-injection framework. The local 2.0 candidate
-provides `NativeConnectionScope` and `MinestomInputSource` for custom native pipelines;
+provides `MinestomConnectionScope` and `DialogueInputSource` for custom native pipelines;
 see [Custom native pipelines](#custom-native-pipelines). Ordinary integration uses
 `MinestomDialogueHost`. Public bytecode alone does not make internal helpers a
 supported extension API.

@@ -1,5 +1,6 @@
 package gg.grounds.dialogue.core.internal
 
+import gg.grounds.dialogue.core.InternalDialogueApi
 import gg.grounds.dialogue.core.port.DialogueScheduler
 import gg.grounds.dialogue.core.runtime.DialogueFailure
 import java.time.Duration
@@ -10,6 +11,7 @@ import java.util.function.BiConsumer
  * Bounds waiting without asserting cancellation of an external side effect. All state is
  * queue-confined.
  */
+@InternalDialogueApi
 class PendingOperation<T>(
     queue: SerialCommandQueue,
     clock: DialogueScheduler,

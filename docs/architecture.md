@@ -49,6 +49,14 @@ Presentation composes a full view into widgets and owned frame writes. Semantic 
 
 ## Implementation boundary and history
 
-The current state machine is in [SessionDriver](../dialogue-core/src/main/kotlin/gg/grounds/dialogue/core/internal/SessionDriver.kt); native orchestration is in [MinestomDialogueSession](../dialogue-minestom/src/main/kotlin/gg/grounds/dialogue/minestom/internal/MinestomDialogueSession.kt). `.internal` is a package policy, not universal JVM access control. Shared implementation helpers are public where modules need them. Custom native pipelines use the public `NativeConnectionScope` and `MinestomInputSource` contracts; use `MinestomDialogueHost` for ordinary integration. Do not infer a stable extension contract merely from public bytecode.
+The current state machine is in [SessionDriver](../dialogue-core/src/main/kotlin/gg/grounds/dialogue/core/internal/SessionDriver.kt); native orchestration is in [MinestomDialogueSession](../dialogue-minestom/src/main/kotlin/gg/grounds/dialogue/minestom/internal/MinestomDialogueSession.kt). `.internal` is a package policy, not universal JVM access control. Shared implementation helpers are public where modules need them. Custom native pipelines use the public `MinestomConnectionScope` and `DialogueInputSource` contracts; use `MinestomDialogueHost` for ordinary integration. Do not infer a stable extension contract merely from public bytecode.
 
 The original four APIs and JSON-v1 schemas have a [strict compatibility baseline](../compatibility/baseline.json). [Contributing](../CONTRIBUTING.md) explains verification. [Client acceptance](client-acceptance.md) is a historical evidence record with artifact-specific results and explicit waivers, not the live API guide or a standing request to repeat waived tests.
+
+## Shared implementation contract
+
+InternalDialogueApi marks the three shared Core queue/acquisition/wait primitives. Kotlin applications must opt in explicitly; Java can still call their JVM bytecode. Neither availability provides a supported application extension contract. SDK implementations opt in narrowly. Opt-in never permits unsupported types in supported public signatures.
+
+The independent artifact checker uses strict Kotlin metadata, JDK classfile signatures and matching Kotlin/Java compiler outputs. It includes aliases, generic bounds, annotated types and enclosing visibility. Dokka documents public/protected source declarations and suppresses implementation packages.
+
+Compiled older siblings retain their same-major linkage and lifecycle contract with newer Core/Presentation when dependency minima are satisfied. The first development fixture pins the reviewed assembly, compiles a driver once against old JARs and reuses those exact classes in separate old-only and mixed JVMs. It checks queue/ACK order, bounded waits, late disposal, failed/uncertain cleanup and native handoff/target retirement. Instrumentation verifies every loaded SDK class's JAR origin and digest. This explicit development substitution is neither an accepted release baseline nor forced Maven/Gradle lockstep resolution.
