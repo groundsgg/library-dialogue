@@ -6,6 +6,10 @@ import gg.grounds.dialogue.presentation.LayoutProfile
  * Immutable complete native HUD layout settings. Applying this value replaces both HUD keys;
  * changing one setting while retaining the other can use [copy]. It does not select a surface.
  *
+ * Java reads components through `options.choicePlacement()` and `options.style()`. For example,
+ * `HudOptions.defaults().choicePlacement()` returns `BELOW`. Use these record-style method names
+ * even when generated property summaries display JavaBean getter names.
+ *
  * @property choicePlacement answer placement; defaults to [LayoutProfile.ChoicePlacement.BELOW].
  * @property style HUD backdrop style; defaults to [LayoutProfile.Style.HUD]. PANELS is unsupported.
  * @throws IllegalArgumentException if [style] is [LayoutProfile.Style.PANELS].

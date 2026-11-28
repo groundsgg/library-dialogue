@@ -7,6 +7,11 @@ import java.time.Duration
  * parsing raw preferences, checking resources, or applying effects. Applying a value replaces all
  * five visual keys; retain neighboring settings with [copy] when editing one field.
  *
+ * Java reads components through `options.npcVerticalOffsetBlocks()`, `options.hideHud()`,
+ * `options.vignette()`, `options.npcBackdrop()` and `options.npcEffectsFade()`. For example,
+ * `NativeVisualOptions.defaults().npcEffectsFade()` returns `Duration.ZERO`. Use these record-style
+ * method names even when generated property summaries display JavaBean getter names.
+ *
  * @property npcVerticalOffsetBlocks finite positive-world-Y NPC offset in blocks, from 0 through 16
  *   inclusive; defaults to zero.
  * @property hideHud whether native surfaces request HUD coverage; defaults to false.
