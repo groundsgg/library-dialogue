@@ -129,7 +129,7 @@ object HeadlessDialogue {
     @JvmStatic
     fun stamp(handle: DialogueHandle, impulse: Long): DialogueInput.InputStamp {
         val view = handle.snapshot()
-        return DialogueInput.InputStamp(view.sessionId(), view.renderRevision(), impulse)
+        return DialogueInput.InputStamp(view.sessionId, view.renderRevision, impulse)
     }
 
     @JvmStatic fun runSmoke(): String = scenario(graphical = false)
@@ -226,8 +226,8 @@ object HeadlessDialogue {
                 0,
             )
         val handle = (done(runtime.start(request), clock) as DialogueStartResult.Started).handle
-        check(handle.snapshot().choices().size == 4) { "Expected four choices" }
-        val visit = handle.snapshot().nodeVisitId()
+        check(handle.snapshot().choices.size == 4) { "Expected four choices" }
+        val visit = handle.snapshot().nodeVisitId
         if (graphical) {
             done(
                 handle.updatePreferences(
@@ -235,21 +235,21 @@ object HeadlessDialogue {
                 ),
                 clock,
             )
-            check(handle.snapshot().nodeVisitId() == visit && hud.closes == 1 && npc.opens == 1) {
+            check(handle.snapshot().nodeVisitId == visit && hud.closes == 1 && npc.opens == 1) {
                 "Surface switch changed the session or leaked a surface"
             }
         }
         done(handle.refreshLocale(LocaleContext("de", 1, "en")), clock)
-        check(handle.snapshot().nodeVisitId() == visit) { "Locale restarted the node" }
+        check(handle.snapshot().nodeVisitId == visit) { "Locale restarted the node" }
         done(handle.submit(DialogueInput.Select(stamp(handle, 1), "ask_lift")), clock)
         done(handle.submit(DialogueInput.Confirm(stamp(handle, 2), "ask_lift")), clock)
-        check(handle.snapshot().nodeId() == "explain_lift") { "Choice was not followed" }
+        check(handle.snapshot().nodeId == "explain_lift") { "Choice was not followed" }
         done(handle.submit(DialogueInput.Confirm(stamp(handle, 3), null)), clock)
-        check(events.size == 1 && handle.snapshot().hint() == DialogueView.HintPhase.FINISH) {
+        check(events.size == 1 && handle.snapshot().hint == DialogueView.HintPhase.FINISH) {
             "Expected explicit milestone and final hint"
         }
         done(handle.submit(DialogueInput.Confirm(stamp(handle, 4), null)), clock)
-        check(done(handle.completion(), clock).reason() == DialogueEndReason.COMPLETED) {
+        check(done(handle.completion(), clock).reason == DialogueEndReason.COMPLETED) {
             "Did not complete"
         }
         done(runtime.closeAsync(), clock)

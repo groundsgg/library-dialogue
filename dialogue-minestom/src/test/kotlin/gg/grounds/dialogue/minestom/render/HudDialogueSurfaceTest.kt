@@ -236,9 +236,9 @@ class HudDialogueSurfaceTest {
         val view = RenderFixtures.view("Hello", 5)
         val finished =
             DialogueView(
-                view.sessionId(),
-                view.contentPin(),
-                view.nodeId(),
+                view.sessionId,
+                view.contentPin,
+                view.nodeId,
                 1,
                 DialogueView.State.WAITING_FOR_INPUT,
                 2,

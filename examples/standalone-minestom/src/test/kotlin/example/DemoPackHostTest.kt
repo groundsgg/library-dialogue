@@ -84,6 +84,6 @@ class DemoPackHostTest {
     fun demoContentIsValidatedForBothLanguages() {
         val content = DialogueDemo.content()
         assertNotNull(content)
-        assertEquals(setOf("de", "en"), content.definition().locales().supported().toSet())
+        assertEquals(setOf("de", "en"), content.definition().locales.supported.toSet())
     }
 }

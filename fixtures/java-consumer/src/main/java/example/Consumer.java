@@ -58,6 +58,28 @@ public final class Consumer {
                 bytes(host));
     if (!decoded.isValid()) throw new AssertionError(decoded.problems());
     var content = decoded.validated();
+    var author = content.definition();
+    if (!author.id().equals("consumer:hello")
+        || !author.entry().equals("hello")
+        || !new ArrayList<>(author.nodes().keySet()).equals(List.of("hello", "end")))
+      throw new AssertionError("Author properties lost their Java accessors or node order");
+    var required = new java.util.HashSet<>(Set.of("camera"));
+    var capabilities =
+        new gg.grounds.dialogue.core.definition.DialogueDefinition.Capabilities(required, Set.of());
+    required.clear();
+    if (!capabilities.required().equals(Set.of("camera")))
+      throw new AssertionError("Capability snapshot changed");
+    try {
+      capabilities.required().clear();
+      throw new AssertionError("Capability snapshot is mutable");
+    } catch (UnsupportedOperationException expected) {
+      // The Java accessor returns the defensive immutable snapshot.
+    }
+    var number =
+        new gg.grounds.dialogue.core.definition.ArgumentValue.Number(
+            new java.math.BigDecimal("12.300"));
+    if (!number.value().equals(new java.math.BigDecimal("12.3")))
+      throw new AssertionError("Number normalization changed");
     var clock =
         new DialogueScheduler() {
           public void execute(Runnable r) {

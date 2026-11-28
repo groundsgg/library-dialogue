@@ -52,11 +52,11 @@ class ChoiceSoundSessionTest {
                 object : DialogueRenderer.PresentationHandle {
                     override fun replace(view: DialogueView): CompletionStage<Void> =
                         if (
-                            view.revealedGraphemes() == gateCount ||
-                                view.selectedChoiceId() == gateChoice && gateChoice != null
+                            view.revealedGraphemes == gateCount ||
+                                view.selectedChoiceId == gateChoice && gateChoice != null
                         )
                             gate
-                        else if (fail && view.revealedGraphemes() > 0)
+                        else if (fail && view.revealedGraphemes > 0)
                             CompletableFuture.failedFuture(
                                 IllegalStateException("presentation failed")
                             )
@@ -148,7 +148,7 @@ class ChoiceSoundSessionTest {
         fun finishReveal() {
             assertTrue(
                 env.tickWhile(
-                    { session.snapshot()?.state() == DialogueView.State.REVEALING },
+                    { session.snapshot()?.state == DialogueView.State.REVEALING },
                     Duration.ofSeconds(2),
                 )
             )
@@ -168,8 +168,8 @@ class ChoiceSoundSessionTest {
             session.submit(
                 DialogueInput.Select(
                     DialogueInput.InputStamp(
-                        v.sessionId(),
-                        v.renderRevision(),
+                        v.sessionId,
+                        v.renderRevision,
                         session.nextImpulse(),
                     ),
                     id,
@@ -185,8 +185,8 @@ class ChoiceSoundSessionTest {
             session.submit(
                 DialogueInput.Confirm(
                     DialogueInput.InputStamp(
-                        v.sessionId(),
-                        v.renderRevision(),
+                        v.sessionId,
+                        v.renderRevision,
                         session.nextImpulse(),
                     ),
                     id,
@@ -326,8 +326,8 @@ class ChoiceSoundSessionTest {
                 cancelled.session.submit(
                     DialogueInput.Confirm(
                         DialogueInput.InputStamp(
-                            v.sessionId(),
-                            v.renderRevision(),
+                            v.sessionId,
+                            v.renderRevision,
                             cancelled.session.nextImpulse(),
                         ),
                         "b",
@@ -336,7 +336,7 @@ class ChoiceSoundSessionTest {
             assertTrue(
                 env.tickWhile(
                     {
-                        cancelled.session.snapshot()?.state() !=
+                        cancelled.session.snapshot()?.state !=
                             DialogueView.State.WAITING_FOR_PROVIDER
                     },
                     Duration.ofSeconds(2),
@@ -396,8 +396,8 @@ class ChoiceSoundSessionTest {
             f.session.submit(
                 DialogueInput.Confirm(
                     DialogueInput.InputStamp(
-                        v.sessionId(),
-                        v.renderRevision(),
+                        v.sessionId,
+                        v.renderRevision,
                         f.session.nextImpulse(),
                     ),
                     "a",
@@ -406,7 +406,7 @@ class ChoiceSoundSessionTest {
         // Choice a has no provider, but b is rechecked as part of the accepted choice set.
         assertTrue(
             env.tickWhile(
-                { f.session.snapshot()?.state() != DialogueView.State.WAITING_FOR_PROVIDER },
+                { f.session.snapshot()?.state != DialogueView.State.WAITING_FOR_PROVIDER },
                 Duration.ofSeconds(2),
             )
         )

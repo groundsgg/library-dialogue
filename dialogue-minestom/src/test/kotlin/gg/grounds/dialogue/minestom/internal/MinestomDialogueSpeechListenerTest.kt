@@ -133,14 +133,14 @@ class MinestomDialogueSpeechListenerTest {
                 object : DialogueRenderer.PresentationHandle {
                     override fun replace(view: DialogueView): CompletionStage<Void> =
                         when {
-                            failOnReveal && view.revealedGraphemes() > 0 ->
+                            failOnReveal && view.revealedGraphemes > 0 ->
                                 CompletableFuture.failedFuture(
                                     IllegalStateException("presentation failed")
                                 )
                             gateAllPositive &&
-                                view.revealedGraphemes() > 0 &&
-                                view.state() == DialogueView.State.REVEALING -> gate
-                            gateOnReveal == view.revealedGraphemes() -> gate
+                                view.revealedGraphemes > 0 &&
+                                view.state == DialogueView.State.REVEALING -> gate
+                            gateOnReveal == view.revealedGraphemes -> gate
                             else -> CompletableFuture.completedFuture(null)
                         }
 
@@ -233,7 +233,7 @@ class MinestomDialogueSpeechListenerTest {
         fun waitForRevealed(count: Int) {
             assertTrue(
                 env.tickWhile(
-                    { (session.snapshot()?.revealedGraphemes() ?: 0) < count },
+                    { (session.snapshot()?.revealedGraphemes ?: 0) < count },
                     Duration.ofSeconds(2),
                 )
             )
@@ -254,7 +254,7 @@ class MinestomDialogueSpeechListenerTest {
         val fixture = Fixture(env, TimedRecordingListener())
         assertTrue(
             env.tickWhile(
-                { fixture.session.snapshot()?.state() != DialogueView.State.WAITING_FOR_INPUT },
+                { fixture.session.snapshot()?.state != DialogueView.State.WAITING_FOR_INPUT },
                 Duration.ofSeconds(2),
             )
         )
@@ -262,22 +262,22 @@ class MinestomDialogueSpeechListenerTest {
 
         assertEquals(1, fixture.listener.begun.size)
         val beginning = fixture.listener.begun.single()
-        assertTrue(beginning.view().revealedGraphemes() > 0)
-        assertEquals(beginning.view().sessionId(), beginning.timing().sessionId())
+        assertTrue(beginning.view().revealedGraphemes > 0)
+        assertEquals(beginning.view().sessionId, beginning.timing().sessionId)
         assertEquals(
-            beginning.view().totalGraphemes() * 90_000_000L,
-            beginning.timing().endNanos() - beginning.timing().enteredNanos(),
+            beginning.view().totalGraphemes * 90_000_000L,
+            beginning.timing().endNanos - beginning.timing().enteredNanos,
         )
         assertEquals("Hell", fixture.listener.revealed.joinToString("") { it.revealed() })
         assertTrue(
-            fixture.listener.revealed.all { it.view().state() == DialogueView.State.REVEALING }
+            fixture.listener.revealed.all { it.view().state == DialogueView.State.REVEALING }
         )
         assertEquals(
             MinestomDialogueSpeechListener.StopReason.PAUSED,
             fixture.listener.stopped.last(),
         )
         val event = fixture.listener.revealed.first()
-        assertEquals("start", event.view().nodeId())
+        assertEquals("start", event.view().nodeId)
         assertEquals("npc", event.speakerRole())
         assertSame(fixture.request.speakers["npc"], event.speaker())
 
@@ -289,8 +289,8 @@ class MinestomDialogueSpeechListenerTest {
                 fixture.session.submit(
                     DialogueInput.Confirm(
                         DialogueInput.InputStamp(
-                            view.sessionId(),
-                            view.renderRevision(),
+                            view.sessionId,
+                            view.renderRevision,
                             fixture.session.nextImpulse(),
                         ),
                         null,
@@ -325,7 +325,7 @@ class MinestomDialogueSpeechListenerTest {
         val fixture = Fixture(env, TimedRecordingListener(), renderer)
         assertTrue(
             env.tickWhile(
-                { fixture.session.snapshot()?.state() != DialogueView.State.WAITING_FOR_INPUT },
+                { fixture.session.snapshot()?.state != DialogueView.State.WAITING_FOR_INPUT },
                 Duration.ofSeconds(2),
             )
         )
@@ -357,7 +357,7 @@ class MinestomDialogueSpeechListenerTest {
         val fixture = Fixture(env, translations = mapOf("en" to "A👩‍💻, B."))
         assertTrue(
             env.tickWhile(
-                { fixture.session.snapshot()?.state() != DialogueView.State.WAITING_FOR_INPUT },
+                { fixture.session.snapshot()?.state != DialogueView.State.WAITING_FOR_INPUT },
                 Duration.ofSeconds(2),
             )
         )
@@ -391,14 +391,14 @@ class MinestomDialogueSpeechListenerTest {
         )
         assertTrue(
             env.tickWhile(
-                { fixture.session.snapshot()?.localeTag() != "de" },
+                { fixture.session.snapshot()?.localeTag != "de" },
                 Duration.ofSeconds(2),
             )
         )
         env.tick()
         assertTrue(fixture.listener.stopped.isNotEmpty(), fixture.listener.stopped.toString())
         assertEquals(previousEventCount, fixture.listener.revealed.size)
-        assertEquals(DialogueView.State.WAITING_FOR_INPUT, fixture.session.snapshot()?.state())
+        assertEquals(DialogueView.State.WAITING_FOR_INPUT, fixture.session.snapshot()?.state)
         fixture.close()
         env.tick()
     }
@@ -413,7 +413,7 @@ class MinestomDialogueSpeechListenerTest {
             )
         assertTrue(
             env.tickWhile(
-                { fixture.session.snapshot()?.state() != DialogueView.State.WAITING_FOR_INPUT },
+                { fixture.session.snapshot()?.state != DialogueView.State.WAITING_FOR_INPUT },
                 Duration.ofSeconds(2),
             )
         )
@@ -427,8 +427,8 @@ class MinestomDialogueSpeechListenerTest {
                 fixture.session.submit(
                     DialogueInput.Confirm(
                         DialogueInput.InputStamp(
-                            view.sessionId(),
-                            view.renderRevision(),
+                            view.sessionId,
+                            view.renderRevision,
                             fixture.session.nextImpulse(),
                         ),
                         null,
@@ -438,7 +438,7 @@ class MinestomDialogueSpeechListenerTest {
         )
         assertTrue(
             env.tickWhile(
-                { fixture.session.snapshot()?.nodeId() != "next" },
+                { fixture.session.snapshot()?.nodeId != "next" },
                 Duration.ofSeconds(2),
             )
         )
@@ -452,7 +452,7 @@ class MinestomDialogueSpeechListenerTest {
             )
         )
         val nextLine = fixture.listener.revealed.drop(nextNodeStart)
-        assertTrue(nextLine.all { it.view().nodeId() == "next" })
+        assertTrue(nextLine.all { it.view().nodeId == "next" })
         assertTrue(nextLine.joinToString("") { it.revealed() }.startsWith("S"))
         fixture.close()
         env.tick()
@@ -469,7 +469,7 @@ class MinestomDialogueSpeechListenerTest {
             )
         fixture.waitForRevealed(1)
         assertTrue(fixture.listener.revealed.isNotEmpty())
-        assertEquals(DialogueView.State.REVEALING, fixture.session.snapshot()?.state())
+        assertEquals(DialogueView.State.REVEALING, fixture.session.snapshot()?.state)
         renderer.effective = "chat"
 
         assertTrue(
@@ -485,7 +485,7 @@ class MinestomDialogueSpeechListenerTest {
         env.tick()
         val stoppedAt = fixture.listener.revealed.size
         env.tickWhile(
-            { fixture.session.snapshot()?.state() != DialogueView.State.WAITING_FOR_INPUT },
+            { fixture.session.snapshot()?.state != DialogueView.State.WAITING_FOR_INPUT },
             Duration.ofSeconds(2),
         )
         env.tick()
@@ -524,7 +524,7 @@ class MinestomDialogueSpeechListenerTest {
         val fixture = Fixture(env)
         assertTrue(
             env.tickWhile(
-                { (fixture.session.snapshot()?.revealedGraphemes() ?: 0) < 4 },
+                { (fixture.session.snapshot()?.revealedGraphemes ?: 0) < 4 },
                 Duration.ofSeconds(2),
             )
         )
@@ -538,8 +538,8 @@ class MinestomDialogueSpeechListenerTest {
                 fixture.session.submit(
                     DialogueInput.Confirm(
                         DialogueInput.InputStamp(
-                            view.sessionId(),
-                            view.renderRevision(),
+                            view.sessionId,
+                            view.renderRevision,
                             fixture.session.nextImpulse(),
                         ),
                         null,
@@ -563,7 +563,7 @@ class MinestomDialogueSpeechListenerTest {
         val fixture = Fixture(env, renderer = renderer)
         fixture.waitForRevealed(1)
         assertTrue(fixture.listener.revealed.isNotEmpty())
-        assertEquals(DialogueView.State.REVEALING, fixture.session.snapshot()?.state())
+        assertEquals(DialogueView.State.REVEALING, fixture.session.snapshot()?.state)
         val coreHandle = fixture.coreHandle()
 
         renderer.gate.completeExceptionally(IllegalStateException("presentation failed"))
@@ -578,7 +578,7 @@ class MinestomDialogueSpeechListenerTest {
         )
         env.tick()
         val end = MinestomDialogueHostTest.done(env, coreHandle.completion())
-        assertEquals(DialogueEndReason.FAILED, end.reason())
+        assertEquals(DialogueEndReason.FAILED, end.reason)
         assertTrue(
             fixture.listener.stopped.any {
                 it == MinestomDialogueSpeechListener.StopReason.PRESENTATION_FAILED ||
@@ -668,7 +668,7 @@ class MinestomDialogueSpeechListenerTest {
                 MinestomDialogueSpeechListener.StopReason.PRESENTATION_FAILED
             )
         )
-        assertFalse(fixture.session.snapshot()?.state() == DialogueView.State.CLOSED)
+        assertFalse(fixture.session.snapshot()?.state == DialogueView.State.CLOSED)
         fixture.close()
         env.tick()
     }
@@ -679,7 +679,7 @@ class MinestomDialogueSpeechListenerTest {
         val fixture = Fixture(env, listener = listener)
         assertTrue(
             env.tickWhile(
-                { fixture.session.snapshot()?.state() != DialogueView.State.WAITING_FOR_INPUT },
+                { fixture.session.snapshot()?.state != DialogueView.State.WAITING_FOR_INPUT },
                 Duration.ofSeconds(2),
             )
         )
@@ -691,7 +691,7 @@ class MinestomDialogueSpeechListenerTest {
             listOf(MinestomDialogueSpeechListener.StopReason.LISTENER_FAILED),
             listener.stopped.toList(),
         )
-        assertEquals(DialogueView.State.WAITING_FOR_INPUT, fixture.session.snapshot()?.state())
+        assertEquals(DialogueView.State.WAITING_FOR_INPUT, fixture.session.snapshot()?.state)
 
         fixture.close()
         env.tick()
@@ -737,7 +737,7 @@ class MinestomDialogueSpeechListenerTest {
         val fixture = Fixture(env, listener = listener)
         assertTrue(
             env.tickWhile(
-                { fixture.session.snapshot()?.state() != DialogueView.State.WAITING_FOR_INPUT },
+                { fixture.session.snapshot()?.state != DialogueView.State.WAITING_FOR_INPUT },
                 Duration.ofSeconds(2),
             )
         )

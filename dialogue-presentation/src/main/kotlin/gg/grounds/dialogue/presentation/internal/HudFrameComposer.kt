@@ -32,7 +32,7 @@ internal object HudFrameComposer {
         )
             throw FallbackRequired("UNSUPPORTED_RASTER")
         val widgets = ArrayList<Widget>()
-        val body = ResolvedText(view.text(), view.localeTag())
+        val body = ResolvedText(view.text, view.localeTag)
         val bodyLayout = layout(body, metrics, layout.width - 18, 3)
         widgets +=
             widget(
@@ -43,14 +43,14 @@ internal object HudFrameComposer {
                 bodyLayout,
                 9.0,
                 17.0,
-                view.revealedGraphemes(),
+                view.revealedGraphemes,
                 false,
                 true,
                 null,
                 input.theme,
                 input.transition,
             )
-        val name = ResolvedText(view.speaker(), view.localeTag())
+        val name = ResolvedText(view.speaker, view.localeTag)
         val nameLayout = layout(name, metrics, layout.width - 18, 1)
         widgets +=
             widget(
@@ -68,18 +68,18 @@ internal object HudFrameComposer {
                 input.theme,
                 input.transition,
             )
-        val window = ChoiceViewport().window(view.choices(), view.selectedChoiceId(), 3)
+        val window = ChoiceViewport().window(view.choices, view.selectedChoiceId, 3)
         val choiceLabels = ArrayList<ResolvedText>()
         val lines = ArrayList<TextLayout.TextLayoutResult>()
         for (choice in window.choices()) {
             val reason =
                 if (choice.availability == DialogueView.Availability.AVAILABLE) ""
                 else ui.choiceReasons().getOrDefault(choice.id, "")
-            val prefix = if (choice.id == view.selectedChoiceId()) "> " else "  "
+            val prefix = if (choice.id == view.selectedChoiceId) "> " else "  "
             val text =
                 ResolvedText(
                     prefix + choice.label + if (reason.isEmpty()) "" else "\n  $reason",
-                    view.localeTag(),
+                    view.localeTag,
                 )
             choiceLabels += text
             lines += layout(text, metrics, layout.choiceWidth, 2)
@@ -90,14 +90,14 @@ internal object HudFrameComposer {
         val cards = layout.style == LayoutProfile.Style.HUD_CARDS
         val count = window.choices().size
         if (cards) {
-            for (choice in view.choices()) {
+            for (choice in view.choices) {
                 val reason =
                     if (choice.availability == DialogueView.Availability.AVAILABLE) ""
                     else ui.choiceReasons().getOrDefault(choice.id, "")
                 val label =
                     ResolvedText(
                         "> " + choice.label + if (reason.isEmpty()) "" else "\n  $reason",
-                        view.localeTag(),
+                        view.localeTag,
                     )
                 rowHeight = max(rowHeight, layout(label, metrics, layout.choiceWidth, 2).height())
             }
@@ -139,14 +139,14 @@ internal object HudFrameComposer {
                     if (cards) 9.0 else 0.0,
                     if (cards) centeredInkInset(lines[index], metrics, bounds.height) else 0.0,
                     Graphemes.split(text.plain).size,
-                    choice.id == view.selectedChoiceId(),
+                    choice.id == view.selectedChoiceId,
                     choice.availability == DialogueView.Availability.AVAILABLE,
                     choice.id,
                     input.theme,
                     input.transition,
                 )
         }
-        val hint = ResolvedText(ui.hint(), view.localeTag())
+        val hint = ResolvedText(ui.hint(), view.localeTag)
         val hintLayout = layout(hint, metrics, width - 18, 2)
         widgets +=
             widget(
@@ -165,7 +165,7 @@ internal object HudFrameComposer {
                 input.transition,
             )
         if (ui.notice().isNotEmpty()) {
-            val notice = ResolvedText(ui.notice(), view.localeTag())
+            val notice = ResolvedText(ui.notice(), view.localeTag)
             val noticeLayout = layout(notice, metrics, width - 18, 2)
             widgets +=
                 widget(

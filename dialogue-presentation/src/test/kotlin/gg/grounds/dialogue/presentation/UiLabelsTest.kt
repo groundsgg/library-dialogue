@@ -133,11 +133,11 @@ class UiLabelsTest {
         }
         val view = PresenterFixtures.view("Hello", 5, "c1", 1)
         val first = presenter.compose(view, "hud", PresentationPreferences.defaults())
-        val next = change(view, "fr", "", view.choices())
+        val next = change(view, "fr", "", view.choices)
         val second = presenter.compose(next, "hud", PresentationPreferences.defaults())
         assertEquals("Continue", text(first, "hint"))
         assertEquals("Continuer", text(second, "hint"))
-        assertEquals(view.nodeVisitId(), second.semantic().nodeVisitId())
+        assertEquals(view.nodeVisitId, second.semantic().nodeVisitId)
         assertEquals(DialoguePresenter.ConfirmAction.USE, seen.last().controls().confirm)
     }
 
@@ -153,7 +153,7 @@ class UiLabelsTest {
         val view = PresenterFixtures.view("Hello", 5, "c1", 1)
         val frame =
             presenter.compose(
-                change(view, "en", "CHOICES_CHANGED", view.choices()),
+                change(view, "en", "CHOICES_CHANGED", view.choices),
                 "hud",
                 PresentationPreferences.defaults(),
             )
@@ -170,7 +170,7 @@ class UiLabelsTest {
             UiLabelSource.UiLabels("Continue", "", mapOf("c1" to "Not available"))
         }
         val view = PresenterFixtures.view("Hello", 5, "c2", 1)
-        val choices = ArrayList(view.choices())
+        val choices = ArrayList(view.choices)
         choices[0] =
             DialogueView.ChoiceView(
                 "c1",
@@ -226,23 +226,23 @@ class UiLabelsTest {
             choices: List<DialogueView.ChoiceView>,
         ): DialogueView =
             DialogueView(
-                old.sessionId(),
-                old.contentPin(),
-                old.nodeId(),
-                old.nodeVisitId(),
-                old.state(),
-                old.stateRevision() + 1,
-                old.renderRevision() + 1,
+                old.sessionId,
+                old.contentPin,
+                old.nodeId,
+                old.nodeVisitId,
+                old.state,
+                old.stateRevision + 1,
+                old.renderRevision + 1,
                 locale,
-                old.speaker(),
-                old.text(),
+                old.speaker,
+                old.text,
                 choices,
-                old.selectedChoiceId(),
-                old.totalGraphemes(),
-                old.revealedGraphemes(),
-                old.hint(),
+                old.selectedChoiceId,
+                old.totalGraphemes,
+                old.revealedGraphemes,
+                old.hint,
                 notice,
-                old.pendingAction(),
+                old.pendingAction,
             )
 
         fun presenter(labels: UiLabelSource): DialoguePresenter =

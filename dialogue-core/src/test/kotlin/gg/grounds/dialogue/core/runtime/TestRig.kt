@@ -129,7 +129,7 @@ constructor(
                 null,
                 TextResolver.catalogue(
                     content.texts(),
-                    content.definition().locales().defaultTag(),
+                    content.definition().locales.defaultTag,
                 ),
                 renderer,
                 actors,

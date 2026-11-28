@@ -19,7 +19,7 @@ class ChoiceViewportTest {
         assertTrue(cursor.browse(first, 3, 3))
         val window =
             ChoiceViewport()
-                .window(first.choices(), first.selectedChoiceId(), 3, cursor.startFor(first, 3))
+                .window(first.choices, first.selectedChoiceId, 3, cursor.startFor(first, 3))
         assertEquals(3, window.start())
         assertEquals(-1, window.selectedIndex())
         assertEquals(listOf("c4", "c5", "c6"), window.choices().map(ChoiceView::id))

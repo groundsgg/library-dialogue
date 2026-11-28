@@ -88,9 +88,9 @@ class InputSafetyTest {
                 }
             targets =
                 TargetSnapshot(
-                    view.sessionId(),
-                    view.renderRevision(),
-                    view.nodeVisitId(),
+                    view.sessionId,
+                    view.renderRevision,
+                    view.nodeVisitId,
                     1,
                     mapOf(
                         "ask" to WidgetFrame.Rect(326.0, 0.0, 240.0, 40.0),
@@ -211,18 +211,18 @@ class InputSafetyTest {
         val view = fixture.view
         fixture.view =
             DialogueView(
-                view.sessionId(),
-                view.contentPin(),
-                view.nodeId(),
-                view.nodeVisitId(),
-                view.state(),
-                view.stateRevision(),
-                view.renderRevision(),
-                view.localeTag(),
-                view.speaker(),
-                view.text(),
+                view.sessionId,
+                view.contentPin,
+                view.nodeId,
+                view.nodeVisitId,
+                view.state,
+                view.stateRevision,
+                view.renderRevision,
+                view.localeTag,
+                view.speaker,
+                view.text,
                 listOf(
-                    view.choices().first(),
+                    view.choices.first(),
                     DialogueView.ChoiceView(
                         "leave",
                         "Leave",
@@ -230,18 +230,18 @@ class InputSafetyTest {
                         "CHOICE_UNAVAILABLE",
                     ),
                 ),
-                view.selectedChoiceId(),
-                view.totalGraphemes(),
-                view.revealedGraphemes(),
-                view.hint(),
-                view.notice(),
-                view.pendingAction(),
+                view.selectedChoiceId,
+                view.totalGraphemes,
+                view.revealedGraphemes,
+                view.hint,
+                view.notice,
+                view.pendingAction,
             )
         fixture.targets =
             TargetSnapshot(
-                view.sessionId(),
-                view.renderRevision(),
-                view.nodeVisitId(),
+                view.sessionId,
+                view.renderRevision,
+                view.nodeVisitId,
                 1,
                 mapOf("ask" to fixture.targets.choices()["ask"]!!),
             )
@@ -341,7 +341,7 @@ class InputSafetyTest {
         fixture.packet(env, ClientHeldItemChangePacket(2))
         assertEquals(1, fixture.submitted.size)
         fixture.targets =
-            TargetSnapshot(view.sessionId(), 2, view.nodeVisitId(), 1, fixture.targets.choices())
+            TargetSnapshot(view.sessionId, 2, view.nodeVisitId, 1, fixture.targets.choices())
         fixture.adapter.tick()
         assertTrue(env.tickWhile({ fixture.submitted.size < 2 }, Duration.ofSeconds(1)))
         assertEquals("ask", (fixture.submitted.last() as DialogueInput.Select).choiceId)
@@ -389,7 +389,7 @@ class InputSafetyTest {
         val view = fixture.view
         fixture.view = view.withSelection("leave", 2, 2)
         fixture.targets =
-            TargetSnapshot(view.sessionId(), 2, view.nodeVisitId(), 1, fixture.targets.choices())
+            TargetSnapshot(view.sessionId, 2, view.nodeVisitId, 1, fixture.targets.choices())
         fixture.submitGate = CompletableFuture.completedFuture(InputResult.ACCEPTED)
         gate.complete(InputResult.ACCEPTED)
         assertTrue(env.tickWhile({ fixture.submitted.size < 2 }, Duration.ofSeconds(2)))
@@ -608,12 +608,12 @@ class InputSafetyTest {
         env.tick()
         fixture.packet(env, ClientHeldItemChangePacket(1))
         val view = fixture.view
-        fixture.view = view.withSelection("leave", 2, view.renderRevision())
+        fixture.view = view.withSelection("leave", 2, view.renderRevision)
         fixture.targets =
             TargetSnapshot(
-                view.sessionId(),
-                view.renderRevision(),
-                view.nodeVisitId(),
+                view.sessionId,
+                view.renderRevision,
+                view.nodeVisitId,
                 1,
                 fixture.targets.choices(),
                 2,
@@ -640,12 +640,12 @@ class InputSafetyTest {
         env.tick()
         fixture.packet(env, ClientHeldItemChangePacket(1))
         val view = fixture.view
-        fixture.view = view.withSelection("leave", 2, view.renderRevision())
+        fixture.view = view.withSelection("leave", 2, view.renderRevision)
         fixture.targets =
             TargetSnapshot(
-                view.sessionId(),
-                view.renderRevision(),
-                view.nodeVisitId(),
+                view.sessionId,
+                view.renderRevision,
+                view.nodeVisitId,
                 1,
                 fixture.targets.choices(),
                 2,
@@ -683,22 +683,22 @@ class InputSafetyTest {
         renderRevision: Long,
     ): DialogueView =
         DialogueView(
-            sessionId(),
-            contentPin(),
-            nodeId(),
-            nodeVisitId(),
-            state(),
+            sessionId,
+            contentPin,
+            nodeId,
+            nodeVisitId,
+            state,
             stateRevision,
             renderRevision,
-            localeTag(),
-            speaker(),
-            text(),
-            choices(),
+            localeTag,
+            speaker,
+            text,
+            choices,
             selection,
-            totalGraphemes(),
-            revealedGraphemes(),
-            hint(),
-            notice(),
-            pendingAction(),
+            totalGraphemes,
+            revealedGraphemes,
+            hint,
+            notice,
+            pendingAction,
         )
 }

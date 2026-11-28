@@ -133,10 +133,10 @@ class DialogueCatalogLoaderTest {
         loader.reload(source("Changed", DialogueJsonCodecTest.SOURCE))
         val second = loader.current().orElseThrow().entries()["demo:test"]!!
         val secondHandle = start("b", second)
-        assertEquals("Hello", firstHandle.snapshot().text())
-        assertEquals("Changed", secondHandle.snapshot().text())
-        assertEquals(first.contentPin(), firstHandle.snapshot().contentPin())
-        assertEquals(second.contentPin(), secondHandle.snapshot().contentPin())
+        assertEquals("Hello", firstHandle.snapshot().text)
+        assertEquals("Changed", secondHandle.snapshot().text)
+        assertEquals(first.contentPin(), firstHandle.snapshot().contentPin)
+        assertEquals(second.contentPin(), secondHandle.snapshot().contentPin)
         runtime.closeAsync().toCompletableFuture().join()
     }
 

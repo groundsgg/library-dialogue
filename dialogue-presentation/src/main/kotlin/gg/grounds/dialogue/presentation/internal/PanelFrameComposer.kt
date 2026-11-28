@@ -21,7 +21,7 @@ internal object PanelFrameComposer {
         val ui = input.ui
         val choiceStart = input.choiceStart
         val widgets = ArrayList<Widget>()
-        val text = ResolvedText(view.text(), view.localeTag())
+        val text = ResolvedText(view.text, view.localeTag)
         val body = layout(text, metrics, layout.width - 2 * layout.padding, layout.maxTextLines)
         val bodyHeight = body.height() + 2 * layout.padding
         widgets +=
@@ -33,14 +33,14 @@ internal object PanelFrameComposer {
                 body,
                 layout.padding,
                 layout.padding,
-                view.revealedGraphemes(),
+                view.revealedGraphemes,
                 false,
                 true,
                 null,
                 input.theme,
                 input.transition,
             )
-        val name = ResolvedText(view.speaker(), view.localeTag())
+        val name = ResolvedText(view.speaker, view.localeTag)
         val nameLayout = layout(name, metrics, layout.width - 2 * layout.padding, 1)
         val nameWidth = max(nameLayout.width() + 2 * layout.padding, 40.0)
         val nameHeight = metrics.lineHeight() + layout.padding
@@ -64,7 +64,7 @@ internal object PanelFrameComposer {
             )
         val window =
             ChoiceViewport()
-                .window(view.choices(), view.selectedChoiceId(), layout.choiceCapacity, choiceStart)
+                .window(view.choices, view.selectedChoiceId, layout.choiceCapacity, choiceStart)
         val choiceLabels =
             window.choices().map { choice ->
                 val reason =
@@ -72,7 +72,7 @@ internal object PanelFrameComposer {
                     else ui.choiceReasons().getOrDefault(choice.id, "")
                 ResolvedText(
                     choice.label + if (reason.isEmpty()) "" else "\n$reason",
-                    view.localeTag(),
+                    view.localeTag,
                 )
             }
         val choiceLayouts = choiceLabels.map {
@@ -85,14 +85,14 @@ internal object PanelFrameComposer {
         }
         var maxLabelHeight = choiceLayouts.maxOfOrNull { it.height() } ?: metrics.lineHeight()
         if (layout.navigationButtons) {
-            for (choice in view.choices()) {
+            for (choice in view.choices) {
                 val reason =
                     if (choice.availability == DialogueView.Availability.AVAILABLE) ""
                     else ui.choiceReasons().getOrDefault(choice.id, "")
                 val label =
                     ResolvedText(
                         choice.label + if (reason.isEmpty()) "" else "\n$reason",
-                        view.localeTag(),
+                        view.localeTag,
                     )
                 maxLabelHeight =
                     max(
@@ -132,14 +132,14 @@ internal object PanelFrameComposer {
                     layout.choicePadding,
                     (cardHeight - choiceLayouts[index].height()) / 2,
                     Graphemes.split(choiceLabels[index].plain).size,
-                    choice.id == view.selectedChoiceId(),
+                    choice.id == view.selectedChoiceId,
                     choice.availability == DialogueView.Availability.AVAILABLE,
                     choice.id,
                     input.theme,
                     input.transition,
                 )
         }
-        val hintText = ResolvedText(ui.hint(), view.localeTag())
+        val hintText = ResolvedText(ui.hint(), view.localeTag)
         val hintWidth =
             if (layout.placement != LayoutProfile.ChoicePlacement.BELOW) layout.choiceWidth
             else layout.width
@@ -171,7 +171,7 @@ internal object PanelFrameComposer {
                 input.transition,
             )
         if (ui.notice().isNotEmpty()) {
-            val statusText = ResolvedText(ui.notice(), view.localeTag())
+            val statusText = ResolvedText(ui.notice(), view.localeTag)
             val statusLayout = layout(statusText, metrics, hintWidth, 2)
             val statusY =
                 if (layout.placement != LayoutProfile.ChoicePlacement.BELOW) {

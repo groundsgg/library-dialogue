@@ -23,7 +23,7 @@ internal object SessionGraphEvaluator {
         failed: Boolean,
     ): ConditionResult {
         var result = if (!failed && value != null) value else ConditionResult.UNAVAILABLE
-        if (condition.negated() && result != ConditionResult.UNAVAILABLE)
+        if (condition.negated && result != ConditionResult.UNAVAILABLE)
             result =
                 if (result == ConditionResult.TRUE) ConditionResult.FALSE else ConditionResult.TRUE
         return result
@@ -47,13 +47,12 @@ internal object SessionGraphEvaluator {
         failed: Boolean,
     ): BranchDecision =
         if (failed || value == ConditionResult.UNAVAILABLE)
-            BranchDecision.Enter(branch.unavailableTo())
-        else if (value == ConditionResult.TRUE) BranchDecision.Enter(branch.cases()[caseIndex].to)
+            BranchDecision.Enter(branch.unavailableTo)
+        else if (value == ConditionResult.TRUE) BranchDecision.Enter(branch.cases[caseIndex].to)
         else BranchDecision.Continue(caseIndex + 1)
 
     fun initialSelection(message: Message, offers: List<ChoiceView>): String? {
-        message
-            .choices()
+        message.choices
             .firstOrNull { choice ->
                 choice.defaultChoice &&
                     offers.any { it.id == choice.id && it.availability == Availability.AVAILABLE }
@@ -70,6 +69,6 @@ internal object SessionGraphEvaluator {
         definition: DialogueDefinition,
     ): HintPhase =
         if (offers.isEmpty()) {
-            if (definition.nodes()[message.next()] is End) HintPhase.FINISH else HintPhase.CONTINUE
+            if (definition.nodes[message.next] is End) HintPhase.FINISH else HintPhase.CONTINUE
         } else HintPhase.CHOOSE
 }

@@ -66,7 +66,7 @@ internal class CatalogueTextResolver(
             is ArgumentValue.Flag -> argument.value.toString()
             ArgumentValue.Nil.INSTANCE -> ""
             is ArgumentValue.Number -> {
-                val number = argument.value().stripTrailingZeros()
+                val number = argument.value.stripTrailingZeros()
                 require(
                     number.precision() <= 128 &&
                         abs(number.precision().toLong() - number.scale() - 1) <= 308

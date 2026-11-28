@@ -280,16 +280,16 @@ class NpcDialogueSurfaceTest {
     ): DialogueView {
         val view = RenderFixtures.view(text, text.length)
         return DialogueView(
-            view.sessionId(),
-            view.contentPin(),
-            view.nodeId(),
-            view.nodeVisitId(),
-            view.state(),
+            view.sessionId,
+            view.contentPin,
+            view.nodeId,
+            view.nodeVisitId,
+            view.state,
             revision,
             revision,
-            view.localeTag(),
-            view.speaker(),
-            view.text(),
+            view.localeTag,
+            view.speaker,
+            view.text,
             (1..7).map {
                 DialogueView.ChoiceView(
                     "c$it",
@@ -299,11 +299,11 @@ class NpcDialogueSurfaceTest {
                 )
             },
             selected,
-            view.totalGraphemes(),
-            view.revealedGraphemes(),
-            view.hint(),
-            view.notice(),
-            view.pendingAction(),
+            view.totalGraphemes,
+            view.revealedGraphemes,
+            view.hint,
+            view.notice,
+            view.pendingAction,
         )
     }
 
@@ -321,7 +321,7 @@ class NpcDialogueSurfaceTest {
                 throw AssertionError("Foreign snapshot must not be read")
             }
         fixture.bindingForView = {
-            if (it.text() == "bad") {
+            if (it.text == "bad") {
                 badAttempts++
                 foreign
             } else null
@@ -1296,11 +1296,11 @@ class NpcDialogueSurfaceTest {
             }
         val view =
             DialogueView(
-                base.sessionId(),
-                base.contentPin(),
-                base.nodeId(),
-                base.nodeVisitId(),
-                base.state(),
+                base.sessionId,
+                base.contentPin,
+                base.nodeId,
+                base.nodeVisitId,
+                base.state,
                 2,
                 2,
                 "en",

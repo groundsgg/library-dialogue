@@ -129,23 +129,23 @@ class MinecraftWidgetEncoderTest {
                     }
                     val view =
                         DialogueView(
-                            base.sessionId(),
-                            base.contentPin(),
-                            base.nodeId(),
-                            base.nodeVisitId(),
-                            base.state(),
-                            base.stateRevision(),
-                            base.renderRevision(),
-                            base.localeTag(),
-                            base.speaker(),
-                            base.text(),
+                            base.sessionId,
+                            base.contentPin,
+                            base.nodeId,
+                            base.nodeVisitId,
+                            base.state,
+                            base.stateRevision,
+                            base.renderRevision,
+                            base.localeTag,
+                            base.speaker,
+                            base.text,
                             choices,
                             "c2",
-                            base.totalGraphemes(),
-                            base.revealedGraphemes(),
-                            base.hint(),
-                            base.notice(),
-                            base.pendingAction(),
+                            base.totalGraphemes,
+                            base.revealedGraphemes,
+                            base.hint,
+                            base.notice,
+                            base.pendingAction,
                         )
                     val clock =
                         object : DialogueScheduler {

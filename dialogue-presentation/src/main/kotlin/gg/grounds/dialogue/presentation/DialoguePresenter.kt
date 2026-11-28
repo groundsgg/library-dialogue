@@ -133,18 +133,17 @@ class DialoguePresenter : DialogueRenderer {
         val layout = profile.resolveLayout(preferences)
         val metrics = requireNotNull(profile.metrics)
         val reasons = linkedMapOf<String, String>()
-        view
-            .choices()
+        view.choices
             .filter { it.availability != DialogueView.Availability.AVAILABLE }
             .forEach { reasons[it.id] = checkNotNull(it.unavailableReason) }
         val ui =
             requireNotNull(
                 labels.resolve(
                     UiLabelSource.LabelRequest(
-                        view.localeTag(),
-                        view.hint(),
+                        view.localeTag,
+                        view.hint,
                         controls,
-                        view.notice(),
+                        view.notice,
                         reasons,
                         metrics.supportsControlGlyphs(),
                     )
@@ -443,7 +442,7 @@ class DialoguePresenter : DialogueRenderer {
                     result.completeExceptionally(CancellationException("Surface closed"))
                     return@execute
                 }
-                if (request.sessionId != view.sessionId()) {
+                if (request.sessionId != view.sessionId) {
                     result.completeExceptionally(
                         DialogueSurface.FrameRejected("Foreign session view")
                     )
@@ -451,9 +450,9 @@ class DialoguePresenter : DialogueRenderer {
                 }
                 track(result)
                 val previous = lastView
-                if (previous != null && view.stateRevision() < previous.stateRevision()) {
+                if (previous != null && view.stateRevision < previous.stateRevision) {
                     when {
-                        lastWritten >= view.stateRevision() -> result.complete(null)
+                        lastWritten >= view.stateRevision -> result.complete(null)
                         pending != null -> {
                             selectedViews[result] = pending!!.view
                             selectedPages[result] = pageIntent
@@ -522,7 +521,7 @@ class DialoguePresenter : DialogueRenderer {
                     queue.execute {
                         if (closed.get() || gen != outputGeneration) return@execute
                         if (error == null) {
-                            lastWritten = max(lastWritten, frame.view.stateRevision())
+                            lastWritten = max(lastWritten, frame.view.stateRevision)
                             acknowledge(composition)
                         } else if (frameRejection(error) != null) {
                             rejectFrame(frame, composition, error)
@@ -692,7 +691,7 @@ class DialoguePresenter : DialogueRenderer {
             preferences = operation.next
             operation.committed = true
             outputGeneration++
-            lastWritten = frame?.widgets?.semantic()?.stateRevision() ?: -1
+            lastWritten = frame?.widgets?.semantic()?.stateRevision ?: -1
             frame?.let(::acknowledge)
             val transferred = ArrayList<CompletableFuture<Void>>()
             inflight?.let {

@@ -699,7 +699,7 @@ class DialogueDemo private constructor() {
                     .thenCompose { result ->
                         if (
                             result !is DialogueStartResult.Rejected ||
-                                result.code()?.contains("CLEANUP") == true ||
+                                result.code?.contains("CLEANUP") == true ||
                                 !probe.validHandoff()
                         ) {
                             return@thenCompose target
@@ -930,10 +930,10 @@ class DialogueDemo private constructor() {
                                     handle = null
                                     if (
                                         error == null &&
-                                            end.reason() == DialogueEndReason.OUT_OF_RANGE
+                                            end.reason == DialogueEndReason.OUT_OF_RANGE
                                     ) {
                                         val maxDistance =
-                                            dialogue.definition().interaction().maxDistanceBlocks
+                                            dialogue.definition().interaction.maxDistanceBlocks
                                         player.sendMessage(
                                             "Dialogue ended: too far from the NPC (max $maxDistance" +
                                                 " blocks). Move closer and use /dialogue again."
@@ -947,7 +947,7 @@ class DialogueDemo private constructor() {
                             )
                         }
                         is DialogueStartResult.Rejected ->
-                            player.sendMessage("Dialogue rejected: ${result.code()}")
+                            player.sendMessage("Dialogue rejected: ${result.code}")
                     }
                 }
             }
@@ -1029,9 +1029,9 @@ class DialogueDemo private constructor() {
                 }
                 val afterPackTest = handle.snapshot()
                 if (
-                    beforePackTest.sessionId() != afterPackTest.sessionId() ||
-                        beforePackTest.nodeVisitId() != afterPackTest.nodeVisitId() ||
-                        beforePackTest.selectedChoiceId() != afterPackTest.selectedChoiceId()
+                    beforePackTest.sessionId != afterPackTest.sessionId ||
+                        beforePackTest.nodeVisitId != afterPackTest.nodeVisitId ||
+                        beforePackTest.selectedChoiceId != afterPackTest.selectedChoiceId
                 ) {
                     throw AssertionError("Pack test restarted or changed the semantic dialogue")
                 }
@@ -1059,9 +1059,8 @@ class DialogueDemo private constructor() {
                 val targetHandle = checkNotNull(live.handle)
                 var targetView = targetHandle.snapshot()
                 if (
-                    targetView.choices().size != 7 ||
-                        targetView.choices()[1].availability !=
-                            DialogueView.Availability.UNAVAILABLE
+                    targetView.choices.size != 7 ||
+                        targetView.choices[1].availability != DialogueView.Availability.UNAVAILABLE
                 ) {
                     throw AssertionError(
                         "The target-test provider did not publish its unavailable answer"
@@ -1071,11 +1070,11 @@ class DialogueDemo private constructor() {
                     .submit(
                         DialogueInput.Confirm(
                             DialogueInput.InputStamp(
-                                targetView.sessionId(),
-                                targetView.renderRevision(),
+                                targetView.sessionId,
+                                targetView.renderRevision,
                                 10001,
                             ),
-                            targetView.selectedChoiceId(),
+                            targetView.selectedChoiceId,
                         )
                     )
                     .toCompletableFuture()
@@ -1086,8 +1085,8 @@ class DialogueDemo private constructor() {
                         .submit(
                             DialogueInput.Select(
                                 DialogueInput.InputStamp(
-                                    targetView.sessionId(),
-                                    targetView.renderRevision(),
+                                    targetView.sessionId,
+                                    targetView.renderRevision,
                                     10002,
                                 ),
                                 "c1",
@@ -1097,7 +1096,7 @@ class DialogueDemo private constructor() {
                         .get(5, TimeUnit.SECONDS)
                 if (
                     blocked != InputResult.INVALID ||
-                        targetHandle.snapshot().selectedChoiceId() == "c1"
+                        targetHandle.snapshot().selectedChoiceId == "c1"
                 ) {
                     throw AssertionError("The target-test unavailable answer was selectable")
                 }
@@ -1136,7 +1135,7 @@ class DialogueDemo private constructor() {
             val oldSession = checkNotNull(live.handle)
             live.changeInstance("away").toCompletableFuture().get(5, TimeUnit.SECONDS)
             val ended = oldSession.completion().toCompletableFuture().get(5, TimeUnit.SECONDS)
-            if (ended.reason() != DialogueEndReason.HOST_CHANGED) {
+            if (ended.reason != DialogueEndReason.HOST_CHANGED) {
                 throw AssertionError("Instance change did not invalidate the active dialogue")
             }
             live.changeInstance("home").toCompletableFuture().get(5, TimeUnit.SECONDS)

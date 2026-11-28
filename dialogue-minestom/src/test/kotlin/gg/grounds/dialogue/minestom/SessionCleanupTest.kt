@@ -115,7 +115,7 @@ class SessionCleanupTest {
         val handle = (done(env, ticket.result()) as DialogueStartResult.Started).handle
         assertTrue(fixture.ui() > 0)
         fixture.valid.set(false)
-        assertEquals(DialogueEndReason.HOST_CHANGED, done(env, handle.completion()).reason())
+        assertEquals(DialogueEndReason.HOST_CHANGED, done(env, handle.completion()).reason)
         done(env, ticket.cancel(DialogueEndReason.CANCELLED))
         assertEquals(0, fixture.ui())
         assertFalse(fixture.borrowed.isRemoved)
@@ -174,7 +174,7 @@ class SessionCleanupTest {
                 ResourcePackStatus.SUCCESSFULLY_LOADED,
             )
         )
-        assertEquals(DialogueEndReason.HOST_CHANGED, done(env, handle.completion()).reason())
+        assertEquals(DialogueEndReason.HOST_CHANGED, done(env, handle.completion()).reason)
         done(env, fixture.host.closeAsync())
         assertTrue(
             oldWorld.entities.none {
@@ -204,7 +204,7 @@ class SessionCleanupTest {
             env,
             handle.submit(
                 DialogueInput.Confirm(
-                    DialogueInput.InputStamp(view.sessionId(), view.renderRevision(), 1),
+                    DialogueInput.InputStamp(view.sessionId, view.renderRevision, 1),
                     null,
                 )
             ),
@@ -214,7 +214,7 @@ class SessionCleanupTest {
         assertEquals(1, action.executions.get())
         assertEquals("npc", ticket.status().effectiveSurface)
         action.gate.complete(ActionHandler.ActionResult.SUCCESS)
-        assertTrue(env.tickWhile({ handle.snapshot().nodeId() != "after" }, Duration.ofSeconds(2)))
+        assertTrue(env.tickWhile({ handle.snapshot().nodeId != "after" }, Duration.ofSeconds(2)))
         done(env, fixture.host.closeAsync())
     }
 

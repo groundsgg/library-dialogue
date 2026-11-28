@@ -185,8 +185,8 @@ private constructor(
                 targets,
                 clock,
                 { view ->
-                    val node = request.content.definition().nodes()[view.nodeId()]
-                    if (node is Message) lastSpeaker.set(request.speakers[node.speaker()])
+                    val node = request.content.definition().nodes[view.nodeId]
+                    if (node is Message) lastSpeaker.set(request.speakers[node.speaker])
                     lastSpeaker.get()
                 },
                 diagnostics,

@@ -14,23 +14,23 @@ internal class TypingSound {
         previous = view
         if (
             before == null ||
-                before.sessionId() != view.sessionId() ||
-                before.nodeVisitId() != view.nodeVisitId() ||
-                before.nodeId() != view.nodeId() ||
-                before.text() != view.text() ||
-                before.localeTag() != view.localeTag()
+                before.sessionId != view.sessionId ||
+                before.nodeVisitId != view.nodeVisitId ||
+                before.nodeId != view.nodeId ||
+                before.text != view.text ||
+                before.localeTag != view.localeTag
         ) {
-            graphemes = Graphemes.split(view.text())
+            graphemes = Graphemes.split(view.text)
             lastSound = null
             return false
         }
-        val start = before.revealedGraphemes().coerceIn(0, graphemes.size)
-        val end = view.revealedGraphemes().coerceIn(0, graphemes.size)
+        val start = before.revealedGraphemes.coerceIn(0, graphemes.size)
+        val end = view.revealedGraphemes.coerceIn(0, graphemes.size)
         if (
             suppressed ||
-                before.state() != DialogueView.State.REVEALING ||
+                before.state != DialogueView.State.REVEALING ||
                 end <= start ||
-                view.state() !in
+                view.state !in
                     setOf(DialogueView.State.REVEALING, DialogueView.State.WAITING_FOR_INPUT)
         )
             return false

@@ -146,12 +146,12 @@ internal class ReviewRegressionsTest {
         pending.complete(ConditionProvider.ConditionResult.FALSE)
         rig.scheduler.drain()
         assertEquals(InputResult.STALE, TestRig.done(confirm))
-        assertEquals(DialogueView.State.WAITING_FOR_INPUT, handle.snapshot().state())
-        assertEquals("leave", handle.snapshot().selectedChoiceId())
+        assertEquals(DialogueView.State.WAITING_FOR_INPUT, handle.snapshot().state)
+        assertEquals("leave", handle.snapshot().selectedChoiceId)
         val next = handle.submit(DialogueInputTest.confirm(handle, 3))
         rig.scheduler.drain()
         assertEquals(InputResult.ACCEPTED, TestRig.done(next))
-        assertEquals(DialogueEndReason.COMPLETED, TestRig.done(handle.completion()).reason())
+        assertEquals(DialogueEndReason.COMPLETED, TestRig.done(handle.completion()).reason)
     }
 
     @Test
@@ -161,11 +161,11 @@ internal class ReviewRegressionsTest {
         rig.scheduler.drain()
         rig.scheduler.advanceBatched(Duration.ofSeconds(2))
         val handle = (TestRig.done(future) as DialogueStartResult.Started).handle
-        assertEquals(listOf("offer", "leave"), handle.snapshot().choices().map { it.id })
-        assertEquals("leave", handle.snapshot().selectedChoiceId())
+        assertEquals(listOf("offer", "leave"), handle.snapshot().choices.map { it.id })
+        assertEquals("leave", handle.snapshot().selectedChoiceId)
         assertEquals(
             DialogueView.Availability.UNAVAILABLE,
-            handle.snapshot().choices().first().availability,
+            handle.snapshot().choices.first().availability,
         )
     }
 
@@ -184,8 +184,8 @@ internal class ReviewRegressionsTest {
         rig.scheduler.drain()
         rig.scheduler.advanceBatched(Duration.ofSeconds(2))
         assertEquals(InputResult.STALE, TestRig.done(future))
-        assertEquals("leave", handle.snapshot().selectedChoiceId())
-        assertEquals(DialogueView.State.WAITING_FOR_INPUT, handle.snapshot().state())
+        assertEquals("leave", handle.snapshot().selectedChoiceId)
+        assertEquals(DialogueView.State.WAITING_FOR_INPUT, handle.snapshot().state)
     }
 
     @Test
@@ -206,12 +206,12 @@ internal class ReviewRegressionsTest {
             )
         rig.scheduler.drain()
         rig.scheduler.advance(Duration.ofMillis(35))
-        assertNotEquals(DialogueView.State.CLOSED, handle.snapshot().state())
+        assertNotEquals(DialogueView.State.CLOSED, handle.snapshot().state)
         gate.complete(null)
         rig.scheduler.drain()
         TestRig.done(future)
-        assertEquals(DialogueView.State.WAITING_FOR_INPUT, handle.snapshot().state())
-        assertEquals(handle.snapshot().totalGraphemes(), handle.snapshot().revealedGraphemes())
+        assertEquals(DialogueView.State.WAITING_FOR_INPUT, handle.snapshot().state)
+        assertEquals(handle.snapshot().totalGraphemes, handle.snapshot().revealedGraphemes)
     }
 
     @Test
@@ -227,14 +227,14 @@ internal class ReviewRegressionsTest {
             .completion()
             .toCompletableFuture()
             .complete(
-                DialogueEnd(handle.snapshot().sessionId(), DialogueEndReason.COMPLETED, emptyList())
+                DialogueEnd(handle.snapshot().sessionId, DialogueEndReason.COMPLETED, emptyList())
             )
         assertFalse(handle.completion().toCompletableFuture().isDone)
         handle.completion().toCompletableFuture().cancel(false)
         val stop = handle.stop(DialogueEndReason.DISCONNECTED)
         rig.scheduler.drain()
-        assertEquals(DialogueEndReason.DISCONNECTED, TestRig.done(stop).reason())
-        assertEquals(DialogueView.State.CLOSED, handle.snapshot().state())
+        assertEquals(DialogueEndReason.DISCONNECTED, TestRig.done(stop).reason)
+        assertEquals(DialogueView.State.CLOSED, handle.snapshot().state)
     }
 
     @Test
@@ -260,20 +260,20 @@ internal class ReviewRegressionsTest {
         assertEquals(rig.content.contentPin(), content.contentPin())
         val other =
             DialogueStart(
-                request.requestId(),
-                request.audienceId(),
-                request.hostGeneration(),
+                request.requestId,
+                request.audienceId,
+                request.hostGeneration,
                 content,
-                request.bindings(),
-                request.context(),
-                request.locale(),
-                request.preferences(),
-                request.cancellation(),
+                request.bindings,
+                request.context,
+                request.locale,
+                request.preferences,
+                request.cancellation,
                 0,
             )
         assertEquals(
             "START_REQUEST_CONFLICT",
-            (TestRig.done(rig.runtime.start(other)) as DialogueStartResult.Rejected).code(),
+            (TestRig.done(rig.runtime.start(other)) as DialogueStartResult.Rejected).code,
         )
         val limits = rig.content.limits()
         val stricter =
@@ -296,20 +296,20 @@ internal class ReviewRegressionsTest {
                 .validated()!!
         val request2 =
             DialogueStart(
-                request.requestId(),
-                request.audienceId(),
-                request.hostGeneration(),
+                request.requestId,
+                request.audienceId,
+                request.hostGeneration,
                 c2,
-                request.bindings(),
-                request.context(),
-                request.locale(),
-                request.preferences(),
-                request.cancellation(),
+                request.bindings,
+                request.context,
+                request.locale,
+                request.preferences,
+                request.cancellation,
                 0,
             )
         assertEquals(
             "START_REQUEST_CONFLICT",
-            (TestRig.done(rig.runtime.start(request2)) as DialogueStartResult.Rejected).code(),
+            (TestRig.done(rig.runtime.start(request2)) as DialogueStartResult.Rejected).code,
         )
         rig.scheduler.drain()
     }
@@ -353,26 +353,26 @@ internal class ReviewRegressionsTest {
         val future =
             rig.runtime.start(
                 DialogueStart(
-                    request.requestId(),
-                    request.audienceId(),
-                    request.hostGeneration(),
+                    request.requestId,
+                    request.audienceId,
+                    request.hostGeneration,
                     validated,
                     bindings,
                     emptyMap(),
-                    request.locale(),
-                    request.preferences(),
-                    request.cancellation(),
+                    request.locale,
+                    request.preferences,
+                    request.cancellation,
                     0,
                 )
             )
         rig.scheduler.drain()
         val handle = (TestRig.done(future) as DialogueStartResult.Started).handle
-        assertEquals("npc", handle.snapshot().speaker())
+        assertEquals("npc", handle.snapshot().speaker)
         handle.refreshLocale(LocaleContext("de", 1, "en"))
         rig.scheduler.drain()
-        assertEquals("Mechaniker", handle.snapshot().speaker())
+        assertEquals("Mechaniker", handle.snapshot().speaker)
         handle.refreshLocale(LocaleContext("en", 2, "en"))
         rig.scheduler.drain()
-        assertEquals("npc", handle.snapshot().speaker())
+        assertEquals("npc", handle.snapshot().speaker)
     }
 }

@@ -36,7 +36,7 @@ internal class RecordingDialogueSurfaceTest {
         assertTrue(surface.snapshots().first().frames().size > size)
         handle.refreshLocale(LocaleContext("de", 1, "en"))
         fixture.clock.runUntilIdle()
-        assertEquals("Hallo", surface.snapshots().first().frames().last().semantic().text())
+        assertEquals("Hallo", surface.snapshots().first().frames().last().semantic().text)
         handle.stop(DialogueEndReason.CANCELLED)
         fixture.clock.runUntilIdle()
         assertTrue(surface.snapshots().first().closed())

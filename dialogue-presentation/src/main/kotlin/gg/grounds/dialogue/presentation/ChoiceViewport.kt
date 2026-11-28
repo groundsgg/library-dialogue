@@ -30,25 +30,23 @@ class ChoiceViewport {
             val viewport = ChoiceViewport()
             start =
                 if (
-                    view.sessionId() != session ||
-                        view.nodeVisitId() != visit ||
-                        view.selectedChoiceId() != selection
+                    view.sessionId != session ||
+                        view.nodeVisitId != visit ||
+                        view.selectedChoiceId != selection
                 ) {
-                    viewport.window(view.choices(), view.selectedChoiceId(), capacity).start()
+                    viewport.window(view.choices, view.selectedChoiceId, capacity).start()
                 } else {
-                    viewport
-                        .window(view.choices(), view.selectedChoiceId(), capacity, start)
-                        .start()
+                    viewport.window(view.choices, view.selectedChoiceId, capacity, start).start()
                 }
-            session = view.sessionId()
-            visit = view.nodeVisitId()
-            selection = view.selectedChoiceId()
+            session = view.sessionId
+            visit = view.nodeVisitId
+            selection = view.selectedChoiceId
             return start
         }
 
         fun browse(view: DialogueView, capacity: Int, next: Int): Boolean {
             startFor(view, capacity)
-            if (next < 0 || next % capacity != 0 || next >= view.choices().size) return false
+            if (next < 0 || next % capacity != 0 || next >= view.choices.size) return false
             start = next
             return true
         }

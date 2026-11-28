@@ -111,11 +111,11 @@ class PublicTestkitTest {
         val before = handle.snapshot()
         handle.refreshLocale(LocaleContext("de", 1, "en"))
         clock.runUntilIdle()
-        assertEquals("Hallo", handle.snapshot().text())
+        assertEquals("Hallo", handle.snapshot().text)
         val stale =
             handle.submit(
                 DialogueInput.Confirm(
-                    DialogueInput.InputStamp(before.sessionId(), before.renderRevision(), 1),
+                    DialogueInput.InputStamp(before.sessionId, before.renderRevision, 1),
                     null,
                 )
             )
@@ -125,19 +125,19 @@ class PublicTestkitTest {
         val current = handle.snapshot()
         handle.submit(
             DialogueInput.Confirm(
-                DialogueInput.InputStamp(current.sessionId(), current.renderRevision(), 2),
+                DialogueInput.InputStamp(current.sessionId, current.renderRevision, 2),
                 null,
             )
         )
         clock.runUntilIdle()
         assertEquals(1, calls)
-        assertEquals(DialogueView.State.WAITING_FOR_PROVIDER, handle.snapshot().state())
+        assertEquals(DialogueView.State.WAITING_FOR_PROVIDER, handle.snapshot().state)
         handle.refreshLocale(LocaleContext("en", 2, "en"))
         clock.runUntilIdle()
         assertEquals(1, calls)
         pending.complete(ActionHandler.ActionResult.SUCCESS)
         clock.runUntilIdle()
-        assertEquals("Bye", handle.snapshot().text())
+        assertEquals("Bye", handle.snapshot().text)
         assertEquals(1, calls)
         val closing = handle.stop(DialogueEndReason.CANCELLED)
         clock.runUntilIdle()
@@ -163,7 +163,7 @@ class PublicTestkitTest {
         val v2 = h2.snapshot()
         h2.submit(
             DialogueInput.Confirm(
-                DialogueInput.InputStamp(v2.sessionId(), v2.renderRevision(), 1),
+                DialogueInput.InputStamp(v2.sessionId, v2.renderRevision, 1),
                 null,
             )
         )

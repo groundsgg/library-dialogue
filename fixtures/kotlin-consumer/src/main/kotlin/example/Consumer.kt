@@ -1,5 +1,6 @@
 package example
 
+import gg.grounds.dialogue.core.definition.ArgumentValue
 import gg.grounds.dialogue.core.definition.DialogueBuilder
 import gg.grounds.dialogue.core.definition.DialogueDefinition
 import gg.grounds.dialogue.core.runtime.PresentationPreferences
@@ -24,6 +25,21 @@ fun main() {
             .node("start", DialogueDefinition.Message("npc", "line", null, emptyList(), "end"))
             .node("end", DialogueDefinition.End("completed"))
             .build()
+    check(definition.id == "consumer:kotlin" && definition.entry == "start")
+    check(definition.nodes.keys.toList() == listOf("start", "end"))
+    val message = definition.nodes.getValue("start") as DialogueDefinition.Message
+    check(message.text == "line" && message.next == "end" && message.gesture == null)
+    val required = hashSetOf("camera")
+    val capabilities = DialogueDefinition.Capabilities(required, emptySet())
+    required.clear()
+    check(capabilities.required == setOf("camera"))
+    check(
+        runCatching { (capabilities.required as MutableSet).clear() }.exceptionOrNull()
+            is UnsupportedOperationException
+    )
+    val number = ArgumentValue.Number(java.math.BigDecimal("12.300"))
+    check(number.value == java.math.BigDecimal("12.3"))
+    check(number == ArgumentValue.Number(java.math.BigDecimal("12.3")))
     val texts = TextCatalog(mapOf("en" to mapOf("line" to "Hello Kotlin")))
     val catalog =
         HostCatalog("public", setOf("npc"), emptyMap(), emptyMap(), emptySet(), emptySet(), false)

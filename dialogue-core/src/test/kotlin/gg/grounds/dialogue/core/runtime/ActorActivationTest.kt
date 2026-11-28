@@ -162,7 +162,7 @@ internal class ActorActivationTest {
         assertTrue(rig.frames.isEmpty())
         actor.cleanup.complete(null)
         rig.scheduler.drain()
-        assertEquals("DISCONNECTED", (TestRig.done(start) as DialogueStartResult.Rejected).code())
+        assertEquals("DISCONNECTED", (TestRig.done(start) as DialogueStartResult.Rejected).code)
         assertEquals(1, frequency(actor, "close"))
     }
 
@@ -194,7 +194,7 @@ internal class ActorActivationTest {
         actor.activation.completeExceptionally(IllegalStateException("activation"))
         actor.cleanup.completeExceptionally(IllegalStateException("cleanup"))
         rig.scheduler.drain()
-        assertEquals("CLEANUP_FAILED", (TestRig.done(start) as DialogueStartResult.Rejected).code())
+        assertEquals("CLEANUP_FAILED", (TestRig.done(start) as DialogueStartResult.Rejected).code)
         assertTrue(rig.frames.isEmpty())
     }
 
@@ -209,7 +209,7 @@ internal class ActorActivationTest {
         rig.scheduler.drain()
         assertEquals(
             "ACTOR_ACTIVATION_FAILED",
-            (TestRig.done(start) as DialogueStartResult.Rejected).code(),
+            (TestRig.done(start) as DialogueStartResult.Rejected).code,
         )
         assertTrue(rig.frames.isEmpty())
     }
@@ -238,7 +238,7 @@ internal class ActorActivationTest {
         rig.scheduler.drain()
         assertEquals(
             "ACTOR_ACTIVATION_FAILED",
-            (TestRig.done(start) as DialogueStartResult.Rejected).code(),
+            (TestRig.done(start) as DialogueStartResult.Rejected).code,
         )
     }
 

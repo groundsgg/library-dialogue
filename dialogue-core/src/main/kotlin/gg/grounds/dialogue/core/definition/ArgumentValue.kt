@@ -7,9 +7,8 @@ sealed interface ArgumentValue {
     @JvmRecord data class Text(val value: String) : ArgumentValue
 
     class Number(value: BigDecimal) : ArgumentValue {
-        private val value = value.stripTrailingZeros()
-
-        fun value(): BigDecimal = value
+        /** Decimal value normalized with BigDecimal.stripTrailingZeros. */
+        @get:JvmName("value") public val value: BigDecimal = value.stripTrailingZeros()
 
         override fun equals(other: Any?): Boolean = other is Number && value == other.value
 

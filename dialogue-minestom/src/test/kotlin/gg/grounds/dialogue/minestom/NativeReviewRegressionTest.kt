@@ -219,7 +219,7 @@ class NativeReviewRegressionTest {
                 fixture.packet(ClientHeldItemChangePacket(slot.toShort()))
                 ticks(env)
             }
-            assertEquals("c$initial", handle.snapshot().selectedChoiceId())
+            assertEquals("c$initial", handle.snapshot().selectedChoiceId)
             ticks(env)
             Thread.sleep(375)
             fixture.write.set(CompletableFuture())
@@ -228,14 +228,14 @@ class NativeReviewRegressionTest {
             ticks(env)
             assertEquals(
                 "start",
-                handle.snapshot().nodeId(),
+                handle.snapshot().nodeId,
                 "No unseen answer may execute before output acknowledgement",
             )
             fixture.write.get().complete(null)
             ticks(env)
             assertEquals(
                 "start",
-                handle.snapshot().nodeId(),
+                handle.snapshot().nodeId,
                 "A stale queued confirm must be discarded after the new frame",
             )
         }
@@ -274,8 +274,8 @@ class NativeReviewRegressionTest {
             assertFalse(ticket.result().toCompletableFuture().isDone)
             fixture.write.get().complete(null)
             val handle = (done(env, ticket.result()) as DialogueStartResult.Started).handle
-            assertEquals("de", handle.snapshot().localeTag())
-            assertEquals("Hallo", handle.snapshot().text())
+            assertEquals("de", handle.snapshot().localeTag)
+            assertEquals("Hallo", handle.snapshot().text)
             assertEquals("chat", ticket.status().effectiveSurface)
             assertEquals(RefreshResult.UPDATED, done(env, language))
             done(env, renderer)
@@ -299,7 +299,7 @@ class NativeReviewRegressionTest {
             correction.complete(null)
             val h = (done(env, ticket.result()) as DialogueStartResult.Started).handle
             assertEquals(RefreshResult.UPDATED, done(env, locale))
-            assertEquals("Hallo", h.snapshot().text())
+            assertEquals("Hallo", h.snapshot().text)
             assertEquals("hud", ticket.status().effectiveSurface)
         }
     }
@@ -339,7 +339,7 @@ class NativeReviewRegressionTest {
                 done(env, ticket.refreshLocale(LocaleContext("en", 1, "en"))),
             )
             assertFalse(h.completion().toCompletableFuture().isDone)
-            assertEquals("de", h.snapshot().localeTag())
+            assertEquals("de", h.snapshot().localeTag)
             assertEquals(
                 RefreshResult.UPDATED,
                 done(env, ticket.refreshLocale(LocaleContext("en", 5, "en"))),
@@ -467,7 +467,7 @@ class NativeReviewRegressionTest {
             initial.complete(null)
             val h = (done(env, ticket.result()) as DialogueStartResult.Started).handle
             assertEquals(RefreshResult.UPDATED, done(env, done(env, next)))
-            assertEquals("en", h.snapshot().localeTag())
+            assertEquals("en", h.snapshot().localeTag)
         }
     }
 
@@ -522,7 +522,7 @@ class NativeReviewRegressionTest {
             initial.complete(null)
             assertEquals(RefreshResult.UPDATED, done(env, done(env, callback)))
             val h = (done(env, ticket.result()) as DialogueStartResult.Started).handle
-            assertEquals("de", h.snapshot().localeTag())
+            assertEquals("de", h.snapshot().localeTag)
             assertFalse(h.completion().toCompletableFuture().isDone)
         }
     }
@@ -610,7 +610,7 @@ class NativeReviewRegressionTest {
             Thread.sleep(375)
             fixture.packet(ClientUseItemPacket(PlayerHand.MAIN, 1, 0f, 0f))
             ticks(env)
-            assertEquals("reply0", handle.snapshot().nodeId())
+            assertEquals("reply0", handle.snapshot().nodeId)
         }
     }
 
@@ -623,7 +623,7 @@ class NativeReviewRegressionTest {
             val commands = fixture.commands(packets.collect())
             MinecraftServer.getCommandManager().execute(fixture.player, commands[1])
             ticks(env)
-            assertEquals("reply1", handle.snapshot().nodeId())
+            assertEquals("reply1", handle.snapshot().nodeId)
         }
     }
 
@@ -647,12 +647,12 @@ class NativeReviewRegressionTest {
             )
             MinecraftServer.getCommandManager().execute(fixture.player, commands.first())
             ticks(env)
-            assertEquals("reply0", handle.snapshot().nodeId())
+            assertEquals("reply0", handle.snapshot().nodeId)
             MinecraftServer.getCommandManager().execute(fixture.player, commands[1])
             ticks(env)
             assertEquals(
                 "reply0",
-                handle.snapshot().nodeId(),
+                handle.snapshot().nodeId,
                 "Links from the previous visit must remain stale",
             )
         }
@@ -696,7 +696,7 @@ class NativeReviewRegressionTest {
             done(env, other.replace(Component.text("Other owner")))
             fixture.packet(ClientUseItemPacket(PlayerHand.MAIN, 1, 0f, 0f))
             ticks(env)
-            assertEquals("start", handle.snapshot().nodeId())
+            assertEquals("start", handle.snapshot().nodeId)
             assertTrue(
                 env.tickWhile(
                     { ticket.status().effectiveSurface != "chat" },
@@ -729,7 +729,7 @@ class NativeReviewRegressionTest {
                 Thread.sleep(375)
                 fixture.packet(ClientInteractEntityPacket(id, PlayerHand.MAIN, Vec.ZERO, false))
                 ticks(env)
-                assertEquals(if (id == fresh) "reply0" else "start", handle.snapshot().nodeId())
+                assertEquals(if (id == fresh) "reply0" else "start", handle.snapshot().nodeId)
             }
         }
     }

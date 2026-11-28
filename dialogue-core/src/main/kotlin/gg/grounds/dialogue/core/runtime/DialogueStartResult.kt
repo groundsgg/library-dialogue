@@ -6,14 +6,13 @@ sealed interface DialogueStartResult {
     @JvmRecord data class Started(val handle: DialogueHandle) : DialogueStartResult
 
     class Rejected(
-        private val code: String?,
+        /** Rejection code, or null when no code is supplied. */
+        @get:JvmName("code") public val code: String?,
         problems: List<Problem>,
     ) : DialogueStartResult {
-        private val problems = java.util.List.copyOf(problems)
-
-        fun code(): String? = code
-
-        fun problems(): List<Problem> = problems
+        /** Unmodifiable snapshot of validation problems. */
+        @get:JvmName("problems")
+        public val problems: List<Problem> = java.util.List.copyOf(problems)
 
         override fun equals(other: Any?): Boolean =
             other is Rejected && code == other.code && problems == other.problems

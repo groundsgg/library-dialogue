@@ -21,23 +21,23 @@ internal class DialogueRuntimeTest {
                 rig.content,
                 rig.bindings,
                 emptyMap(),
-                request.locale(),
-                request.preferences(),
+                request.locale,
+                request.preferences,
                 rig.cancellation,
                 0,
             )
         assertEquals(
             "START_REQUEST_CONFLICT",
-            (TestRig.done(rig.runtime.start(conflict)) as DialogueStartResult.Rejected).code(),
+            (TestRig.done(rig.runtime.start(conflict)) as DialogueStartResult.Rejected).code,
         )
         rig.scheduler.drain()
         val handle = (TestRig.done(first) as DialogueStartResult.Started).handle
-        val id = handle.snapshot().sessionId()
+        val id = handle.snapshot().sessionId
         val end = handle.stop(DialogueEndReason.CANCELLED)
         rig.scheduler.drain()
-        assertEquals(DialogueEndReason.CANCELLED, TestRig.done(end).reason())
-        assertEquals(id, handle.snapshot().sessionId())
-        assertEquals(DialogueView.State.CLOSED, handle.snapshot().state())
+        assertEquals(DialogueEndReason.CANCELLED, TestRig.done(end).reason)
+        assertEquals(id, handle.snapshot().sessionId)
+        assertEquals(DialogueView.State.CLOSED, handle.snapshot().state)
     }
 
     @Test
@@ -58,7 +58,7 @@ internal class DialogueRuntimeTest {
         assertEquals(
             "HOST_CLOSED",
             (TestRig.done(rig.runtime.start(rig.request("late"))) as DialogueStartResult.Rejected)
-                .code(),
+                .code,
         )
     }
 
@@ -74,28 +74,28 @@ internal class DialogueRuntimeTest {
         val request = rig.request("same-map")
         val a =
             DialogueStart(
-                request.requestId(),
-                request.audienceId(),
-                request.hostGeneration(),
-                request.content(),
-                request.bindings(),
+                request.requestId,
+                request.audienceId,
+                request.hostGeneration,
+                request.content,
+                request.bindings,
                 first,
-                request.locale(),
-                request.preferences(),
-                request.cancellation(),
+                request.locale,
+                request.preferences,
+                request.cancellation,
                 0,
             )
         val b =
             DialogueStart(
-                request.requestId(),
-                request.audienceId(),
-                request.hostGeneration(),
-                request.content(),
-                request.bindings(),
+                request.requestId,
+                request.audienceId,
+                request.hostGeneration,
+                request.content,
+                request.bindings,
                 reversed,
-                request.locale(),
-                request.preferences(),
-                request.cancellation(),
+                request.locale,
+                request.preferences,
+                request.cancellation,
                 0,
             )
         assertSame(rig.runtime.start(a), rig.runtime.start(b))

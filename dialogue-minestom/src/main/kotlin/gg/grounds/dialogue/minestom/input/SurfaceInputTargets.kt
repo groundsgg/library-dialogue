@@ -41,14 +41,13 @@ class SurfaceInputTargets {
         if (old == null && generation <= highWater) return
         if (
             old != null &&
-                (view.stateRevision() < old.state ||
-                    (view.stateRevision() == old.state && view.renderRevision() < old.render))
+                (view.stateRevision < old.state ||
+                    (view.stateRevision == old.state && view.renderRevision < old.render))
         ) {
             return
         }
         val allowed = HashSet<String>()
-        view
-            .choices()
+        view.choices
             .filter { it.availability == DialogueView.Availability.AVAILABLE }
             .forEach { allowed.add(it.id) }
         if (!allowed.containsAll(choices.keys)) throw IllegalArgumentException("UNISSUED_CHOICE")
@@ -61,22 +60,22 @@ class SurfaceInputTargets {
                 throw IllegalArgumentException("UNISSUED_NAVIGATION_CHOICE")
             }
             val pageStart = button.pageStart
-            if (pageStart != null && pageStart >= view.choices().size) {
+            if (pageStart != null && pageStart >= view.choices.size) {
                 throw IllegalArgumentException("UNISSUED_NAVIGATION_PAGE")
             }
             navigation[button.direction] = button
         }
         live[generation] =
             Published(
-                view.stateRevision(),
-                view.renderRevision(),
+                view.stateRevision,
+                view.renderRevision,
                 TargetSnapshot(
-                    view.sessionId(),
-                    view.renderRevision(),
-                    view.nodeVisitId(),
+                    view.sessionId,
+                    view.renderRevision,
+                    view.nodeVisitId,
                     generation,
                     choices,
-                    view.stateRevision(),
+                    view.stateRevision,
                     navigation,
                 ),
                 valid,

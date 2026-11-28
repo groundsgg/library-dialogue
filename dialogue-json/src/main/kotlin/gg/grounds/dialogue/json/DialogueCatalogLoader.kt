@@ -154,7 +154,7 @@ class DialogueCatalogLoader {
             }
             if (decoded.isValid()) {
                 val validated = decoded.validated()!!
-                val id = validated.definition().id()
+                val id = validated.definition().id
                 if (entries.putIfAbsent(id, validated) != null) {
                     problems +=
                         Problem(

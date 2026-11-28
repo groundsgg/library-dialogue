@@ -185,7 +185,7 @@ class FrameRejectionTest {
         assertTrue(duplicate.isCompletedExceptionally)
         good.join()
         assertTrue(f.cursor.setChoiceStart(newer, 3).toCompletableFuture().join())
-        assertEquals("good", f.calls.last().semantic().text())
+        assertEquals("good", f.calls.last().semantic().text)
         f.handle.closeAsync().toCompletableFuture().join()
     }
 
@@ -194,7 +194,7 @@ class FrameRejectionTest {
         val f = Fixture()
         val firstGate = CompletableFuture<Void>()
         val badGate = CompletableFuture<Void>()
-        f.write = { if (it.semantic().text() == "first") firstGate else badGate }
+        f.write = { if (it.semantic().text == "first") firstGate else badGate }
         val first = f.view("first")
         val written = f.draw(first)
         val rejected = f.draw(f.view("bad", revision = 2))

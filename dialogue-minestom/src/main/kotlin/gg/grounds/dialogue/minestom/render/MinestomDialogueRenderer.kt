@@ -339,7 +339,7 @@ class MinestomDialogueRenderer(
         }
 
         override fun replace(view: DialogueView): CompletionStage<Void> {
-            if (view.sessionId() != request.sessionId) {
+            if (view.sessionId != request.sessionId) {
                 return CompletableFuture.failedFuture(
                     DialogueSurface.FrameRejected("Native frame session mismatch")
                 )
@@ -361,7 +361,7 @@ class MinestomDialogueRenderer(
             page: BrowseIntent?,
         ): WriteObserver {
             val current = latest
-            if (current == null || view.stateRevision() >= current.stateRevision()) latest = view
+            if (current == null || view.stateRevision >= current.stateRevision) latest = view
             frameIntent++
             val observer = WriteObserver(result, checkNotNull(latest), page)
             waiters.add(observer)
@@ -383,8 +383,8 @@ class MinestomDialogueRenderer(
                         displayed !== targets.current() ||
                         currentLatest == null ||
                         currentLatest != acknowledgedView ||
-                        displayed.stateRevision() != currentLatest.stateRevision() ||
-                        displayed.renderRevision() != currentLatest.renderRevision() ||
+                        displayed.stateRevision() != currentLatest.stateRevision ||
+                        displayed.renderRevision() != currentLatest.renderRevision ||
                         currentDelegate !is ChoiceViewport.Controller
                 ) {
                     result.complete(InputResult.STALE)

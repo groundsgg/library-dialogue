@@ -46,7 +46,7 @@ internal class NpcOptionsTest {
                 (NativeReviewRegressionTest.done(env, ticket.result())
                         as DialogueStartResult.Started)
                     .handle
-            val visit = handle.snapshot().nodeVisitId()
+            val visit = handle.snapshot().nodeVisitId
             val plain = PlainTextComponentSerializer.plainText()
             for (angle in listOf("0", "30", "12")) {
                 NativeReviewRegressionTest.done(
@@ -82,7 +82,7 @@ internal class NpcOptionsTest {
                 }
                 assertEquals(2, bars.size, "Both indicator faces remain visible on the same track")
                 assertTrue(bars.all { it.viewers == setOf(fixture.player) })
-                assertEquals(visit, handle.snapshot().nodeVisitId())
+                assertEquals(visit, handle.snapshot().nodeVisitId)
                 assertEquals("npc", ticket.status().effectiveSurface)
             }
             NativeReviewRegressionTest.done(env, ticket.cancel(DialogueEndReason.CANCELLED))

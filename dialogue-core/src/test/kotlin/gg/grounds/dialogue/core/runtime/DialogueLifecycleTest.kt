@@ -168,7 +168,7 @@ internal class DialogueLifecycleTest {
                 handle.stop(DialogueEndReason.CANCELLED)
             }
         rig.scheduler.drain()
-        assertEquals(DialogueEndReason.CANCELLED, TestRig.done(end).reason())
+        assertEquals(DialogueEndReason.CANCELLED, TestRig.done(end).reason)
         assertEquals(1, surface.closes)
     }
 }

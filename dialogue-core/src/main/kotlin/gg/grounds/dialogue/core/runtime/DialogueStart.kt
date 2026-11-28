@@ -7,44 +7,35 @@ import gg.grounds.dialogue.core.validation.ValidatedDialogue
 
 @JvmSuppressWildcards
 class DialogueStart(
-    private val requestId: String,
-    private val audienceId: String,
-    private val hostGeneration: Long,
-    private val content: ValidatedDialogue,
-    private val bindings: HostBindings,
+    /** Host-assigned nonblank request identity. */
+    @get:JvmName("requestId") public val requestId: String,
+    /** Host-assigned audience identity. */
+    @get:JvmName("audienceId") public val audienceId: String,
+    /** Nonnegative host connection generation. */
+    @get:JvmName("hostGeneration") public val hostGeneration: Long,
+    /** Validated content snapshot. */
+    @get:JvmName("content") public val content: ValidatedDialogue,
+    /** Host services for this start. */
+    @get:JvmName("bindings") public val bindings: HostBindings,
     context: Map<String, ArgumentValue>,
-    private val locale: LocaleContext,
-    private val preferences: PresentationPreferences,
-    private val cancellation: CancellationToken,
-    private val openingImpulse: Long,
+    /** Initial locale context. */
+    @get:JvmName("locale") public val locale: LocaleContext,
+    /** Initial presentation preferences. */
+    @get:JvmName("preferences") public val preferences: PresentationPreferences,
+    /** Cancellation token supplied by the host. */
+    @get:JvmName("cancellation") public val cancellation: CancellationToken,
+    /** Nonnegative opening input sequence. */
+    @get:JvmName("openingImpulse") public val openingImpulse: Long,
 ) {
-    private val context = java.util.Map.copyOf(context)
+    /** Unmodifiable snapshot of scalar session context. */
+    @get:JvmName("context")
+    public val context: Map<String, ArgumentValue> = java.util.Map.copyOf(context)
 
     init {
         require(requestId.isNotBlank() && hostGeneration >= 0 && openingImpulse >= 0) {
             "Invalid start identity"
         }
     }
-
-    fun requestId(): String = requestId
-
-    fun audienceId(): String = audienceId
-
-    fun hostGeneration(): Long = hostGeneration
-
-    fun content(): ValidatedDialogue = content
-
-    fun bindings(): HostBindings = bindings
-
-    fun context(): Map<String, ArgumentValue> = context
-
-    fun locale(): LocaleContext = locale
-
-    fun preferences(): PresentationPreferences = preferences
-
-    fun cancellation(): CancellationToken = cancellation
-
-    fun openingImpulse(): Long = openingImpulse
 
     override fun equals(other: Any?): Boolean =
         other is DialogueStart &&

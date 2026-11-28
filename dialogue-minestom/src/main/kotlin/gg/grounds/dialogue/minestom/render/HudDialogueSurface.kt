@@ -156,7 +156,7 @@ class HudDialogueSurface(
         }
 
         override fun replace(frame: WidgetFrame): CompletionStage<Void> {
-            if (frame.semantic().sessionId() != context.sessionId) {
+            if (frame.semantic().sessionId != context.sessionId) {
                 return CompletableFuture.failedFuture(
                     DialogueSurface.FrameRejected("Native frame session mismatch")
                 )

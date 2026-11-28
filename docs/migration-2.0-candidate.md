@@ -107,8 +107,50 @@ session lifecycle, input, sound, scheduling or presentation behavior.
 
 The historical binary consumer snapshot and all API/schema baselines remain
 unchanged. Native JVM constructor and SPI breaks are listed in the exact reviewed
-major-candidate manifest. The broader supported-signature classifier and shared
-helper opt-in remain separate work. No accepted baseline changes.
+major-candidate manifest. The supported-signature classifier, actual Dokka boundary checks and shared
+implementation opt-in are delivered. These checks distinguish supported APIs
+from JVM-visible shared helpers; they do not accept a new release baseline.
+
+## Core author and runtime value properties
+
+The final immutable values in `DialogueDefinition` (including its manually
+implemented nested values), `ArgumentValue.Number`, `DialogueStart`,
+`DialogueView`, `DialogueEnd`, `DialogueStartResult.Rejected` and `TypingTiming`
+now expose their stored values as Kotlin properties:
+
+| Previous Kotlin call    | Candidate Kotlin property | Retained Java/JVM call  |
+| ----------------------- | ------------------------- | ----------------------- |
+| `definition.nodes()`    | `definition.nodes`        | `definition.nodes()`    |
+| `message.choices()`     | `message.choices`         | `message.choices()`     |
+| `number.value()`        | `number.value`            | `number.value()`        |
+| `start.context()`       | `start.context`           | `start.context()`       |
+| `view.renderRevision()` | `view.renderRevision`     | `view.renderRevision()` |
+| `end.pendingActions()`  | `end.pendingActions`      | `end.pendingActions()`  |
+| `rejected.problems()`   | `rejected.problems`       | `rejected.problems()`   |
+| `timing.enteredNanos()` | `timing.enteredNanos`     | `timing.enteredNanos()` |
+
+This is an intentional Kotlin source change for the major candidate. Getter-level
+`@JvmName` retains each Java/JVM accessor name and descriptor. Constructor argument
+names, order, nullability and validation stay the same; no defaults or aliases
+are added. Kotlin metadata intentionally changes from functions to properties.
+Callers using Kotlin reflection or callable references should recompile and adapt
+function references to property references or property getters as appropriate.
+The retained descriptors preserve Java source calls and direct calls from
+already compiled clients; this does not promise unchanged reflective Kotlin
+behavior. Current Java and Kotlin fixture consumers exercise those direct public
+JAR calls and the new Kotlin property syntax. Existing scalar records already expose Kotlin properties and retain
+their record behavior. Runtime/SPI queries and lifecycle operations remain
+functions, including `handle.snapshot()`, `handle.completion()` and
+`timing.remainingNanos(now)`.
+
+Collections remain defensive, unmodifiable snapshots. Definition nodes retain
+insertion order; scalar arguments retain their existing copying and decimal
+normalization. Equality, hash codes and text representations are unchanged.
+For example, Kotlin can safely retain `start.context` after the caller changes
+the input map. Java continues to use `start.context()` for that same snapshot.
+No data-class `copy` method or mutable collection view is introduced. Typing
+clock timestamps and delays remain nanoseconds in the injected scheduler clock;
+absolute timestamps can be negative or wrapped.
 
 ## Native connection scope and input source
 

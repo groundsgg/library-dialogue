@@ -390,10 +390,10 @@ internal constructor(
         return if (
             snapshot != null &&
                 view != null &&
-                snapshot.sessionId() == view.sessionId() &&
-                snapshot.nodeVisitId() == view.nodeVisitId() &&
-                snapshot.renderRevision() == view.renderRevision() &&
-                (snapshot.stateRevision() < 0 || snapshot.stateRevision() == view.stateRevision())
+                snapshot.sessionId() == view.sessionId &&
+                snapshot.nodeVisitId() == view.nodeVisitId &&
+                snapshot.renderRevision() == view.renderRevision &&
+                (snapshot.stateRevision() < 0 || snapshot.stateRevision() == view.stateRevision)
         ) {
             snapshot
         } else {
@@ -407,16 +407,15 @@ internal constructor(
         if (
             snapshot == null ||
                 view == null ||
-                view.state() == DialogueView.State.WAITING_FOR_PROVIDER
+                view.state == DialogueView.State.WAITING_FOR_PROVIDER
         ) {
             return ignored()
         }
-        val choices =
-            view.choices().filter { it.availability == DialogueView.Availability.AVAILABLE }
+        val choices = view.choices.filter { it.availability == DialogueView.Availability.AVAILABLE }
         if (choices.isEmpty()) return ignored()
         var selected = 0
         choices.forEachIndexed { index, choice ->
-            if (choice.id == view.selectedChoiceId()) selected = index
+            if (choice.id == view.selectedChoiceId) selected = index
         }
         val id = choices[Math.floorMod(selected + direction, choices.size)].id
         manualSelection(snapshot)
@@ -511,15 +510,15 @@ internal constructor(
         val hovered = hover(snapshot).orElse(null)
         if (
             hovered != null &&
-                (hovered != view.selectedChoiceId() || hoverStamp(snapshot, hovered) != observed)
+                (hovered != view.selectedChoiceId || hoverStamp(snapshot, hovered) != observed)
         ) {
             val selection = target.submit(DialogueInput.Select(stamp(snapshot), hovered))
             lastHover = hovered
             observed = hoverStamp(snapshot, hovered)
             return selection
         }
-        if (target.effectiveSurface() == "npc" && view.choices().isNotEmpty()) {
-            val bounds = snapshot.choices()[view.selectedChoiceId()]
+        if (target.effectiveSurface() == "npc" && view.choices.isNotEmpty()) {
+            val bounds = snapshot.choices()[view.selectedChoiceId]
             if (
                 bounds == null ||
                     geometry == null ||
@@ -527,7 +526,7 @@ internal constructor(
             ) {
                 return ignored()
             }
-            if (pointedChoice == null || pointedChoice.choiceId != view.selectedChoiceId()) {
+            if (pointedChoice == null || pointedChoice.choiceId != view.selectedChoiceId) {
                 val eye = player.position.add(0.0, player.eyeHeight.toDouble(), 0.0)
                 val center =
                     geometry
@@ -546,14 +545,14 @@ internal constructor(
                                 snapshot,
                                 occlusion,
                             )
-                            .filter(view.selectedChoiceId()::equals)
+                            .filter(view.selectedChoiceId::equals)
                             .isPresent
                 ) {
                     return ignored()
                 }
             }
         }
-        return target.submit(DialogueInput.Confirm(stamp(snapshot), view.selectedChoiceId()))
+        return target.submit(DialogueInput.Confirm(stamp(snapshot), view.selectedChoiceId))
     }
 
     fun tick() {
@@ -577,7 +576,7 @@ internal constructor(
             val hovered = hover(snapshot).orElse(null)
             if (hovered != null) {
                 observed = hoverStamp(snapshot, hovered)
-                if (hovered != lastHover && hovered != target.view()?.selectedChoiceId()) {
+                if (hovered != lastHover && hovered != target.view()?.selectedChoiceId) {
                     dispatching = true
                     target.submit(DialogueInput.Select(stamp(snapshot), hovered)).whenComplete {
                         _,

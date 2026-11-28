@@ -84,16 +84,16 @@ class NativeBrowseIntentTest {
             val v = RenderFixtures.view("choices", 7)
             view =
                 DialogueView(
-                    v.sessionId(),
-                    v.contentPin(),
-                    v.nodeId(),
-                    v.nodeVisitId(),
-                    v.state(),
+                    v.sessionId,
+                    v.contentPin,
+                    v.nodeId,
+                    v.nodeVisitId,
+                    v.state,
                     1,
                     1,
-                    v.localeTag(),
-                    v.speaker(),
-                    v.text(),
+                    v.localeTag,
+                    v.speaker,
+                    v.text,
                     (1..7).map {
                         DialogueView.ChoiceView(
                             "c$it",
@@ -103,17 +103,17 @@ class NativeBrowseIntentTest {
                         )
                     },
                     "c1",
-                    v.totalGraphemes(),
-                    v.revealedGraphemes(),
-                    v.hint(),
-                    v.notice(),
-                    v.pendingAction(),
+                    v.totalGraphemes,
+                    v.revealedGraphemes,
+                    v.hint,
+                    v.notice,
+                    v.pendingAction,
                 )
             handle =
                 done(
                     renderer.prepare(
                         DialogueRenderer.PresentationRequest(
-                            view.sessionId(),
+                            view.sessionId,
                             player.uuid.toString(),
                             1,
                             PresentationPreferences("npc", Duration.ZERO, false, emptyMap()),
@@ -286,23 +286,23 @@ class NativeBrowseIntentTest {
         val v = f.view
         val desired =
             DialogueView(
-                v.sessionId(),
-                v.contentPin(),
-                v.nodeId(),
-                v.nodeVisitId(),
-                v.state(),
+                v.sessionId,
+                v.contentPin,
+                v.nodeId,
+                v.nodeVisitId,
+                v.state,
                 1,
                 1,
-                v.localeTag(),
-                v.speaker(),
+                v.localeTag,
+                v.speaker,
                 "different semantic view",
-                v.choices(),
-                v.selectedChoiceId(),
+                v.choices,
+                v.selectedChoiceId,
                 23,
                 23,
-                v.hint(),
-                v.notice(),
-                v.pendingAction(),
+                v.hint,
+                v.notice,
+                v.pendingAction,
             )
         val pending = f.handle.replace(desired).toCompletableFuture()
         f.drain()
@@ -365,30 +365,30 @@ class NativeBrowseIntentTest {
         val page = f.targets.current()!!
         val firstGate = CompletableFuture<Void>()
         val newGate = CompletableFuture<Void>()
-        f.write = { if (it.semantic().stateRevision() == 1L) firstGate else newGate }
+        f.write = { if (it.semantic().stateRevision == 1L) firstGate else newGate }
         val first = f.renderer.browse(page, 3).toCompletableFuture()
         assertTrue(env.tickWhile({ f.frames.size < 2 }, Duration.ofSeconds(2)))
         val olderPage = f.renderer.browse(page, 6).toCompletableFuture()
         val v = f.view
         val newer =
             DialogueView(
-                v.sessionId(),
-                v.contentPin(),
-                v.nodeId(),
-                v.nodeVisitId(),
-                v.state(),
+                v.sessionId,
+                v.contentPin,
+                v.nodeId,
+                v.nodeVisitId,
+                v.state,
                 2,
                 2,
-                v.localeTag(),
-                v.speaker(),
+                v.localeTag,
+                v.speaker,
                 "updated",
-                v.choices(),
-                v.selectedChoiceId(),
+                v.choices,
+                v.selectedChoiceId,
                 7,
                 7,
-                v.hint(),
-                v.notice(),
-                v.pendingAction(),
+                v.hint,
+                v.notice,
+                v.pendingAction,
             )
         val current = f.handle.replace(newer).toCompletableFuture()
         f.drain()

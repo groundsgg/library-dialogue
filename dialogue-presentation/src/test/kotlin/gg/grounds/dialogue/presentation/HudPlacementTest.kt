@@ -124,7 +124,7 @@ class HudPlacementTest {
             for (count in 0..3) {
                 val base = PresenterFixtures.view("Hello", 5, "c1", 1)
                 val view =
-                    copyView(base, base.choices().subList(0, count), if (count == 0) null else "c1")
+                    copyView(base, base.choices.subList(0, count), if (count == 0) null else "c1")
                 val frame = presenter.compose(view, "hud", PresentationPreferences.defaults())
                 assertEquals(count, frame.widgets().count { it.kind == WidgetFrame.Kind.CHOICE })
                 assertTrue(frame.chrome()!!.key.endsWith("_$count"))
@@ -150,7 +150,7 @@ class HudPlacementTest {
             listOf("c1", "leave").map { selected ->
                 val base = PresenterFixtures.view("Hello", 5, selected, 1)
                 val choices =
-                    base.choices().map {
+                    base.choices.map {
                         DialogueView.ChoiceView(
                             it.id,
                             if (it.id == "c2") "First\nSecond" else it.label,
@@ -318,23 +318,23 @@ class HudPlacementTest {
             selected: String?,
         ): DialogueView =
             DialogueView(
-                base.sessionId(),
-                base.contentPin(),
-                base.nodeId(),
-                base.nodeVisitId(),
-                base.state(),
-                base.stateRevision(),
-                base.renderRevision(),
-                base.localeTag(),
-                base.speaker(),
-                base.text(),
+                base.sessionId,
+                base.contentPin,
+                base.nodeId,
+                base.nodeVisitId,
+                base.state,
+                base.stateRevision,
+                base.renderRevision,
+                base.localeTag,
+                base.speaker,
+                base.text,
                 choices,
                 selected,
-                base.totalGraphemes(),
-                base.revealedGraphemes(),
-                base.hint(),
-                base.notice(),
-                base.pendingAction(),
+                base.totalGraphemes,
+                base.revealedGraphemes,
+                base.hint,
+                base.notice,
+                base.pendingAction,
             )
     }
 }
