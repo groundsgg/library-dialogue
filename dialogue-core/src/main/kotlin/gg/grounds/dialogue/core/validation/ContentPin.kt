@@ -1,7 +1,7 @@
 package gg.grounds.dialogue.core.validation
 
 @JvmRecord
-data class ContentPin(val sha256: String) {
+public data class ContentPin(val sha256: String) {
     init {
         require(SHA_256.matches(sha256)) { "Invalid SHA-256 pin" }
     }

@@ -44,7 +44,7 @@ import net.minestom.server.event.player.PlayerSpawnEvent
 import net.minestom.server.event.player.PlayerTickEvent
 
 /** Owns local dialogue lifetimes. The application supplies identity and language authority. */
-class MinestomDialogueHost
+public class MinestomDialogueHost
 private constructor(
     private val options: MinestomDialogueOptions,
     private val npcTheme: DialogueTheme,
@@ -64,9 +64,21 @@ private constructor(
         rendererFactory: RendererFactory?,
     ) : this(options, DialogueTheme.neutral(), rendererFactory)
 
-    constructor(options: MinestomDialogueOptions) : this(options, DialogueTheme.neutral(), null)
+    /**
+     * Registers this local host's Minestom listeners and generated chat route. Options/services
+     * remain borrowed; closeAsync removes the registrations and observes ticket cleanup. The
+     * options-only overload uses DialogueTheme.neutral(); it does not infer network identity.
+     */
+    public constructor(
+        options: MinestomDialogueOptions
+    ) : this(options, DialogueTheme.neutral(), null)
 
-    constructor(
+    /**
+     * Registers this local host's Minestom listeners and generated chat route. Options/services
+     * remain borrowed; closeAsync removes the registrations and observes ticket cleanup. The
+     * options-only overload uses DialogueTheme.neutral(); it does not infer network identity.
+     */
+    public constructor(
         options: MinestomDialogueOptions,
         npcTheme: DialogueTheme,
     ) : this(options, npcTheme, null)
@@ -113,10 +125,14 @@ private constructor(
         MinecraftServer.getGlobalEventHandler().addChild(events)
     }
 
-    fun packState(): PackStateTracker = packs
+    /**
+     * Returns this host's live pack tracker. The host retains ownership; authenticated proxy
+     * confirmations and registered native pack results must identify the actual player connection.
+     */
+    public fun packState(): PackStateTracker = packs
 
     /** Call only after verifying the proxy source, player connection and asset identity. */
-    fun confirmProxyPack(
+    public fun confirmProxyPack(
         player: Player,
         generation: Long,
         assetPin: String,
@@ -129,7 +145,12 @@ private constructor(
     }
 
     // JVM name used by the local protocol fixtures.
-    fun inputRoute(): String = "/" + inputRoute.name
+    /**
+     * Returns the generated local slash-command route used by this host's opaque chat capabilities.
+     * The route is unregistered on host close; it is not a network-wide identity or delivery
+     * channel.
+     */
+    public fun inputRoute(): String = "/" + inputRoute.name
 
     private fun defaultRenderer(
         request: MinestomDialogueRequest,
@@ -228,7 +249,17 @@ private constructor(
 
     private fun current(player: Player): Ticket? = synchronized(lock) { active[player] }
 
-    fun begin(request: MinestomDialogueRequest): MinestomDialogueStart {
+    /**
+     * Resolves an existing request ID before checking closed admission. An identical identity and
+     * exact player reference returns the original ticket, including an already published Started
+     * result while host-close cleanup retains the register; conflicting reuse returns a rejection.
+     * Fresh IDs are rejected once admission closes, and the register is cleared after cleanup
+     * settles. Register exhaustion also rejects new starts. A new start for the same player waits
+     * for predecessor cleanup; missing/changed connections reject. Host generations and cross-proxy
+     * identity remain host authority. The ticket owns cancellation before Core produces a handle;
+     * cancelling result observation does not.
+     */
+    public fun begin(request: MinestomDialogueRequest): MinestomDialogueStart {
         val identity = identity(request)
         val admissionInstance = request.player.instance
         val previous: Ticket?
@@ -302,7 +333,14 @@ private constructor(
     private fun rejected(request: MinestomDialogueRequest, code: String): Ticket =
         Ticket(request, "") { _, _ -> }.also { it.reject(code, null) }
 
-    fun closeAsync(): CompletionStage<Void> {
+    /**
+     * Closes start admission, unregisters this host's event node/chat route and cancels tickets
+     * with HOST_CLOSED. Repeated calls share one observation. Success confirms ticket cleanup; a
+     * failed cleanup fails the stage and does not prove late resources are gone. Borrowed players,
+     * instances and services remain host-owned and their schedulers must remain available for
+     * cleanup.
+     */
+    public fun closeAsync(): CompletionStage<Void> {
         val closed = CompletableFuture<Void>()
         val observation = closed.minimalCompletionStage()
         val tickets =

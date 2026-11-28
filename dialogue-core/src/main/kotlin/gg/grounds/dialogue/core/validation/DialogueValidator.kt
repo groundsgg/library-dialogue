@@ -18,8 +18,13 @@ import java.util.Locale
 import kotlin.math.abs
 
 /** Stateless common validation for authored definitions. */
-class DialogueValidator {
-    fun validate(
+public class DialogueValidator {
+    /**
+     * Checks definition structure, graph paths, texts and declared host capabilities against
+     * limits. Returns diagnostic snapshots and issues ValidatedDialogue only when no errors remain.
+     * Validation does not acquire host services, register content or start a runtime.
+     */
+    public fun validate(
         d: DialogueDefinition,
         texts: TextCatalog,
         host: HostCatalog,
@@ -377,7 +382,7 @@ class DialogueValidator {
         }
     }
 
-    companion object {
+    public companion object {
         private val IDENTIFIER = Regex("[a-zA-Z0-9_.:/-]+")
         private val FOCUS_MODES = setOf("none", "soft")
         private val VISUAL_MODES = setOf("none", "subtle")
@@ -394,8 +399,12 @@ class DialogueValidator {
                 "failed",
             )
 
+        /**
+         * Returns the authored outgoing node IDs in their semantic order, including all result
+         * paths. An end node has no targets; this query does not test whether target IDs exist.
+         */
         @JvmStatic
-        fun targets(n: Node): List<String> =
+        public fun targets(n: Node): List<String> =
             when (n) {
                 is Message ->
                     n.next?.let { listOf(it) } ?: java.util.List.copyOf(n.choices.map { it.to })
@@ -414,8 +423,12 @@ class DialogueValidator {
                 is End -> emptyList()
             }
 
+        /**
+         * Returns false for unpaired UTF-16 surrogates; this is not a text-length or glyph-coverage
+         * check.
+         */
         @JvmStatic
-        fun validUnicode(s: String): Boolean {
+        public fun validUnicode(s: String): Boolean {
             var index = 0
             while (index < s.length) {
                 val character = s[index]

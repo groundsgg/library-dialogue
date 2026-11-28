@@ -3,7 +3,7 @@ package gg.grounds.dialogue.core.port
 import gg.grounds.dialogue.core.text.TextResolver
 
 @JvmSuppressWildcards
-class HostBindings(
+public class HostBindings(
     /** Host-supplied binding generation identity. */
     @get:JvmName("generation") public val generation: String,
     conditions: Map<String, ConditionProvider>,

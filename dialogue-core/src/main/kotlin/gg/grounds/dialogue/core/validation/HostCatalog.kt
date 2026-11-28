@@ -3,7 +3,7 @@ package gg.grounds.dialogue.core.validation
 import gg.grounds.dialogue.core.validation.ValidationReport.Problem
 import gg.grounds.dialogue.core.validation.ValidationReport.Severity
 
-class HostCatalog(
+public class HostCatalog(
     /** Host-supplied catalogue generation identity. */
     @get:JvmName("generation") public val generation: String,
     speakers: Set<String>,
@@ -53,7 +53,7 @@ class HostCatalog(
         "HostCatalog[generation=$generation, speakers=$speakers, conditions=$conditions, actions=$actions, gestures=$gestures, capabilities=$capabilities, durableOutcomes=$durableOutcomes]"
 
     /** Shared validation includes declarations that no current dialogue references. */
-    fun structuralProblems(limits: ValidationLimits): List<Problem> {
+    public fun structuralProblems(limits: ValidationLimits): List<Problem> {
         val problems = ArrayList<Problem>()
         fun report(code: String, path: String, message: String) {
             problems.add(
@@ -89,16 +89,17 @@ class HostCatalog(
         return java.util.List.copyOf(problems)
     }
 
-    enum class Kind {
+    public enum class Kind {
         TEXT,
         NUMBER,
         BOOLEAN,
         NULL,
     }
 
-    @JvmRecord data class ArgumentSpec(val kind: Kind, val required: Boolean, val nullable: Boolean)
+    @JvmRecord
+    public data class ArgumentSpec(val kind: Kind, val required: Boolean, val nullable: Boolean)
 
-    class ProviderSpec(
+    public class ProviderSpec(
         arguments: Map<String, ArgumentSpec>,
         /** Whether the provider declares durable handling support. */
         @get:JvmName("durable") public val durable: Boolean,

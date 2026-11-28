@@ -12,12 +12,12 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 /** Atomically installs an entirely valid catalogue. Does not discover or read files. */
-class DialogueCatalogLoader {
+public class DialogueCatalogLoader {
     private val codec = DialogueJsonCodec()
     private val current = AtomicReference<ValidatedCatalogue>()
     private val requests = AtomicLong()
 
-    class ContentSources(
+    public class ContentSources(
         dialogues: Map<String, ByteArray>,
         texts: Map<String, ByteArray>,
         hostCatalog: ByteArray,
@@ -26,11 +26,14 @@ class DialogueCatalogLoader {
         private val textData = copy(texts)
         private val hostCatalogData = hostCatalog.clone()
 
-        fun dialogues(): Map<String, ByteArray> = copy(dialogueData)
+        /** Returns an unmodifiable map with newly cloned dialogue byte arrays on each call. */
+        public fun dialogues(): Map<String, ByteArray> = copy(dialogueData)
 
-        fun texts(): Map<String, ByteArray> = copy(textData)
+        /** Returns an unmodifiable map with newly cloned text byte arrays on each call. */
+        public fun texts(): Map<String, ByteArray> = copy(textData)
 
-        fun hostCatalog(): ByteArray = hostCatalogData.clone()
+        /** Returns a fresh clone of the captured host-catalogue bytes. */
+        public fun hostCatalog(): ByteArray = hostCatalogData.clone()
 
         override fun equals(other: Any?): Boolean =
             this === other ||
@@ -54,7 +57,7 @@ class DialogueCatalogLoader {
         }
     }
 
-    class ValidatedCatalogue(
+    public class ValidatedCatalogue(
         entries: Map<String, ValidatedDialogue>,
         /** Fingerprint of this validated catalogue. */
         @get:JvmName("contentPin") public val contentPin: ContentPin,
@@ -79,7 +82,7 @@ class DialogueCatalogLoader {
             "ValidatedCatalogue[entries=$entries, contentPin=$contentPin, generation=$generation]"
     }
 
-    class ReloadResult(
+    public class ReloadResult(
         problems: List<Problem>,
         /** Validated catalogue candidate, or null when validation failed. */
         @get:JvmName("candidate") public val candidate: ValidatedCatalogue?,
@@ -90,7 +93,11 @@ class DialogueCatalogLoader {
         @get:JvmName("problems")
         public val problems: List<Problem> = java.util.List.copyOf(problems)
 
-        fun isValid(): Boolean = candidate != null
+        /**
+         * Returns whether validation produced a candidate; a valid candidate need not have been
+         * activated.
+         */
+        public fun isValid(): Boolean = candidate != null
 
         override fun equals(other: Any?): Boolean =
             this === other ||
@@ -106,9 +113,22 @@ class DialogueCatalogLoader {
             "ReloadResult[problems=$problems, candidate=$candidate, activated=$activated]"
     }
 
-    fun current(): Optional<ValidatedCatalogue> = Optional.ofNullable(current.get())
+    /**
+     * Returns the currently installed catalogue snapshot, or empty before the first successful
+     * reload. A retained snapshot remains unchanged when a later reload installs a newer
+     * generation.
+     */
+    public fun current(): Optional<ValidatedCatalogue> = Optional.ofNullable(current.get())
 
-    fun reload(sources: ContentSources): ReloadResult {
+    /**
+     * Copies input bytes, validates the entire bounded catalogue, then atomically installs it.
+     * Invalid input retains the previous current value. Request sequence numbers order successful
+     * installations: an older valid request cannot replace a newer installed generation, but a
+     * newer invalid request does not prevent an older valid request from installing. Check
+     * activated separately from isValid. Loading does not start runtime sessions or discover/read
+     * filesystem paths.
+     */
+    public fun reload(sources: ContentSources): ReloadResult {
         val generation = requests.incrementAndGet()
         val dialogues = sources.dialogues()
         val texts = sources.texts()

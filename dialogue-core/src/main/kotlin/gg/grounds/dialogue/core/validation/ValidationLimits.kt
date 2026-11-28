@@ -1,7 +1,7 @@
 package gg.grounds.dialogue.core.validation
 
 @JvmRecord
-data class ValidationLimits(
+public data class ValidationLimits(
     val definitionBytes: Int,
     val nodes: Int,
     val choices: Int,
@@ -38,9 +38,13 @@ data class ValidationLimits(
             "textCodepoints=$textCodepoints, locales=$locales, textFileBytes=$textFileBytes, " +
             "textPackageBytes=$textPackageBytes, arguments=$arguments]"
 
-    companion object {
+    public companion object {
+        /**
+         * Returns the standard positive validation budgets; this does not validate or load any
+         * input.
+         */
         @JvmStatic
-        fun defaults() =
+        public fun defaults(): ValidationLimits =
             ValidationLimits(
                 1_048_576,
                 1024,

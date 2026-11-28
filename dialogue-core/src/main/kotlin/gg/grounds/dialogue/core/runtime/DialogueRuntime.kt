@@ -6,7 +6,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
 
 /** Local runtime. Network authority and durable job registries belong to the host. */
-class DialogueRuntime private constructor(private val options: RuntimeOptions) {
+public class DialogueRuntime private constructor(private val options: RuntimeOptions) {
     private val lock = Any()
     private val starts = HashMap<String, Entry>()
     private var closedView: CompletionStage<Void>? = null
@@ -17,7 +17,15 @@ class DialogueRuntime private constructor(private val options: RuntimeOptions) {
         val observation: CompletionStage<DialogueStartResult>,
     )
 
-    fun start(request: DialogueStart): CompletionStage<DialogueStartResult> {
+    /**
+     * Starts a locally registered request using its validated content and borrowed host bindings.
+     * An identical request ID and identity shares its original observation; conflicting reuse,
+     * closed runtime or a full registration table returns Rejected. This registry is local to this
+     * runtime, so the host remains responsible for network identity and cross-proxy admission.
+     * Cancelling an observation does not stop preparation: use the request token or accepted
+     * handle.
+     */
+    public fun start(request: DialogueStart): CompletionStage<DialogueStartResult> {
         val identity = identity(request)
         val entry =
             synchronized(lock) {
@@ -40,7 +48,13 @@ class DialogueRuntime private constructor(private val options: RuntimeOptions) {
         return entry.observation
     }
 
-    fun closeAsync(): CompletionStage<Void> {
+    /**
+     * Closes admission and requests HOST_CLOSED for every registered driver. Repeated calls share
+     * the same stage. Success confirms their owned cleanup; any cleanup failure fails this stage.
+     * The runtime does not close the host scheduler or services: keep them available for late
+     * cleanup.
+     */
+    public fun closeAsync(): CompletionStage<Void> {
         val result = CompletableFuture<Void>()
         val view = result.minimalCompletionStage()
         val entries =
@@ -64,8 +78,14 @@ class DialogueRuntime private constructor(private val options: RuntimeOptions) {
     private fun reject(code: String): CompletionStage<DialogueStartResult> =
         CompletableFuture.completedFuture(DialogueStartResult.Rejected(code, emptyList()))
 
-    companion object {
-        @JvmStatic fun create(options: RuntimeOptions): DialogueRuntime = DialogueRuntime(options)
+    public companion object {
+        /**
+         * Creates an independent local runtime borrowing the configured scheduler. No session
+         * starts until start is called; the host retains ownership of options dependencies and
+         * network authority.
+         */
+        @JvmStatic
+        public fun create(options: RuntimeOptions): DialogueRuntime = DialogueRuntime(options)
 
         private fun identity(request: DialogueStart): String {
             val locale = request.locale

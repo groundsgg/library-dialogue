@@ -34,9 +34,9 @@ import kotlin.math.max
  * preserving newer queued work and existing coalescing. Ordinary write errors carry no prior-output
  * guarantee; the calling runtime retains authority over failed rendering.
  */
-class DialoguePresenter : DialogueRenderer {
+public class DialoguePresenter : DialogueRenderer {
     @JvmRecord
-    data class SurfaceProfile(
+    public data class SurfaceProfile(
         val surface: DialogueSurface,
         val layout: LayoutProfile?,
         val theme: DialogueTheme?,
@@ -44,7 +44,7 @@ class DialoguePresenter : DialogueRenderer {
         val semanticOnly: Boolean,
         val layoutResolver: Function<PresentationPreferences, LayoutProfile>?,
     ) {
-        constructor(
+        public constructor(
             surface: DialogueSurface,
             layout: LayoutProfile?,
             theme: DialogueTheme?,
@@ -60,48 +60,74 @@ class DialoguePresenter : DialogueRenderer {
             }
         }
 
-        fun resolveLayout(preferences: PresentationPreferences): LayoutProfile =
+        /**
+         * Resolves the current layout from the borrowed resolver when present, otherwise uses
+         * layout. A missing static layout throws; custom resolver failures propagate before frame
+         * publication.
+         */
+        public fun resolveLayout(preferences: PresentationPreferences): LayoutProfile =
             layoutResolver?.apply(preferences) ?: requireNotNull(layout)
 
-        companion object {
+        public companion object {
+            /**
+             * Creates a semantic-only profile borrowing surface. It bypasses graphical
+             * metrics/layout and still participates in surface acquisition, frame acknowledgement
+             * and close ownership.
+             */
             @JvmStatic
-            fun semantic(surface: DialogueSurface): SurfaceProfile =
+            public fun semantic(surface: DialogueSurface): SurfaceProfile =
                 SurfaceProfile(surface, null, null, null, true)
         }
     }
 
-    enum class ConfirmAction {
+    public enum class ConfirmAction {
         ATTACK,
         USE,
         SWAP_HANDS,
     }
 
     @JvmRecord
-    data class Controls(val confirm: ConfirmAction, val scroll: Boolean) {
-        companion object {
-            @JvmStatic fun defaults(): Controls = Controls(ConfirmAction.SWAP_HANDS, true)
+    public data class Controls(val confirm: ConfirmAction, val scroll: Boolean) {
+        public companion object {
+            /** Returns swap-hands confirmation with scroll selection enabled. */
+            @JvmStatic public fun defaults(): Controls = Controls(ConfirmAction.SWAP_HANDS, true)
         }
     }
 
-    class FallbackRequired(code: String) : DialogueFailure(code, code)
+    public class FallbackRequired(code: String) : DialogueFailure(code, code)
 
     private val profiles: Map<String, SurfaceProfile>
     private val clock: DialogueScheduler
     private val controls: Controls
     private val labels: UiLabelSource
 
-    constructor(
+    /**
+     * Copies the profile map while borrowing surfaces, scheduler, metric/label providers and
+     * resolver references. Keep the scheduler available through owned cleanup. Short overloads use
+     * standard controls and then built-in labels; construction alone opens no surface.
+     */
+    public constructor(
         profiles: Map<String, SurfaceProfile>,
         scheduler: DialogueScheduler,
     ) : this(profiles, scheduler, Controls.defaults())
 
-    constructor(
+    /**
+     * Copies the profile map while borrowing surfaces, scheduler, metric/label providers and
+     * resolver references. Keep the scheduler available through owned cleanup. Short overloads use
+     * standard controls and then built-in labels; construction alone opens no surface.
+     */
+    public constructor(
         profiles: Map<String, SurfaceProfile>,
         scheduler: DialogueScheduler,
         controls: Controls,
     ) : this(profiles, scheduler, controls, UiLabelSource.defaults())
 
-    constructor(
+    /**
+     * Copies the profile map while borrowing surfaces, scheduler, metric/label providers and
+     * resolver references. Keep the scheduler available through owned cleanup. Short overloads use
+     * standard controls and then built-in labels; construction alone opens no surface.
+     */
+    public constructor(
         profiles: Map<String, SurfaceProfile>,
         scheduler: DialogueScheduler,
         controls: Controls,
@@ -116,13 +142,25 @@ class DialoguePresenter : DialogueRenderer {
     private fun profile(key: String): SurfaceProfile =
         profiles[key] ?: throw FallbackRequired("MISSING_SURFACE")
 
-    fun compose(
+    /**
+     * Builds a widget snapshot for the selected profile without opening or writing a surface.
+     * Graphical composition resolves labels/layout and may throw FallbackRequired or propagate
+     * provider failures; semantic-only profiles carry the view without graphical widgets.
+     * choiceStart, when supplied, requests a presentation page and does not select a Core choice.
+     */
+    public fun compose(
         view: DialogueView,
         key: String,
         preferences: PresentationPreferences,
     ): WidgetFrame = compose(view, key, preferences, null)
 
-    fun compose(
+    /**
+     * Builds a widget snapshot for the selected profile without opening or writing a surface.
+     * Graphical composition resolves labels/layout and may throw FallbackRequired or propagate
+     * provider failures; semantic-only profiles carry the view without graphical widgets.
+     * choiceStart, when supplied, requests a presentation page and does not select a Core choice.
+     */
+    public fun compose(
         view: DialogueView,
         key: String,
         preferences: PresentationPreferences,
@@ -758,7 +796,7 @@ class DialoguePresenter : DialogueRenderer {
         }
     }
 
-    companion object {
+    public companion object {
         private fun frameRejection(error: Throwable): DialogueSurface.FrameRejected? {
             var current = error
             while (current is CompletionException || current is ExecutionException) {

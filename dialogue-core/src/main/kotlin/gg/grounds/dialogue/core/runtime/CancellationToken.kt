@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Consumer
 
 /** Host-owned cancellation signal, valid before a runtime handle exists. */
-class CancellationToken {
+public class CancellationToken {
     private val id = UUID.randomUUID()
     private val reason = AtomicReference<DialogueEndReason>()
     private val listeners = ConcurrentHashMap.newKeySet<Listener>()
@@ -22,13 +22,29 @@ class CancellationToken {
         }
     }
 
-    fun id(): UUID = id
+    /**
+     * Returns this token's stable randomly assigned identity, used in duplicate-start identity
+     * checks.
+     */
+    public fun id(): UUID = id
 
-    fun isCancelled(): Boolean = reason.get() != null
+    /**
+     * Returns whether a first cancellation reason has been recorded; listeners may still be
+     * running.
+     */
+    public fun isCancelled(): Boolean = reason.get() != null
 
-    fun reason(): DialogueEndReason? = reason.get()
+    /** Returns the first recorded cancellation reason, or null before cancellation. */
+    public fun reason(): DialogueEndReason? = reason.get()
 
-    fun onCancel(callback: Consumer<DialogueEndReason>): OwnedResource {
+    /**
+     * Registers a callback fired at most once, either by the cancelling thread or inline here when
+     * already cancelled. Registration and cancellation may race; callbacks have no scheduler
+     * affinity. Closing the returned registration removes it but cannot retract a callback already
+     * selected. An inline callback exception escapes this call; the token and callback remain
+     * host-owned.
+     */
+    public fun onCancel(callback: Consumer<DialogueEndReason>): OwnedResource {
         val listener = Listener(callback)
         listeners.add(listener)
         reason.get()?.let {
@@ -41,7 +57,13 @@ class CancellationToken {
         }
     }
 
-    fun cancel(reason: DialogueEndReason) {
+    /**
+     * Records the first reason and synchronously notifies listeners; subsequent calls do nothing.
+     * RuntimeExceptions from listeners are accumulated while remaining listeners are visited, then
+     * re-thrown with later failures suppressed. A concurrent registration may run on its own
+     * thread.
+     */
+    public fun cancel(reason: DialogueEndReason) {
         if (!this.reason.compareAndSet(null, reason)) return
         var failure: RuntimeException? = null
         for (listener in listeners) {

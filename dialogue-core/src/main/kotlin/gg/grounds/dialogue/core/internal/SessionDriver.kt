@@ -21,7 +21,7 @@ import java.util.function.Supplier
 
 @Suppress("REDUNDANT_ELSE_IN_WHEN")
 @OptIn(InternalDialogueApi::class)
-class SessionDriver(
+public class SessionDriver(
     private var start: DialogueStart?,
     private val options: RuntimeOptions,
     private val started: CompletableFuture<DialogueStartResult>,
@@ -263,7 +263,7 @@ class SessionDriver(
         return ack
     }
 
-    fun begin() {
+    public fun begin() {
         queue.execute {
             if (start != null && start!!.cancellation.isCancelled()) {
                 stop(checkNotNull(start!!.cancellation.reason()))
@@ -1141,7 +1141,7 @@ class SessionDriver(
         return result.minimalCompletionStage()
     }
 
-    override fun snapshot() = view
+    override fun snapshot(): DialogueView = view
 
     override fun completion(): CompletionStage<DialogueEnd> = endObservation
 

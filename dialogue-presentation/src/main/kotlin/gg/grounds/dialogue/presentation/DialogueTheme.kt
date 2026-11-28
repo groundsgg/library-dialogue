@@ -2,7 +2,7 @@ package gg.grounds.dialogue.presentation
 
 import java.time.Duration
 
-class DialogueTheme(
+public class DialogueTheme(
     /** Identity of this theme. */
     @get:JvmName("id") public val id: String,
     colours: Map<String, Int>,
@@ -34,9 +34,12 @@ class DialogueTheme(
     override fun toString(): String =
         "DialogueTheme[id=$id, colours=$colours, selectedScale=$selectedScale, transition=$transition]"
 
-    companion object {
+    public companion object {
+        /**
+         * Returns the built-in HUD prototype colours with unit selection scale and no transition.
+         */
         @JvmStatic
-        fun hudPrototype(): DialogueTheme =
+        public fun hudPrototype(): DialogueTheme =
             DialogueTheme(
                 "hud-prototype-v1",
                 mapOf(
@@ -49,8 +52,11 @@ class DialogueTheme(
                 Duration.ZERO,
             )
 
+        /**
+         * Returns the built-in neutral palette with selection scale 1.08 and a 150 ms transition.
+         */
         @JvmStatic
-        fun neutral(): DialogueTheme =
+        public fun neutral(): DialogueTheme =
             DialogueTheme(
                 "neutral-v1",
                 mapOf(

@@ -4,8 +4,8 @@ import gg.grounds.dialogue.core.runtime.DialogueView
 import java.util.Locale
 
 /** Synchronous projection from already loaded host translations; all output is plain text. */
-fun interface UiLabelSource {
-    class LabelRequest
+public fun interface UiLabelSource {
+    public class LabelRequest
     @JvmOverloads
     constructor(
         /** Locale tag used to resolve this UI label. */
@@ -43,7 +43,7 @@ fun interface UiLabelSource {
             "LabelRequest[localeTag=$localeTag, phase=$phase, controls=$controls, notice=$notice, unavailableReasons=$unavailableReasons, controlIcons=$controlIcons]"
     }
 
-    class UiLabels(hint: String, notice: String, choiceReasons: Map<String, String>) {
+    public class UiLabels(hint: String, notice: String, choiceReasons: Map<String, String>) {
         /** Resolved plain-text control hint. */
         @get:JvmName("hint") public val hint: String = hint
         /** Resolved plain-text notice. */
@@ -65,11 +65,23 @@ fun interface UiLabelSource {
             "UiLabels[hint=$hint, notice=$notice, choiceReasons=$choiceReasons]"
     }
 
-    fun resolve(request: LabelRequest): UiLabels
+    /**
+     * Synchronously projects semantic hint, notice and unavailable-reason codes into plain text.
+     * The request locale is the view's effective locale, which may already have fallen back. The
+     * presenter invokes this during composition; exceptions fail composition before surface output.
+     * The host owns translation loading and must not interpret these strings as executable
+     * commands.
+     */
+    public fun resolve(request: LabelRequest): UiLabels
 
-    companion object {
+    public companion object {
+        /**
+         * Returns the built-in German/English plain-text labels, selecting German by locale
+         * language. Control glyphs are emitted only when requested; unknown notices produce an
+         * empty notice.
+         */
         @JvmStatic
-        fun defaults(): UiLabelSource = UiLabelSource { request ->
+        public fun defaults(): UiLabelSource = UiLabelSource { request ->
             val de = Locale.forLanguageTag(request.localeTag).language == "de"
             val action =
                 if (request.controlIcons)

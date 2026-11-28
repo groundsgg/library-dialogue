@@ -9,7 +9,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
 
 /** An open surface is hidden until its first frame. Close prevents all later mutations. */
-fun interface DialogueSurface {
+public fun interface DialogueSurface {
     /**
      * The attempted frame committed no owned output, input or resource mutation. Previously
      * acknowledged output remains usable. Emit only after validation proves this contract;
@@ -18,10 +18,10 @@ fun interface DialogueSurface {
      * certify an enclosing frame which has already mutated owned state; that enclosing frame must
      * report an ordinary failure instead. Core retains authority over failed rendering.
      */
-    class FrameRejected(message: String) : IllegalArgumentException(message)
+    public class FrameRejected(message: String) : IllegalArgumentException(message)
 
     @JvmRecord
-    data class SurfaceContext(
+    public data class SurfaceContext(
         val sessionId: UUID,
         val audienceId: String,
         val hostGeneration: Long,
@@ -37,7 +37,7 @@ fun interface DialogueSurface {
             require(!cleanupBudget.isNegative && !cleanupBudget.isZero) { "cleanupBudget" }
         }
 
-        constructor(
+        public constructor(
             sessionId: UUID,
             audienceId: String,
             hostGeneration: Long,
@@ -60,7 +60,7 @@ fun interface DialogueSurface {
             Duration.ofSeconds(30),
         )
 
-        constructor(
+        public constructor(
             sessionId: UUID,
             audienceId: String,
             hostGeneration: Long,
@@ -82,18 +82,32 @@ fun interface DialogueSurface {
         )
     }
 
-    interface SurfaceHandle : OwnedResource {
+    public interface SurfaceHandle : OwnedResource {
         /**
          * Acknowledges this frame's owned output. [FrameRejected] proves no owned mutation and
          * permits reuse of the prior acknowledged presentation; other failures make no such
          * guarantee. Observers recognize that marker only through standard completion/execution
          * wrappers, never through an arbitrary failure's cause chain.
          */
-        fun replace(frame: WidgetFrame): CompletionStage<Void>
+        public fun replace(frame: WidgetFrame): CompletionStage<Void>
 
-        fun configure(preferences: PresentationPreferences): CompletionStage<Void> =
+        /**
+         * Acknowledges a preference change on the existing surface without implying a frame write.
+         * The default completes immediately without effects. Implementations must preserve their
+         * close fence; a failed configuration does not certify that previously acknowledged output
+         * is intact.
+         */
+        public fun configure(preferences: PresentationPreferences): CompletionStage<Void> =
             CompletableFuture.completedFuture(null)
     }
 
-    fun open(context: SurfaceContext): CompletionStage<SurfaceHandle>
+    /**
+     * Acquires a surface handle hidden when opened, using borrowed context dependencies. A first
+     * frame write may make output or effects visible before its acknowledgement settles and may
+     * partially commit before failing; only FrameRejected proves no owned mutation. The owner
+     * closes late acquisitions after shutdown. Failed preparation must release partial work or
+     * report OwnedResource.PreparationFailure. The token and monotonic deadline bound admission,
+     * not proof that external work was cancelled.
+     */
+    public fun open(context: SurfaceContext): CompletionStage<SurfaceHandle>
 }

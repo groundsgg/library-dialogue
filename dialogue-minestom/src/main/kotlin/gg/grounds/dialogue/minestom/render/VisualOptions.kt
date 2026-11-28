@@ -4,10 +4,15 @@ import gg.grounds.dialogue.core.runtime.PresentationPreferences
 import java.util.function.Consumer
 
 /** Shared plain preference parsing, also used by NPC panels. */
-class VisualOptions private constructor() {
-    companion object {
+public class VisualOptions private constructor() {
+    public companion object {
+        /**
+         * Reads an effect as the exact string true or false, defaulting to false. Invalid values
+         * invoke the borrowed diagnostic callback and return false; callback exceptions may
+         * propagate.
+         */
         @JvmStatic
-        fun enabled(
+        public fun enabled(
             preferences: PresentationPreferences,
             key: String,
             diagnostic: Consumer<String>,

@@ -37,7 +37,7 @@ private val NATIVE_KEYS = NativeVignetteBank.entries.flatMap { listOf(it.enter, 
 /**
  * Local registered layers, with serialized asynchronous writes and no foreign calls under locks.
  */
-class LocalOutputChannels(
+public class LocalOutputChannels(
     private val hudSink: BiFunction<Player, Component, CompletionStage<Void>>,
     private val effectsSupported: Boolean,
     private val effectSink: BiFunction<Player, List<Key>, CompletionStage<Void>>,

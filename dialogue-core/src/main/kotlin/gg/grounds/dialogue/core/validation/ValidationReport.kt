@@ -1,6 +1,6 @@
 package gg.grounds.dialogue.core.validation
 
-class ValidationReport(
+public class ValidationReport(
     problems: List<Problem>,
     /** Validator-issued activation proof, or null when validation did not issue proof. */
     @get:JvmName("validated") public val validated: ValidatedDialogue?,
@@ -19,13 +19,13 @@ class ValidationReport(
 
     override fun toString(): String = "ValidationReport[problems=$problems, validated=$validated]"
 
-    enum class Severity {
+    public enum class Severity {
         ERROR,
         WARNING,
     }
 
     @JvmRecord
-    data class Problem(
+    public data class Problem(
         val code: String,
         val severity: Severity,
         val file: String?,
@@ -34,5 +34,7 @@ class ValidationReport(
         val message: String,
     )
 
-    fun isValid(): Boolean = validated != null && problems.none { it.severity == Severity.ERROR }
+    /** Returns true only when a validated value is present and no ERROR diagnostic remains. */
+    public fun isValid(): Boolean =
+        validated != null && problems.none { it.severity == Severity.ERROR }
 }

@@ -6,7 +6,7 @@ import net.kyori.adventure.resource.ResourcePackStatus
 import net.minestom.server.entity.Player
 
 /** A pack must be registered before sending it; status packets cannot choose their own manifest. */
-class PackStateTracker {
+public class PackStateTracker {
     private data class Expected(
         val generation: Long,
         val id: UUID,
@@ -28,7 +28,7 @@ class PackStateTracker {
 
     /** The application supplies confirmations from its authenticated proxy connection. */
     @Synchronized
-    fun confirmProxyState(
+    public fun confirmProxyState(
         player: Player,
         generation: Long,
         revision: Long,
@@ -48,8 +48,13 @@ class PackStateTracker {
         return true
     }
 
+    /**
+     * Registers an expected pack before sending it. Older generations, reused UUIDs with different
+     * identity, previously used UUIDs or register exhaustion throw; an identical registration is a
+     * no-op.
+     */
     @Synchronized
-    fun expect(player: Player, generation: Long, id: UUID, manifestPin: String) {
+    public fun expect(player: Player, generation: Long, id: UUID, manifestPin: String) {
         require(generation >= 0) { "generation" }
         val old = current[player]
         if (old != null && generation < old.generation) {
@@ -68,8 +73,13 @@ class PackStateTracker {
         current[player] = Expected(generation, id, manifestPin, false)
     }
 
+    /**
+     * Records only status matching the registered player/pack identity. The short overload uses the
+     * existing expected generation/pin, so unsolicited status cannot choose its own manifest. Only
+     * SUCCESSFULLY_LOADED marks readiness; this does not authenticate proxy sources.
+     */
     @Synchronized
-    fun observe(
+    public fun observe(
         player: Player,
         generation: Long,
         id: UUID,
@@ -89,14 +99,24 @@ class PackStateTracker {
             Expected(generation, id, pin, status == ResourcePackStatus.SUCCESSFULLY_LOADED)
     }
 
+    /**
+     * Records only status matching the registered player/pack identity. The short overload uses the
+     * existing expected generation/pin, so unsolicited status cannot choose its own manifest. Only
+     * SUCCESSFULLY_LOADED marks readiness; this does not authenticate proxy sources.
+     */
     @Synchronized
-    fun observe(player: Player, id: UUID, status: ResourcePackStatus) {
+    public fun observe(player: Player, id: UUID, status: ResourcePackStatus) {
         val expected = current[player]
         if (expected != null) observe(player, expected.generation, id, expected.pin, status)
     }
 
+    /**
+     * Returns readiness for an online player with the exact generation/pin. A recorded proxy
+     * confirmation takes precedence over the native expected pack; this local query provides no
+     * network-wide connection authentication.
+     */
     @Synchronized
-    fun isReady(player: Player, generation: Long, pin: String): Boolean {
+    public fun isReady(player: Player, generation: Long, pin: String): Boolean {
         if (!player.isOnline) return false
         val confirmed = proxy[player]
         if (confirmed != null) {
@@ -109,15 +129,17 @@ class PackStateTracker {
             expected.ready
     }
 
+    /** Removes all expected, proxy and UUID-history state for this player at connection cleanup. */
     @Synchronized
-    fun forget(player: Player) {
+    public fun forget(player: Player) {
         current.remove(player)
         proxy.remove(player)
         used.remove(player)
     }
 
+    /** Clears all live pack/readiness and UUID-history state owned by this tracker. */
     @Synchronized
-    fun clear() {
+    public fun clear() {
         current.clear()
         proxy.clear()
         used.clear()

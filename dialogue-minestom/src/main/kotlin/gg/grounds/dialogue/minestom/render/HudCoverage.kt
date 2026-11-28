@@ -8,12 +8,18 @@ import net.kyori.adventure.text.format.ShadowColor
 import net.kyori.adventure.text.format.TextColor
 
 /** Spatial fade over the ordinary bottom HUD area; no game-state or world-time mutation. */
-class HudCoverage private constructor() {
-    companion object {
-        @JvmStatic fun fadeGuiPixels(): Int = 128
+public class HudCoverage private constructor() {
+    public companion object {
+        /** Returns the fixed 128 GUI-pixel fade extent used by the bundled HUD mask. */
+        @JvmStatic public fun fadeGuiPixels(): Int = 128
 
+        /**
+         * Prepends the bundled spatial fade mask when visible, then preserves the HUD component.
+         * Coordinates use supported half-pixel raster positions; invalid/out-of-range spacing
+         * throws. This computes a component and does not mutate game state or send output.
+         */
         @JvmStatic
-        fun compose(hud: Component, canvasWidth: Double, visible: Boolean): Component {
+        public fun compose(hud: Component, canvasWidth: Double, visible: Boolean): Component {
             if (!visible) return hud
             val width = 256 * 128
             val start = (canvasWidth - width) / 2

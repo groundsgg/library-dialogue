@@ -4,9 +4,9 @@ import gg.grounds.dialogue.core.text.Graphemes
 import gg.grounds.dialogue.core.text.ResolvedText
 
 /** Full-text layout remains fixed as the core reveals its grapheme prefix. */
-class TextLayout {
+public class TextLayout {
     @JvmRecord
-    data class TextLimits(val maxWidth: Double, val maxLines: Int) {
+    public data class TextLimits(val maxWidth: Double, val maxLines: Int) {
         init {
             require(maxWidth.isFinite() && maxWidth > 0 && maxLines in 1..1024) {
                 "Invalid text layout bounds"
@@ -14,7 +14,12 @@ class TextLayout {
         }
     }
 
-    class Line(startGrapheme: Int, graphemes: List<String>, advances: List<Double>, width: Double) {
+    public class Line(
+        startGrapheme: Int,
+        graphemes: List<String>,
+        advances: List<Double>,
+        width: Double,
+    ) {
         /** Zero-based grapheme offset of this line in the full resolved text. */
         @get:JvmName("startGrapheme") public val startGrapheme: Int = startGrapheme
         /** Unmodifiable snapshot of this line's grapheme clusters. */
@@ -40,7 +45,7 @@ class TextLayout {
             "Line[startGrapheme=$startGrapheme, graphemes=$graphemes, advances=$advances, width=$width]"
     }
 
-    class TextLayoutResult(
+    public class TextLayoutResult(
         lines: List<Line>,
         width: Double,
         height: Double,
@@ -54,9 +59,14 @@ class TextLayout {
         /** Stored height in font layout units. */
         @get:JvmName("height") public val height: Double = height
 
-        fun isValid(): Boolean = problem == null
+        /** Returns whether this layout result has no problem code. */
+        public fun isValid(): Boolean = problem == null
 
-        fun visible(revealed: Int): List<String> {
+        /**
+         * Clips each fixed full-text line to the revealed grapheme prefix without reflowing it.
+         * Negative revealed counts throw; counts beyond the text reveal all lines.
+         */
+        public fun visible(revealed: Int): List<String> {
             require(revealed >= 0) { "Negative reveal" }
             return lines.map { line ->
                 line.graphemes
@@ -83,7 +93,17 @@ class TextLayout {
             "TextLayoutResult[lines=$lines, width=$width, height=$height, problem=$problem]"
     }
 
-    fun layout(text: ResolvedText, metrics: FontMetrics, limits: TextLimits): TextLayoutResult {
+    /**
+     * Lays out the complete resolved text in the supplied font units before reveal clipping.
+     * Returns a problem for unsupported glyphs, invalid metrics or layout overflow; bounds and
+     * provider exceptions outside handled glyph failures can still throw. No output surface is
+     * mutated.
+     */
+    public fun layout(
+        text: ResolvedText,
+        metrics: FontMetrics,
+        limits: TextLimits,
+    ): TextLayoutResult {
         val clusters = Graphemes.split(text.plain)
         val widths = ArrayList<Double>()
         val lineHeight = metrics.lineHeight()
@@ -139,7 +159,7 @@ class TextLayout {
         )
     }
 
-    companion object {
+    public companion object {
         private fun newline(grapheme: String): Boolean =
             grapheme == "\n" || grapheme == "\r" || grapheme == "\r\n"
 

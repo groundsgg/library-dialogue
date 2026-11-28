@@ -16,10 +16,10 @@ import net.minestom.server.instance.Instance
  * stopping Core enter through Core's cancellation path; a completion observer can invalidate only
  * after Core completion. Native surfaces also retain their own close fences.
  */
-class MinestomConnectionScope(
-    val player: Player,
-    val generation: Long,
-    val instance: Instance,
+public class MinestomConnectionScope(
+    public val player: Player,
+    public val generation: Long,
+    public val instance: Instance,
 ) {
     private val valid = AtomicBoolean(true)
 
@@ -28,19 +28,19 @@ class MinestomConnectionScope(
     }
 
     /** True only while valid, online and in the exact owning instance. */
-    fun isCurrent(): Boolean = valid.get() && hasCurrentConnection()
+    public fun isCurrent(): Boolean = valid.get() && hasCurrentConnection()
 
     /**
      * Cleanup may repair current authoritative state after invalidation, within the same instance.
      */
-    fun hasCurrentConnection(): Boolean = player.isOnline && player.instance === instance
+    public fun hasCurrentConnection(): Boolean = player.isOnline && player.instance === instance
 
     /** Additionally requires the exact player reference and host generation. */
-    fun matches(player: Player, generation: Long): Boolean =
+    public fun matches(player: Player, generation: Long): Boolean =
         this.player === player && this.generation == generation && isCurrent()
 
     /** Idempotently fences work; current-connection restoration may still be possible. */
-    fun invalidate() {
+    public fun invalidate() {
         valid.set(false)
     }
 }

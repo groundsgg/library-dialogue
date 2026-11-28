@@ -6,7 +6,7 @@ import java.util.HashSet
 
 /** Minecraft actions, independent of the physical key chosen by the player. */
 @JvmSuppressWildcards
-class InputProfile(
+public class InputProfile(
     open: Set<Trigger>,
     confirm: Set<Trigger>,
     /** Primary confirmation trigger, required to belong to confirm. */
@@ -16,7 +16,7 @@ class InputProfile(
     /** Opening quiet period, between 50 milliseconds and 2 seconds inclusive. */
     @get:JvmName("quietPeriod") public val quietPeriod: Duration,
 ) {
-    enum class Trigger {
+    public enum class Trigger {
         ATTACK,
         USE,
         SWAP_HANDS,
@@ -64,9 +64,13 @@ class InputProfile(
         "InputProfile[open=$copiedOpen, confirm=$copiedConfirm, " +
             "primaryConfirm=$primaryConfirm, scroll=$scroll, quietPeriod=$quietPeriod]"
 
-    companion object {
+    public companion object {
+        /**
+         * Returns USE opening, USE/SWAP_HANDS confirmation with USE primary, scrolling enabled and
+         * a 350 ms quiet period. The trigger sets remain copied value data.
+         */
         @JvmStatic
-        fun defaults(): InputProfile =
+        public fun defaults(): InputProfile =
             InputProfile(
                 setOf(Trigger.USE),
                 setOf(Trigger.USE, Trigger.SWAP_HANDS),

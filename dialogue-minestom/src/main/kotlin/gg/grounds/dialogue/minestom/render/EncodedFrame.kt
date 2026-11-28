@@ -5,7 +5,7 @@ import java.time.Duration
 import net.kyori.adventure.text.Component
 
 /** Same encoded widgets feed worldspace surfaces; the screen surface uses the combined canvas. */
-class EncodedFrame(
+public class EncodedFrame(
     widgets: List<EncodedWidget>,
     /** Combined encoded HUD canvas. */
     @get:JvmName("hud") public val hud: Component,
@@ -21,7 +21,7 @@ class EncodedFrame(
     override fun toString(): String = "EncodedFrame[widgets=$widgets, hud=$hud]"
 
     @JvmRecord
-    data class EncodedWidget(
+    public data class EncodedWidget(
         val id: String,
         val kind: WidgetFrame.Kind,
         val front: Component,
@@ -33,7 +33,7 @@ class EncodedFrame(
         val transition: Duration,
         val paintBaseline: Double,
     ) {
-        constructor(
+        public constructor(
             id: String,
             kind: WidgetFrame.Kind,
             front: Component,

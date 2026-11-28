@@ -9,28 +9,30 @@ import gg.grounds.dialogue.minestom.input.InputProfile
 import net.minestom.server.entity.Player
 
 @JvmSuppressWildcards
-class MinestomDialogueRequest
+public class MinestomDialogueRequest
 @JvmOverloads
 constructor(
-    @get:JvmName("requestId") val requestId: String,
-    @get:JvmName("player") val player: Player,
-    @get:JvmName("hostGeneration") val hostGeneration: Long,
-    @get:JvmName("content") val content: ValidatedDialogue,
-    @get:JvmName("services") val services: DialogueServices,
+    @get:JvmName("requestId") public val requestId: String,
+    @get:JvmName("player") public val player: Player,
+    @get:JvmName("hostGeneration") public val hostGeneration: Long,
+    @get:JvmName("content") public val content: ValidatedDialogue,
+    @get:JvmName("services") public val services: DialogueServices,
     context: Map<String, ArgumentValue>,
-    @get:JvmName("locale") val locale: LocaleContext,
-    @get:JvmName("preferences") val preferences: PresentationPreferences,
+    @get:JvmName("locale") public val locale: LocaleContext,
+    @get:JvmName("preferences") public val preferences: PresentationPreferences,
     speakers: Map<String, MinestomSpeakerBinding>,
-    @get:JvmName("actors") val actors: ActorPort?,
-    @get:JvmName("controls") val controls: InputProfile,
-    @get:JvmName("openingImpulse") val openingImpulse: Long,
+    @get:JvmName("actors") public val actors: ActorPort?,
+    @get:JvmName("controls") public val controls: InputProfile,
+    @get:JvmName("openingImpulse") public val openingImpulse: Long,
     @get:JvmName("speechListener")
-    val speechListener: MinestomDialogueSpeechListener = MinestomDialogueSpeechListener.NO_OP,
+    public val speechListener: MinestomDialogueSpeechListener =
+        MinestomDialogueSpeechListener.NO_OP,
 ) {
-    @get:JvmName("context") val context: Map<String, ArgumentValue> = java.util.Map.copyOf(context)
+    @get:JvmName("context")
+    public val context: Map<String, ArgumentValue> = java.util.Map.copyOf(context)
 
     @get:JvmName("speakers")
-    val speakers: Map<String, MinestomSpeakerBinding> = java.util.Map.copyOf(speakers)
+    public val speakers: Map<String, MinestomSpeakerBinding> = java.util.Map.copyOf(speakers)
 
     init {
         require(requestId.isNotBlank() && hostGeneration >= 0 && openingImpulse >= 0) {

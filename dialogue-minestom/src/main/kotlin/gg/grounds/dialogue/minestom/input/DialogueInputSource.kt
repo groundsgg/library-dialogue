@@ -20,21 +20,56 @@ import net.minestom.server.entity.Player
  * surface's store instead. Custom surface wrappers and callbacks must preserve scope/registry
  * ownership themselves because their wrapped native components cannot be inspected.
  */
-interface DialogueInputSource {
-    fun effectiveSurface(): String = ""
+public interface DialogueInputSource {
+    /**
+     * Returns the acknowledged effective surface key, or empty before an initial acknowledgement
+     * when unsupported by this implementation. Read fresh state at input admission.
+     */
+    public fun effectiveSurface(): String = ""
 
-    fun hiddenHotbar(): Boolean = false
+    /**
+     * Reports whether acknowledged output currently hides the hotbar. The default is false; this
+     * query does not acquire or restore a HUD lease.
+     */
+    public fun hiddenHotbar(): Boolean = false
 
-    fun refreshOutput() {}
+    /**
+     * Requests another publication without restarting Core. The default does nothing; the native
+     * renderer coalesces refreshes. This void notification is not a frame acknowledgement.
+     */
+    public fun refreshOutput() {}
 
-    fun browse(displayed: TargetSnapshot, start: Int): CompletionStage<InputResult> =
+    /**
+     * Requests a presentation-only page for the exact displayed target snapshot; no Core selection
+     * occurs. The default returns STALE. The native renderer can return STALE before any write when
+     * the displayed view is no longer current. Pending browse requests share the last selected page
+     * and its batch acknowledgement: ACCEPTED does not prove that this caller's requested offset
+     * was drawn. A selected page rejected by the controller returns STALE after its frame write;
+     * page staging or frame writing can instead fail the stage exceptionally.
+     */
+    public fun browse(displayed: TargetSnapshot, start: Int): CompletionStage<InputResult> =
         CompletableFuture.completedFuture(InputResult.STALE)
 
-    fun targets(): TargetSnapshot? = null
+    /**
+     * Returns the currently usable published input targets, or null when absent/stale. Read again
+     * at admission and preserve exact session, revision, visit and surface generation; visible
+     * older output alone does not authorize input. The native implementation may request a refresh
+     * when absent.
+     */
+    public fun targets(): TargetSnapshot? = null
 
-    fun npcGeometry(): NpcDialogueSurface.Geometry? = null
+    /**
+     * Returns current NPC world geometry when available; the default is null. Geometry is a live
+     * query and does not replace freshness checks against the current target snapshot.
+     */
+    public fun npcGeometry(): NpcDialogueSurface.Geometry? = null
 
-    fun resolveChat(
+    /**
+     * Resolves an opaque chat capability through its exact issuing store for this player reference
+     * and generation. A native renderer without that store returns empty. This resolves a target;
+     * Core still authorizes the stamped semantic input and the host supplies connection authority.
+     */
+    public fun resolveChat(
         player: Player,
         generation: Long,
         token: String,

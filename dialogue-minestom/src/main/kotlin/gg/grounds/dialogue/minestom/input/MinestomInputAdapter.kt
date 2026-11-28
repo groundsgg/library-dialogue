@@ -50,7 +50,7 @@ import net.minestom.server.network.packet.server.play.HeldItemChangePacket
  * restoration is allowed only for the same online connection and owning instance.
  */
 @OptIn(InternalDialogueApi::class)
-class MinestomInputAdapter
+public class MinestomInputAdapter
 internal constructor(
     private val scope: MinestomConnectionScope,
     private val profile: InputProfile,
@@ -64,22 +64,42 @@ internal constructor(
     private val player = scope.player
     private val generation = scope.generation
 
-    interface Target {
-        fun view(): DialogueView?
+    public interface Target {
+        /** Returns the latest Core semantic view, or null before a handle is available. */
+        public fun view(): DialogueView?
 
-        fun targets(): TargetSnapshot?
+        /**
+         * Returns the current published target snapshot, or null when no valid output authorizes
+         * input.
+         */
+        public fun targets(): TargetSnapshot?
 
-        fun npcGeometry(): NpcDialogueSurface.Geometry?
+        /** Returns current NPC geometry, or null for an unavailable/non-NPC presentation. */
+        public fun npcGeometry(): NpcDialogueSurface.Geometry?
 
-        fun effectiveSurface(): String
+        /** Returns the currently acknowledged output surface key used to choose native controls. */
+        public fun effectiveSurface(): String
 
-        fun hiddenHotbar(): Boolean
+        /** Reports the acknowledged hotbar-hiding presentation state used by slot restoration. */
+        public fun hiddenHotbar(): Boolean
 
-        fun nextImpulse(): Long
+        /**
+         * Allocates the next host input impulse for this session; callers must preserve monotonic
+         * ordering.
+         */
+        public fun nextImpulse(): Long
 
-        fun submit(input: DialogueInput): CompletionStage<InputResult>
+        /**
+         * Submits an input to Core; its result authorizes semantic work rather than proving native
+         * output.
+         */
+        public fun submit(input: DialogueInput): CompletionStage<InputResult>
 
-        fun browse(displayed: TargetSnapshot, start: Int): CompletionStage<InputResult> =
+        /**
+         * Requests presentation-only browsing. The default returns STALE and never selects a Core
+         * choice.
+         */
+        public fun browse(displayed: TargetSnapshot, start: Int): CompletionStage<InputResult> =
             CompletableFuture.completedFuture(InputResult.STALE)
     }
 
@@ -118,7 +138,7 @@ internal constructor(
     private var manualVisit = 0L
     private var manualSurface = 0L
 
-    constructor(
+    public constructor(
         scope: MinestomConnectionScope,
         profile: InputProfile,
         clock: DialogueScheduler,
@@ -140,7 +160,7 @@ internal constructor(
         ),
     )
 
-    constructor(
+    public constructor(
         scope: MinestomConnectionScope,
         profile: InputProfile,
         clock: DialogueScheduler,
@@ -166,7 +186,12 @@ internal constructor(
     private fun active(): Boolean =
         !closed.get() && scope.isCurrent() && !cancellation.isCancelled()
 
-    fun activate(): CompletionStage<Void> {
+    /**
+     * Queues activation and acquires a private interaction catcher only when the current graphical
+     * controls need it. Cancellation/stale scope fails admission; late acquisitions retain cleanup
+     * ownership. Completion observes activation, not a dialogue frame acknowledgement.
+     */
+    public fun activate(): CompletionStage<Void> {
         val result = CompletableFuture<Void>()
         queue.execute {
             if (!active()) {
@@ -230,7 +255,15 @@ internal constructor(
         return promise.minimalCompletionStage()
     }
 
-    fun receive(event: PlayerPacketEvent) {
+    /**
+     * For the exact active player, synchronously consumes the reserved held-item, use, interact,
+     * attack, block-placement and player-action packet families, then queues routing and necessary
+     * inventory/block repairs. Packets can be consumed and repaired even when no configured trigger
+     * or authorized dialogue action matches; semantic trigger/target checks happen later. Pong is
+     * consumed only for this cursor's matching outstanding fence. Unrelated players or an inactive
+     * scope/token produce no input work.
+     */
+    public fun receive(event: PlayerPacketEvent) {
         if (event.player !== player || !active()) return
         val packet = event.packet
         if (packet is ClientPongPacket) {
@@ -553,7 +586,12 @@ internal constructor(
         return target.submit(DialogueInput.Confirm(stamp(snapshot), view.selectedChoiceId))
     }
 
-    fun tick() {
+    /**
+     * Queues current connection/input maintenance, including catcher follow and hidden-hotbar
+     * state. Call from the host's player tick lifecycle; an inactive/closed owner fences native
+     * work.
+     */
+    public fun tick() {
         queue.execute {
             if (!active() || !activated) return@execute
             ensureCatcher().whenComplete { _, error ->
@@ -669,7 +707,7 @@ internal constructor(
         return cleanupView
     }
 
-    companion object {
+    public companion object {
         private val FENCES = AtomicInteger(Int.MIN_VALUE / 2)
 
         private fun ignored(): CompletionStage<InputResult> =

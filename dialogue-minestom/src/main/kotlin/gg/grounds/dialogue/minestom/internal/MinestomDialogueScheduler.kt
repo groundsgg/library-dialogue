@@ -6,7 +6,7 @@ import net.minestom.server.instance.Instance
 import net.minestom.server.timer.TaskSchedule
 
 /** Instance work remains schedulable until owned cleanup settles. */
-class MinestomDialogueScheduler(instance: Instance) : DialogueScheduler {
+public class MinestomDialogueScheduler(instance: Instance) : DialogueScheduler {
     @Volatile private var instance: Instance? = instance
 
     override fun execute(runnable: Runnable) {
@@ -23,7 +23,7 @@ class MinestomDialogueScheduler(instance: Instance) : DialogueScheduler {
     }
 
     /** After confirmed core close, terminal observers must not retain the old world. */
-    fun releaseAfterCleanup() {
+    public fun releaseAfterCleanup() {
         instance = null
     }
 

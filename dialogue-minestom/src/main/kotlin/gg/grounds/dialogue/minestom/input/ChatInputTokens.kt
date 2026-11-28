@@ -15,7 +15,7 @@ import net.minestom.server.entity.Player
  * validity/instance predicate. Rebase preserves the original expiry; close callers clear the store
  * and retire its target registry. Never share a store across sessions or registries.
  */
-class ChatInputTokens(
+public class ChatInputTokens(
     private val scope: MinestomConnectionScope,
     private val targets: SurfaceInputTargets,
     private val clock: LongSupplier,
@@ -29,7 +29,12 @@ class ChatInputTokens(
     private val random = SecureRandom()
     private val tokens = HashMap<String, Issued>()
 
-    fun issue(choiceId: String?, snapshot: TargetSnapshot): String {
+    /**
+     * Issues a random capability for this snapshot's session/revision/visit/surface and optional
+     * offered choice. Tokens expire after 30 seconds of the injected nanosecond clock; issuance
+     * rejects unoffered choices and more than 64 unexpired entries. This does not publish targets.
+     */
+    public fun issue(choiceId: String?, snapshot: TargetSnapshot): String {
         val now = clock.asLong
         return synchronized(this) { issueAt(choiceId, snapshot, now) }
     }
@@ -60,7 +65,17 @@ class ChatInputTokens(
         return token
     }
 
-    fun resolve(player: Player, generation: Long, token: String): Optional<TargetSnapshot.Target> {
+    /**
+     * Returns a target only for the exact scope player reference/generation, online state,
+     * unexpired token and current matching registry section. Resolution is non-consuming and
+     * deliberately does not test scope validity/instance; close owners must clear tokens and retire
+     * targets.
+     */
+    public fun resolve(
+        player: Player,
+        generation: Long,
+        token: String,
+    ): Optional<TargetSnapshot.Target> {
         if (scope.player !== player || scope.generation != generation || !player.isOnline) {
             return Optional.empty()
         }
@@ -90,7 +105,7 @@ class ChatInputTokens(
      * revision.
      */
     @Synchronized
-    fun rebase(snapshot: TargetSnapshot) {
+    public fun rebase(snapshot: TargetSnapshot) {
         tokens.replaceAll { _, issued ->
             Issued(
                 TargetSnapshot.Target(
@@ -105,8 +120,12 @@ class ChatInputTokens(
         }
     }
 
+    /**
+     * Removes this store's capabilities. It does not retire the separate target registry or stop
+     * Core.
+     */
     @Synchronized
-    fun clear() {
+    public fun clear() {
         tokens.clear()
     }
 }

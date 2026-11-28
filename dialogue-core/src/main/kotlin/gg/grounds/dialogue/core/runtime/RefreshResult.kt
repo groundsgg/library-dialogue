@@ -1,7 +1,7 @@
 package gg.grounds.dialogue.core.runtime
 
 /** Result of a locale correction operation, rather than a promise of a frozen snapshot. */
-enum class RefreshResult {
+public enum class RefreshResult {
     /** The owned explicit corrected publication was acknowledged while the session was active. */
     UPDATED,
     /** The revision was outdated, superseded or displaced, or its obsolete publication failed. */

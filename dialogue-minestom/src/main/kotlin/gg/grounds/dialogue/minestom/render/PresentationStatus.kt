@@ -1,7 +1,7 @@
 package gg.grounds.dialogue.minestom.render
 
 @JvmRecord
-data class PresentationStatus(
+public data class PresentationStatus(
     val requestedSurface: String,
     val effectiveSurface: String,
     val diagnostic: String,

@@ -4,7 +4,7 @@ import gg.grounds.dialogue.core.port.DialogueScheduler
 import java.time.Duration
 
 @JvmRecord
-data class RuntimeOptions(
+public data class RuntimeOptions(
     val scheduler: DialogueScheduler,
     val budgets: Budgets,
     val startRegisterLimit: Int,
@@ -15,7 +15,7 @@ data class RuntimeOptions(
     }
 
     @JvmRecord
-    data class Budgets(
+    public data class Budgets(
         val text: Duration,
         val prepare: Duration,
         val action: Duration,
@@ -30,9 +30,13 @@ data class RuntimeOptions(
         }
     }
 
-    companion object {
+    public companion object {
+        /**
+         * Creates the standard runtime budgets and queue/register limits while borrowing s. The
+         * host retains the scheduler and must keep it alive until owned cleanup settles.
+         */
         @JvmStatic
-        fun defaults(s: DialogueScheduler): RuntimeOptions =
+        public fun defaults(s: DialogueScheduler): RuntimeOptions =
             RuntimeOptions(
                 s,
                 Budgets(

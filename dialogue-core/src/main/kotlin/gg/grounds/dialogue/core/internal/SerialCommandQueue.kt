@@ -8,14 +8,14 @@ import java.util.function.Consumer
 
 /** Queue coordination never calls user code while holding a monitor. */
 @InternalDialogueApi
-class SerialCommandQueue(
+public class SerialCommandQueue(
     private val scheduler: DialogueScheduler,
     private val errors: Consumer<Throwable>,
 ) {
     private val commands = ConcurrentLinkedQueue<Runnable>()
     private val work = AtomicInteger()
 
-    fun execute(command: Runnable) {
+    public fun execute(command: Runnable) {
         commands.add(command)
         if (work.getAndIncrement() == 0) {
             try {

@@ -13,12 +13,22 @@ import gg.grounds.dialogue.core.runtime.TypingTiming
  * stop, so cleanup should be idempotent. Exceptions disable these optional hooks without failing
  * the dialogue.
  */
-interface MinestomDialogueSpeechListener {
-    fun onRevealed(event: MinestomDialogueSpeechEvent)
+public interface MinestomDialogueSpeechListener {
+    /**
+     * Receives naturally revealed grapheme deltas from acknowledged NPC reveal frames on the player
+     * instance scheduler. speakerRole is the authored logical key; view.speaker is display text.
+     * Exceptions disable the optional hooks without failing the dialogue.
+     */
+    public fun onRevealed(event: MinestomDialogueSpeechEvent)
 
-    fun onStop(reason: StopReason)
+    /**
+     * Stops optional speech effects on the player instance scheduler. Ordinary pauses may be
+     * followed by terminal stop, so cleanup should be idempotent; the listener owns its own
+     * effects.
+     */
+    public fun onStop(reason: StopReason)
 
-    enum class StopReason {
+    public enum class StopReason {
         PAUSED,
         CONTENT_REPLACED,
         PRESENTATION_FALLBACK,
@@ -29,19 +39,30 @@ interface MinestomDialogueSpeechListener {
         LISTENER_FAILED,
     }
 
-    companion object {
+    public companion object {
         @JvmField
-        val NO_OP: MinestomDialogueSpeechListener =
+        public val NO_OP: MinestomDialogueSpeechListener =
             object : MinestomDialogueSpeechListener {
+                /**
+                 * Receives naturally revealed grapheme deltas from acknowledged NPC reveal frames
+                 * on the player instance scheduler. speakerRole is the authored logical key;
+                 * view.speaker is display text. Exceptions disable the optional hooks without
+                 * failing the dialogue.
+                 */
                 override fun onRevealed(event: MinestomDialogueSpeechEvent) = Unit
 
+                /**
+                 * Stops optional speech effects on the player instance scheduler. Ordinary pauses
+                 * may be followed by terminal stop, so cleanup should be idempotent; the listener
+                 * owns its own effects.
+                 */
                 override fun onStop(reason: StopReason) = Unit
             }
     }
 }
 
 /** A naturally revealed grapheme delta for one message and its resolved speaker. */
-class MinestomDialogueSpeechEvent(
+public class MinestomDialogueSpeechEvent(
     /** Semantic view associated with this speech event. */
     @get:JvmName("view") public val view: DialogueView,
     /** Logical speaker identifier from the active authored message. */
@@ -53,7 +74,7 @@ class MinestomDialogueSpeechEvent(
 ) {}
 
 /** The first positive NPC frame presented before the authoritative typing deadline. */
-class MinestomDialogueSpeechBeginEvent(
+public class MinestomDialogueSpeechBeginEvent(
     /** Semantic view associated with this speech event. */
     @get:JvmName("view") public val view: DialogueView,
     /** Logical speaker identifier from the active authored message. */
@@ -65,6 +86,11 @@ class MinestomDialogueSpeechBeginEvent(
 ) {}
 
 /** Opt-in hooks for authoritative typing phase deadlines, preserving legacy listener behavior. */
-interface MinestomDialogueTimedSpeechListener : MinestomDialogueSpeechListener {
-    fun onBegin(event: MinestomDialogueSpeechBeginEvent)
+public interface MinestomDialogueTimedSpeechListener : MinestomDialogueSpeechListener {
+    /**
+     * Receives the first positive acknowledged NPC reveal frame before its authoritative typing
+     * deadline on the player instance scheduler. The borrowed speaker binding remains live; this
+     * notification does not own the shared NPC or create another reveal clock.
+     */
+    public fun onBegin(event: MinestomDialogueSpeechBeginEvent)
 }

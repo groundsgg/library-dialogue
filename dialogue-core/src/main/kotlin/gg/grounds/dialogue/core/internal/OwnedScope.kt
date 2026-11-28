@@ -16,7 +16,7 @@ import java.util.function.Supplier
 
 /** Queue-confined acquisition ownership. Closed resources are weakly remembered. */
 @InternalDialogueApi
-class OwnedScope(
+public class OwnedScope(
     private val queue: SerialCommandQueue,
     private val clock: DialogueScheduler,
     private val budget: Duration,
@@ -52,7 +52,9 @@ class OwnedScope(
         else if (prior !== unwrapped) prior.addSuppressed(unwrapped)
     }
 
-    fun <T : OwnedResource> prepare(supplier: Supplier<CompletionStage<T>>): CompletionStage<T> {
+    public fun <T : OwnedResource> prepare(
+        supplier: Supplier<CompletionStage<T>>
+    ): CompletionStage<T> {
         if (closed) return CompletableFuture.failedFuture(CancellationException("Scope closed"))
         pending++
         val result = CompletableFuture<T>()
@@ -89,15 +91,15 @@ class OwnedScope(
         return result.minimalCompletionStage()
     }
 
-    fun release(resource: OwnedResource): CompletionStage<Void> {
+    public fun release(resource: OwnedResource): CompletionStage<Void> {
         resources.removeIf { it === resource }
         return dispose(resource)
     }
 
-    fun closeAsync(): CompletionStage<Void> = closeWithin(budget)
+    public fun closeAsync(): CompletionStage<Void> = closeWithin(budget)
 
     /** Shares the caller's existing cleanup deadline after a deferred release. */
-    fun closeBy(deadlineNanos: Long): CompletionStage<Void> =
+    public fun closeBy(deadlineNanos: Long): CompletionStage<Void> =
         closeWithin(
             minOf(budget, Duration.ofNanos((deadlineNanos - clock.nanoTime()).coerceAtLeast(0)))
         )
@@ -168,9 +170,9 @@ class OwnedScope(
         }
     }
 
-    companion object {
+    public companion object {
         @JvmStatic
-        fun unwrap(error: Throwable): Throwable {
+        public fun unwrap(error: Throwable): Throwable {
             var current = error
             while (current is CompletionException || current is ExecutionException) {
                 current = current.cause ?: break

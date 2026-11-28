@@ -11,14 +11,14 @@ import java.util.Optional
 import java.util.UUID
 import java.util.concurrent.CompletionStage
 
-fun interface DialogueRenderer {
+public fun interface DialogueRenderer {
     /** A rejected reconfiguration has left the previous presentation intact. */
-    open class ReconfigurationRejected : DialogueFailure {
+    public open class ReconfigurationRejected : DialogueFailure {
         private val activePreferences: PresentationPreferences?
 
-        constructor(code: String, cause: Throwable?) : this(code, cause, null)
+        public constructor(code: String, cause: Throwable?) : this(code, cause, null)
 
-        constructor(
+        public constructor(
             code: String,
             cause: Throwable?,
             activePreferences: PresentationPreferences?,
@@ -26,11 +26,16 @@ fun interface DialogueRenderer {
             this.activePreferences = activePreferences
         }
 
-        open fun activePreferences(): PresentationPreferences? = activePreferences
+        /**
+         * Returns the preferences known to remain active after this rejection, or null when the
+         * caller should retain its previous preferences. It does not certify an ordinary failed
+         * handoff.
+         */
+        public open fun activePreferences(): PresentationPreferences? = activePreferences
     }
 
     @JvmRecord
-    data class PresentationRequest(
+    public data class PresentationRequest(
         val sessionId: UUID,
         val audienceId: String,
         val hostGeneration: Long,
@@ -39,7 +44,7 @@ fun interface DialogueRenderer {
         val deadlineNanos: Long,
         val budgets: RuntimeOptions.Budgets,
     ) {
-        constructor(
+        public constructor(
             sessionId: UUID,
             audienceId: String,
             hostGeneration: Long,
@@ -62,16 +67,51 @@ fun interface DialogueRenderer {
         )
     }
 
-    interface PresentationHandle : OwnedResource {
-        fun replace(view: DialogueView): CompletionStage<Void>
+    public interface PresentationHandle : OwnedResource {
+        /**
+         * Acknowledges publication of the supplied semantic view. Implementations may coalesce
+         * pending views and acknowledge a later view satisfying that publication; the Core snapshot
+         * can advance before this stage settles. Failure is bounded by Core and can terminate the
+         * session. The timing overload supplies the same monotonic reveal clock; its default
+         * delegates to replace. The handle owns output and must fence writes after close; observer
+         * cancellation does not close it.
+         */
+        public fun replace(view: DialogueView): CompletionStage<Void>
 
-        fun replace(view: DialogueView, timing: Optional<TypingTiming>): CompletionStage<Void> =
-            replace(view)
+        /**
+         * Acknowledges publication of the supplied semantic view. Implementations may coalesce
+         * pending views and acknowledge a later view satisfying that publication; the Core snapshot
+         * can advance before this stage settles. Failure is bounded by Core and can terminate the
+         * session. The timing overload supplies the same monotonic reveal clock; its default
+         * delegates to replace. The handle owns output and must fence writes after close; observer
+         * cancellation does not close it.
+         */
+        public fun replace(
+            view: DialogueView,
+            timing: Optional<TypingTiming>,
+        ): CompletionStage<Void> = replace(view)
 
-        fun invalidateTyping() = Unit
+        /**
+         * Invalidates optional typing feedback without acknowledging a frame. The default does
+         * nothing; Core isolates exceptions from this notification so they cannot skip terminal
+         * cleanup.
+         */
+        public fun invalidateTyping(): Unit = Unit
 
-        fun reconfigure(preferences: PresentationPreferences): CompletionStage<Void>
+        /**
+         * Acknowledges a presentation handoff to the requested preferences. ReconfigurationRejected
+         * must prove that the prior presentation remains usable; ordinary failure or timeout makes
+         * no such guarantee. The handle owns candidate cleanup, including resources acquired after
+         * cancellation.
+         */
+        public fun reconfigure(preferences: PresentationPreferences): CompletionStage<Void>
     }
 
-    fun prepare(request: PresentationRequest): CompletionStage<PresentationHandle>
+    /**
+     * Acquires a presentation handle using borrowed request dependencies and an absolute monotonic
+     * preparation deadline. No initial semantic frame is implied. Core owns a returned handle and
+     * closes late acquisitions after shutdown. Failed preparation must clean partial resources or
+     * report OwnedResource.PreparationFailure when release cannot be confirmed.
+     */
+    public fun prepare(request: PresentationRequest): CompletionStage<PresentationHandle>
 }

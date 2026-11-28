@@ -31,7 +31,7 @@ import net.kyori.adventure.text.Component
  * audience/host generation and frame session must match before fallback or acquisition. Owns its
  * HUD/effect leases; close retires input and asynchronously releases those leases.
  */
-class HudDialogueSurface(
+public class HudDialogueSurface(
     private val scope: MinestomConnectionScope,
     private val packs: PackStateTracker,
     private val assets: AssetBundle,

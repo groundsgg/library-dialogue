@@ -6,15 +6,19 @@ import java.util.Optional
 import net.minestom.server.coordinate.Point
 import net.minestom.server.coordinate.Vec
 
-object NpcHitTest {
-    fun interface OcclusionTest {
-        fun visible(from: Point, to: Point): Boolean
+public object NpcHitTest {
+    public fun interface OcclusionTest {
+        /**
+         * Tests whether the segment between world-space endpoints is unobstructed using host
+         * geometry.
+         */
+        public fun visible(from: Point, to: Point): Boolean
     }
 
     @JvmRecord
-    data class NavigationHit(val button: WidgetFrame.NavigationButton, val usable: Boolean)
+    public data class NavigationHit(val button: WidgetFrame.NavigationButton, val usable: Boolean)
 
-    @JvmRecord data class ChoiceHit(val choiceId: String, val usable: Boolean)
+    @JvmRecord public data class ChoiceHit(val choiceId: String, val usable: Boolean)
 
     private fun intersection(
         eye: Point,
@@ -37,7 +41,7 @@ object NpcHitTest {
 
     /** A blocked/disabled/back button still consumes confirmation; it never confirms an answer. */
     @JvmStatic
-    fun navigationHit(
+    public fun navigationHit(
         eye: Point,
         direction: Vec,
         transform: NpcPanelTransform,
@@ -58,7 +62,7 @@ object NpcHitTest {
      * A blocked, unavailable or back-facing card consumes confirmation without choosing another.
      */
     @JvmStatic
-    fun choiceHit(
+    public fun choiceHit(
         eye: Point,
         direction: Vec,
         transform: NpcPanelTransform,
@@ -79,8 +83,13 @@ object NpcHitTest {
         return Optional.empty()
     }
 
+    /**
+     * Returns the first offered front-facing choice intersected by the forward world ray and
+     * accepted by occlusion. This is geometric targeting only; Core still checks semantic
+     * freshness.
+     */
     @JvmStatic
-    fun hit(
+    public fun hit(
         eye: Point,
         direction: Vec,
         transform: NpcPanelTransform,
@@ -94,8 +103,13 @@ object NpcHitTest {
         return Optional.empty()
     }
 
+    /**
+     * Returns whether the forward ray reaches any front-facing panel rectangle with line of sight.
+     * Bounds are transformed from shared layout units to world coordinates without submitting
+     * input.
+     */
     @JvmStatic
-    fun inDialogueZone(
+    public fun inDialogueZone(
         eye: Point,
         direction: Vec,
         transform: NpcPanelTransform,
