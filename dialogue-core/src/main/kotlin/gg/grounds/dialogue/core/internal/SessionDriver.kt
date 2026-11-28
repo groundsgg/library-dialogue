@@ -477,10 +477,7 @@ class SessionDriver(
                 visit,
             )
         await(call { p.evaluate(req) }, options.budgets.text) { v, e ->
-            var r = if (e == null && v != null) v else ConditionResult.UNAVAILABLE
-            if (c.negated() && r != ConditionResult.UNAVAILABLE)
-                r = if (r == ConditionResult.TRUE) ConditionResult.FALSE else ConditionResult.TRUE
-            result.complete(r)
+            result.complete(SessionGraphEvaluator.conditionResult(c, v, e != null))
         }
         return result
     }
@@ -490,17 +487,7 @@ class SessionDriver(
         m.choices().forEachIndexed { i, c ->
             q.add(
                 condition(c.condition)
-                    .thenApply { v ->
-                        if (v == ConditionResult.FALSE) null
-                        else
-                            ChoiceView(
-                                c.id,
-                                labels[i].plain,
-                                if (v == ConditionResult.TRUE) Availability.AVAILABLE
-                                else Availability.UNAVAILABLE,
-                                if (v == ConditionResult.TRUE) "" else "CHOICE_UNAVAILABLE",
-                            )
-                    }
+                    .thenApply { v -> SessionGraphEvaluator.choiceView(c, labels[i], v) }
                     .toCompletableFuture()
             )
         }
@@ -517,8 +504,11 @@ class SessionDriver(
         condition(c.condition).whenComplete { r, e ->
             queue.execute {
                 if (!active() || visit != expected) return@execute
-                if (e != null || r == ConditionResult.UNAVAILABLE) enter(b.unavailableTo())
-                else if (r == ConditionResult.TRUE) enter(c.to) else branch(b, i + 1, expected)
+                when (val decision = SessionGraphEvaluator.branchDecision(b, i, r, e != null)) {
+                    is SessionGraphEvaluator.BranchDecision.Enter -> enter(decision.target)
+                    is SessionGraphEvaluator.BranchDecision.Continue ->
+                        branch(b, decision.nextCase, expected)
+                }
             }
         }
     }
@@ -701,7 +691,7 @@ class SessionDriver(
                             it.id == previous && it.availability == Availability.AVAILABLE
                         }
                 )
-                    selected = initialSelection(m, offers)
+                    selected = SessionGraphEvaluator.initialSelection(m, offers)
                 val line = resolved[0].plain
                 val total = Graphemes.split(line).size
                 val progress =
@@ -714,7 +704,9 @@ class SessionDriver(
                     offers,
                     selected,
                     progress.revealedGraphemes,
-                    if (progress.complete) hint(m, offers) else HintPhase.REVEAL,
+                    if (progress.complete)
+                        SessionGraphEvaluator.hint(m, offers, start!!.content().definition())
+                    else HintPhase.REVEAL,
                     "",
                 )
                 if (cue && m.gesture() != null && actor != null) {
@@ -744,24 +736,6 @@ class SessionDriver(
             }
         }
     }
-
-    private fun initialSelection(m: Message, offers: List<ChoiceView>): String? {
-        m.choices()
-            .firstOrNull { c ->
-                c.defaultChoice &&
-                    offers.any { it.id == c.id && it.availability == Availability.AVAILABLE }
-            }
-            ?.let {
-                return it.id
-            }
-        return offers.firstOrNull { it.availability == Availability.AVAILABLE }?.id
-    }
-
-    private fun hint(m: Message, choices: List<ChoiceView>) =
-        if (choices.isEmpty()) {
-            if (start!!.content().definition().nodes()[m.next()] is End) HintPhase.FINISH
-            else HintPhase.CONTINUE
-        } else HintPhase.CHOOSE
 
     private fun scheduleReveal() {
         if (!active() || switching || translating || view.state() != State.REVEALING) return
@@ -794,7 +768,12 @@ class SessionDriver(
                         view.choices(),
                         view.selectedChoiceId(),
                         progress.revealedGraphemes,
-                        if (progress.complete) hint(current() as Message, view.choices())
+                        if (progress.complete)
+                            SessionGraphEvaluator.hint(
+                                current() as Message,
+                                view.choices(),
+                                start!!.content().definition(),
+                            )
                         else HintPhase.REVEAL,
                         view.notice(),
                     )
@@ -899,7 +878,7 @@ class SessionDriver(
                 view.choices(),
                 view.selectedChoiceId(),
                 view.totalGraphemes(),
-                hint(m, view.choices()),
+                SessionGraphEvaluator.hint(m, view.choices(), start!!.content().definition()),
                 view.notice(),
             )
             publish()
@@ -977,7 +956,7 @@ class SessionDriver(
                     oldOffers,
                     selected,
                     view.totalGraphemes(),
-                    hint(m, oldOffers),
+                    SessionGraphEvaluator.hint(m, oldOffers, start!!.content().definition()),
                     "CHOICES_UNAVAILABLE",
                 )
                 publish()
@@ -998,7 +977,7 @@ class SessionDriver(
                         }
                     )
                         selected
-                    else initialSelection(m, offers)
+                    else SessionGraphEvaluator.initialSelection(m, offers)
                 setView(
                     State.WAITING_FOR_INPUT,
                     view.speaker(),
@@ -1006,7 +985,7 @@ class SessionDriver(
                     offers,
                     next,
                     view.totalGraphemes(),
-                    hint(m, offers),
+                    SessionGraphEvaluator.hint(m, offers, start!!.content().definition()),
                     "CHOICES_CHANGED",
                 )
                 publish()
@@ -1023,7 +1002,7 @@ class SessionDriver(
         val selected =
             if (offers.any { it.id == previous && it.availability == Availability.AVAILABLE })
                 previous
-            else initialSelection(m, offers)
+            else SessionGraphEvaluator.initialSelection(m, offers)
         renderRevision++
         val busy = translating || confirming || switching
         setView(
@@ -1033,7 +1012,8 @@ class SessionDriver(
             offers,
             selected,
             view.totalGraphemes(),
-            if (busy) HintPhase.BUSY else hint(m, offers),
+            if (busy) HintPhase.BUSY
+            else SessionGraphEvaluator.hint(m, offers, start!!.content().definition()),
             notice,
         )
         publish()
@@ -1051,7 +1031,8 @@ class SessionDriver(
                 view.choices(),
                 view.selectedChoiceId(),
                 view.revealedGraphemes(),
-                if (reveal) HintPhase.REVEAL else hint(m, view.choices()),
+                if (reveal) HintPhase.REVEAL
+                else SessionGraphEvaluator.hint(m, view.choices(), start!!.content().definition()),
                 view.notice(),
             )
             if (reveal) scheduleReveal()
@@ -1137,7 +1118,13 @@ class SessionDriver(
                             view.choices(),
                             view.selectedChoiceId(),
                             view.totalGraphemes(),
-                            if (confirming) HintPhase.BUSY else hint(m, view.choices()),
+                            if (confirming) HintPhase.BUSY
+                            else
+                                SessionGraphEvaluator.hint(
+                                    m,
+                                    view.choices(),
+                                    start!!.content().definition(),
+                                ),
                             view.notice(),
                         )
                     else {

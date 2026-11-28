@@ -157,6 +157,235 @@ internal class DialogueConditionsTest {
     }
 
     @Test
+    fun branchCasesRemainOrderedAndStopFencesLateResults() {
+        val keys = listOf("demo:first", "demo:second", "demo:third")
+        val definition =
+            DialogueBuilder.dialogue("demo:ordered-branch")
+                .node("start", Message("npc", "hello", null, emptyList(), "route"))
+                .node(
+                    "route",
+                    Branch(
+                        keys.mapIndexed { index, key ->
+                            Case(Condition(key, emptyMap(), false), "target$index")
+                        },
+                        "default",
+                        "unavailable",
+                    ),
+                )
+                .node("target0", Message("npc", "c", null, emptyList(), "end"))
+                .node("target1", Message("npc", "c", null, emptyList(), "end"))
+                .node("target2", Message("npc", "c", null, emptyList(), "end"))
+                .node("default", Message("npc", "bye", null, emptyList(), "end"))
+                .node("unavailable", Message("npc", "bye", null, emptyList(), "end"))
+                .node("end", End("completed"))
+                .build()
+        for (scenario in listOf("positive", "default", "stopped")) {
+            val rig =
+                TestRig(
+                    definition,
+                    HostCatalog(
+                        "v1",
+                        setOf("npc"),
+                        keys.associateWith { HostCatalog.ProviderSpec(emptyMap(), false) },
+                        emptyMap(),
+                        emptySet(),
+                        emptySet(),
+                        false,
+                    ),
+                )
+            val calls = mutableListOf<ConditionProvider.ConditionRequest>()
+            val pending = keys.associateWith {
+                CompletableFuture<ConditionProvider.ConditionResult>()
+            }
+            rig.bindings =
+                HostBindings(
+                    "ordered",
+                    keys.associateWith { key ->
+                        ConditionProvider { request ->
+                            calls.add(request)
+                            pending.getValue(key)
+                        }
+                    },
+                    emptyMap(),
+                    null,
+                    rig.bindings.texts(),
+                    rig.bindings.renderer(),
+                    null,
+                    emptySet(),
+                )
+            val handle = rig.start()
+            handle.submit(DialogueInputTest.confirm(handle, 1))
+            rig.scheduler.drain()
+            handle.submit(DialogueInputTest.confirm(handle, 2))
+            rig.scheduler.drain()
+            val branchVisit = handle.snapshot().nodeVisitId()
+            assertEquals("route", handle.snapshot().nodeId())
+            assertEquals(listOf(keys[0]), calls.map { it.key() })
+            if (scenario == "stopped") {
+                rig.cancellation.cancel(DialogueEndReason.DISCONNECTED)
+                rig.scheduler.drain()
+                assertEquals(DialogueView.State.CLOSED, handle.snapshot().state())
+                val writes = rig.frames.size
+                pending.getValue(keys[0]).complete(ConditionProvider.ConditionResult.FALSE)
+                rig.scheduler.drain()
+                assertEquals(listOf(keys[0]), calls.map { it.key() })
+                assertEquals(DialogueView.State.CLOSED, handle.snapshot().state())
+                assertEquals(branchVisit, handle.snapshot().nodeVisitId())
+                assertEquals(writes, rig.frames.size)
+                assertEquals(
+                    DialogueEndReason.DISCONNECTED,
+                    TestRig.done(handle.completion()).reason(),
+                )
+            } else {
+                pending.getValue(keys[0]).complete(ConditionProvider.ConditionResult.FALSE)
+                rig.scheduler.drain()
+                assertEquals(keys.take(2), calls.map { it.key() })
+                assertEquals("route", handle.snapshot().nodeId())
+                pending
+                    .getValue(keys[1])
+                    .complete(
+                        if (scenario == "positive") ConditionProvider.ConditionResult.TRUE
+                        else ConditionProvider.ConditionResult.FALSE
+                    )
+                rig.scheduler.drain()
+                if (scenario == "positive") {
+                    assertEquals(keys.take(2), calls.map { it.key() })
+                    assertEquals("target1", handle.snapshot().nodeId())
+                } else {
+                    assertEquals(keys, calls.map { it.key() })
+                    assertEquals("route", handle.snapshot().nodeId())
+                    pending.getValue(keys[2]).complete(ConditionProvider.ConditionResult.FALSE)
+                    rig.scheduler.drain()
+                    assertEquals("default", handle.snapshot().nodeId())
+                }
+                assertEquals(branchVisit + 1, handle.snapshot().nodeVisitId())
+            }
+            assertEquals(setOf(branchVisit), calls.map { it.nodeVisitId() }.toSet())
+            assertEquals(setOf(handle.snapshot().sessionId()), calls.map { it.sessionId() }.toSet())
+        }
+    }
+
+    @Test
+    fun unavailableDefaultRemainsVisibleButCannotBeSelected() {
+        val definition =
+            DialogueBuilder.dialogue("demo:unavailable-default")
+                .node(
+                    "start",
+                    Message(
+                        "npc",
+                        "hello",
+                        null,
+                        listOf(
+                            Choice(
+                                "default",
+                                "c",
+                                "preferred",
+                                true,
+                                Condition("demo:default", emptyMap(), true),
+                            ),
+                            Choice(
+                                "hidden",
+                                "c",
+                                "preferred",
+                                false,
+                                Condition("demo:hidden", emptyMap(), false),
+                            ),
+                            Choice("leave", "bye", "fallback", false, null),
+                        ),
+                        null,
+                    ),
+                )
+                .node("preferred", Message("npc", "c", null, emptyList(), "end"))
+                .node("fallback", Message("npc", "bye", null, emptyList(), "end"))
+                .node("end", End("completed"))
+                .build()
+        val rig =
+            TestRig(
+                definition,
+                HostCatalog(
+                    "v1",
+                    setOf("npc"),
+                    listOf("demo:default", "demo:hidden").associateWith {
+                        HostCatalog.ProviderSpec(emptyMap(), false)
+                    },
+                    emptyMap(),
+                    emptySet(),
+                    emptySet(),
+                    false,
+                ),
+            )
+        val defaultResult = AtomicReference(ConditionProvider.ConditionResult.UNAVAILABLE)
+        rig.bindings =
+            HostBindings(
+                "unavailable-default",
+                mapOf(
+                    "demo:default" to
+                        ConditionProvider {
+                            CompletableFuture.completedFuture(defaultResult.get())
+                        },
+                    "demo:hidden" to
+                        ConditionProvider {
+                            CompletableFuture.completedFuture(
+                                ConditionProvider.ConditionResult.FALSE
+                            )
+                        },
+                ),
+                emptyMap(),
+                null,
+                rig.bindings.texts(),
+                rig.bindings.renderer(),
+                null,
+                emptySet(),
+            )
+        val handle = rig.start()
+        assertEquals(listOf("default", "leave"), handle.snapshot().choices().map { it.id })
+        assertEquals(
+            DialogueView.Availability.UNAVAILABLE,
+            handle.snapshot().choices()[0].availability,
+        )
+        assertEquals("CHOICE_UNAVAILABLE", handle.snapshot().choices()[0].unavailableReason)
+        assertEquals(
+            DialogueView.Availability.AVAILABLE,
+            handle.snapshot().choices()[1].availability,
+        )
+        assertEquals("", handle.snapshot().choices()[1].unavailableReason)
+        assertEquals("leave", handle.snapshot().selectedChoiceId())
+        val rejected =
+            handle.submit(
+                DialogueInput.Select(
+                    DialogueInput.InputStamp(
+                        handle.snapshot().sessionId(),
+                        handle.snapshot().renderRevision(),
+                        1,
+                    ),
+                    "default",
+                )
+            )
+        rig.scheduler.drain()
+        assertEquals(InputResult.INVALID, TestRig.done(rejected))
+        assertEquals("leave", handle.snapshot().selectedChoiceId())
+        handle.submit(DialogueInputTest.confirm(handle, 2))
+        rig.scheduler.drain()
+        assertEquals(DialogueView.HintPhase.CHOOSE, handle.snapshot().hint())
+        defaultResult.set(ConditionProvider.ConditionResult.FALSE)
+        val changed = handle.submit(DialogueInputTest.confirm(handle, 3))
+        rig.scheduler.drain()
+        assertEquals(InputResult.STALE, TestRig.done(changed))
+        assertEquals("start", handle.snapshot().nodeId())
+        assertEquals("CHOICES_CHANGED", handle.snapshot().notice())
+        assertEquals(
+            DialogueView.Availability.AVAILABLE,
+            handle.snapshot().choices()[0].availability,
+        )
+        assertEquals("leave", handle.snapshot().selectedChoiceId())
+        assertEquals(DialogueView.HintPhase.CHOOSE, handle.snapshot().hint())
+        val fresh = handle.submit(DialogueInputTest.confirm(handle, 4))
+        rig.scheduler.drain()
+        assertEquals(InputResult.ACCEPTED, TestRig.done(fresh))
+        assertEquals("fallback", handle.snapshot().nodeId())
+    }
+
+    @Test
     fun automaticStepGuardStopsLongAcyclicChain() {
         val builder =
             DialogueBuilder.dialogue("demo:chain").entry("b0").node("end", End("completed"))
