@@ -137,9 +137,9 @@ class DialogueDefinition(
     sealed interface Node
 
     class Message(
-        /** Speaker key for the message or resolved view. */
+        /** Logical speaker ID from the host catalogue. */
         @get:JvmName("speaker") public val speaker: String,
-        /** Message text key or resolved view text. */
+        /** Catalogue key for the message text. */
         @get:JvmName("text") public val text: String,
         /** Optional gesture key; null means no gesture. */
         @get:JvmName("gesture") public val gesture: String?,
