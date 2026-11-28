@@ -104,8 +104,11 @@ class MinestomDialogueSpeechListenerTest {
 
     private class TimedRecordingListener :
         RecordingListener(), gg.grounds.dialogue.minestom.MinestomDialogueTimedSpeechListener {
+        var failOnBegin = false
+
         override fun onBegin(event: gg.grounds.dialogue.minestom.MinestomDialogueSpeechBeginEvent) {
             begun.add(event)
+            if (failOnBegin) error("begin listener failure")
         }
     }
 
@@ -307,6 +310,12 @@ class MinestomDialogueSpeechListenerTest {
         assertEquals(
             MinestomDialogueSpeechListener.StopReason.SESSION_ENDED,
             fixture.listener.stopped.last(),
+        )
+        assertEquals(
+            1,
+            fixture.listener.stopped.count {
+                it == MinestomDialogueSpeechListener.StopReason.SESSION_ENDED
+            },
         )
     }
 
@@ -662,6 +671,41 @@ class MinestomDialogueSpeechListenerTest {
         assertFalse(fixture.session.snapshot()?.state() == DialogueView.State.CLOSED)
         fixture.close()
         env.tick()
+    }
+
+    @Test
+    fun throwingBeginDisablesSpeechButTerminalStopIsDeliveredOnce(env: Env) {
+        val listener = TimedRecordingListener().also { it.failOnBegin = true }
+        val fixture = Fixture(env, listener = listener)
+        assertTrue(
+            env.tickWhile(
+                { fixture.session.snapshot()?.state() != DialogueView.State.WAITING_FOR_INPUT },
+                Duration.ofSeconds(2),
+            )
+        )
+        env.tick()
+
+        assertEquals(1, listener.begun.size)
+        assertTrue(listener.revealed.isEmpty())
+        assertEquals(
+            listOf(MinestomDialogueSpeechListener.StopReason.LISTENER_FAILED),
+            listener.stopped.toList(),
+        )
+        assertEquals(DialogueView.State.WAITING_FOR_INPUT, fixture.session.snapshot()?.state())
+
+        fixture.close()
+        env.tick()
+        fixture.close()
+        env.tick()
+        assertEquals(
+            listOf(
+                MinestomDialogueSpeechListener.StopReason.LISTENER_FAILED,
+                MinestomDialogueSpeechListener.StopReason.SESSION_ENDED,
+            ),
+            listener.stopped.toList(),
+        )
+        assertEquals(1, listener.begun.size)
+        assertTrue(listener.revealed.isEmpty())
     }
 
     @Test
