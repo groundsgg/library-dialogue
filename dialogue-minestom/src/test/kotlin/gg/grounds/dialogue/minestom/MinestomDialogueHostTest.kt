@@ -15,9 +15,12 @@ import gg.grounds.dialogue.core.validation.ValidationLimits
 import gg.grounds.dialogue.minestom.asset.AssetBundle
 import gg.grounds.dialogue.minestom.asset.MinecraftPackProfile
 import gg.grounds.dialogue.minestom.channel.LocalOutputChannels
+import gg.grounds.dialogue.minestom.input.DialogueInputSource
 import gg.grounds.dialogue.minestom.input.InputProfile
+import gg.grounds.dialogue.minestom.input.TargetSnapshot
 import gg.grounds.dialogue.presentation.UiLabelSource
 import java.time.Duration
+import java.util.Optional
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
@@ -27,7 +30,9 @@ import net.kyori.adventure.resource.ResourcePackStatus
 import net.minestom.server.coordinate.Pos
 import net.minestom.server.coordinate.Vec
 import net.minestom.server.entity.EntityType
+import net.minestom.server.entity.Player
 import net.minestom.server.event.EventDispatcher
+import net.minestom.server.event.instance.AddEntityToInstanceEvent
 import net.minestom.server.event.player.PlayerDisconnectEvent
 import net.minestom.server.event.player.PlayerPacketEvent
 import net.minestom.server.event.player.PlayerResourcePackStatusEvent
@@ -195,6 +200,139 @@ internal class MinestomDialogueHostTest {
             )
             return stage.toCompletableFuture().join()
         }
+    }
+
+    @Test
+    fun requestPropertiesAndNamedConstructionRetainExplicitValuesAndDefaultListener(env: Env) {
+        val fixture = Fixture(env)
+        done(env, fixture.host.closeAsync())
+        val source = fixture.request("properties", "v1")
+        val request = requestFrom(source)
+        assertEquals("properties", request.requestId)
+        assertSame(fixture.player, request.player)
+        assertEquals(1L, request.hostGeneration)
+        assertSame(fixture.content, request.content)
+        assertSame(source.services, request.services)
+        assertEquals(emptyMap<String, Any>(), request.context)
+        assertSame(source.locale, request.locale)
+        assertSame(source.preferences, request.preferences)
+        assertSame(source.speakers["npc"], request.speakers["npc"])
+        assertNull(request.actors)
+        assertSame(source.controls, request.controls)
+        assertEquals(0L, request.openingImpulse)
+        assertSame(MinestomDialogueSpeechListener.NO_OP, request.speechListener)
+        val listener =
+            object : MinestomDialogueSpeechListener {
+                override fun onRevealed(event: MinestomDialogueSpeechEvent) = Unit
+
+                override fun onStop(reason: MinestomDialogueSpeechListener.StopReason) = Unit
+            }
+        val explicit = requestFrom(source, listener = listener)
+        assertSame(listener, explicit.speechListener)
+        assertEquals(request, explicit)
+        assertEquals(request.hashCode(), explicit.hashCode())
+        assertEquals(request.toString(), explicit.toString())
+        assertFalse(request.toString().contains("speechListener"))
+        assertNotEquals(request, requestFrom(source, id = "other"))
+        assertNotEquals(request, requestFrom(source, generation = 2))
+        assertNotEquals(request, requestFrom(source, impulse = 1))
+    }
+
+    @Test
+    fun requestMapsAreDefensiveUnmodifiableSnapshotsAndRejectNulls(env: Env) {
+        val fixture = Fixture(env)
+        done(env, fixture.host.closeAsync())
+        val source = fixture.request("maps", "v1")
+        val value = gg.grounds.dialogue.core.definition.ArgumentValue.Text("before")
+        val context =
+            mutableMapOf<String, gg.grounds.dialogue.core.definition.ArgumentValue>("key" to value)
+        val speakers = source.speakers.toMutableMap()
+        val request = requestFrom(source, context = context, speakers = speakers)
+        context.clear()
+        speakers.clear()
+        assertEquals(mapOf("key" to value), request.context)
+        assertEquals(setOf("npc"), request.speakers.keys)
+        assertThrows(UnsupportedOperationException::class.java) {
+            (request.context as MutableMap).clear()
+        }
+        assertThrows(UnsupportedOperationException::class.java) {
+            (request.speakers as MutableMap).clear()
+        }
+        @Suppress("UNCHECKED_CAST")
+        val nullKey =
+            mapOf(null to value) as Map<String, gg.grounds.dialogue.core.definition.ArgumentValue>
+        @Suppress("UNCHECKED_CAST")
+        val nullValue =
+            mapOf("key" to null) as Map<String, gg.grounds.dialogue.core.definition.ArgumentValue>
+        @Suppress("UNCHECKED_CAST")
+        val nullSpeakerKey =
+            mapOf(null to source.speakers.getValue("npc")) as Map<String, MinestomSpeakerBinding>
+        @Suppress("UNCHECKED_CAST")
+        val nullSpeaker = mapOf("npc" to null) as Map<String, MinestomSpeakerBinding>
+        assertThrows(NullPointerException::class.java) { requestFrom(source, context = nullKey) }
+        assertThrows(NullPointerException::class.java) { requestFrom(source, context = nullValue) }
+        assertThrows(NullPointerException::class.java) {
+            requestFrom(source, speakers = nullSpeakerKey)
+        }
+        assertThrows(NullPointerException::class.java) {
+            requestFrom(source, speakers = nullSpeaker)
+        }
+    }
+
+    @Test
+    fun requestIdentityRejectsBlankAndNegativeValuesButAcceptsZero(env: Env) {
+        val fixture = Fixture(env)
+        done(env, fixture.host.closeAsync())
+        val source = fixture.request("identity", "v1")
+        for (id in listOf("", " ", "\t\n")) {
+            assertThrows(IllegalArgumentException::class.java) { requestFrom(source, id = id) }
+        }
+        assertThrows(IllegalArgumentException::class.java) { requestFrom(source, generation = -1) }
+        assertThrows(IllegalArgumentException::class.java) { requestFrom(source, impulse = -1) }
+        val zero = requestFrom(source, generation = 0, impulse = 0)
+        assertEquals(0L, zero.hostGeneration)
+        assertEquals(0L, zero.openingImpulse)
+    }
+
+    private fun requestFrom(
+        source: MinestomDialogueRequest,
+        id: String = source.requestId,
+        generation: Long = source.hostGeneration,
+        impulse: Long = source.openingImpulse,
+        context: Map<String, gg.grounds.dialogue.core.definition.ArgumentValue> = source.context,
+        speakers: Map<String, MinestomSpeakerBinding> = source.speakers,
+        listener: MinestomDialogueSpeechListener? = null,
+    ): MinestomDialogueRequest {
+        if (listener != null)
+            return MinestomDialogueRequest(
+                requestId = id,
+                player = source.player,
+                hostGeneration = generation,
+                content = source.content,
+                services = source.services,
+                context = context,
+                locale = source.locale,
+                preferences = source.preferences,
+                speakers = speakers,
+                actors = source.actors,
+                controls = source.controls,
+                openingImpulse = impulse,
+                speechListener = listener,
+            )
+        return MinestomDialogueRequest(
+            openingImpulse = impulse,
+            controls = source.controls,
+            actors = source.actors,
+            speakers = speakers,
+            preferences = source.preferences,
+            locale = source.locale,
+            context = context,
+            services = source.services,
+            content = source.content,
+            hostGeneration = generation,
+            player = source.player,
+            requestId = id,
+        )
     }
 
     @Test
@@ -429,6 +567,150 @@ internal class MinestomDialogueHostTest {
         gate.complete(null)
         assertInstanceOf(DialogueStartResult.Started::class.java, done(env, third.result()))
         done(env, fixture.host.closeAsync())
+    }
+
+    @Test
+    fun rendererFactoryFailureBeforeOwnershipAllowsFreshStart(env: Env) {
+        val fixture = Fixture(env)
+        done(env, fixture.host.closeAsync())
+        val factoryCalls = AtomicInteger()
+        val host =
+            MinestomDialogueHost(fixture.options) { _, _, _, _ ->
+                if (factoryCalls.incrementAndGet() == 1)
+                    throw IllegalStateException("factory failed before ownership")
+                DialogueRenderer {
+                    val surface = Surface()
+                    fixture.surfaces.add(surface)
+                    CompletableFuture.completedFuture(surface)
+                }
+            }
+
+        val first = host.begin(fixture.request("factory-failure-first", "v1"))
+        assertEquals(
+            "START_FAILED",
+            (done(env, first.result()) as DialogueStartResult.Rejected).code(),
+        )
+        assertTrue(fixture.surfaces.isEmpty(), "The failing factory acquired no handle")
+        val second = host.begin(fixture.request("factory-failure-second", "v1"))
+        assertInstanceOf(DialogueStartResult.Started::class.java, done(env, second.result()))
+        assertEquals(2, factoryCalls.get())
+        done(env, first.cancel(DialogueEndReason.CANCELLED))
+        done(env, host.closeAsync())
+        assertEquals(1, fixture.surfaces.single().closes)
+    }
+
+    @Test
+    fun hostCloseAfterFactoryFailureConfirmsCleanup(env: Env) {
+        val fixture = Fixture(env)
+        done(env, fixture.host.closeAsync())
+        val host =
+            MinestomDialogueHost(fixture.options) { _, _, _, _ ->
+                throw IllegalStateException("factory failed before ownership")
+            }
+        val first = host.begin(fixture.request("factory-failure-close", "v1"))
+        assertEquals(
+            "START_FAILED",
+            (done(env, first.result()) as DialogueStartResult.Rejected).code(),
+        )
+        done(env, host.closeAsync())
+        assertEquals("CLOSED", first.status().diagnostic)
+    }
+
+    @Test
+    fun inputPreparationFailureWaitsCleanupAcrossCancelledSuccessor(env: Env) {
+        val fixture = Fixture(env)
+        done(env, fixture.host.closeAsync())
+        val cleanup = CompletableFuture<Void>()
+        val surfaces = mutableListOf<Surface>()
+        val host =
+            MinestomDialogueHost(fixture.options) { _, _, _, _ ->
+                object : DialogueRenderer, DialogueInputSource {
+                    override fun effectiveSurface() = "hud"
+
+                    override fun resolveChat(
+                        player: Player,
+                        generation: Long,
+                        token: String,
+                    ): Optional<TargetSnapshot.Target> = Optional.empty()
+
+                    override fun prepare(
+                        request: DialogueRenderer.PresentationRequest
+                    ): CompletionStage<DialogueRenderer.PresentationHandle> {
+                        val surface = Surface()
+                        if (surfaces.isEmpty()) surface.cleanup = cleanup
+                        surfaces.add(surface)
+                        return CompletableFuture.completedFuture(surface)
+                    }
+                }
+            }
+        val spawnAttempts = AtomicInteger()
+        fixture.player.instance.eventNode().addListener(AddEntityToInstanceEvent::class.java) {
+            if (
+                it.entity.entityType == EntityType.INTERACTION &&
+                    spawnAttempts.incrementAndGet() == 1
+            )
+                it.isCancelled = true
+        }
+
+        val first = host.begin(fixture.request("input-failure-first", "v1"))
+        assertTrue(env.tickWhile({ surfaces.firstOrNull()?.closes != 1 }, Duration.ofSeconds(2)))
+        assertFalse(
+            first.result().toCompletableFuture().isDone,
+            "Rejection waits for owned cleanup",
+        )
+        assertTrue(
+            fixture.player.instance.entities.none { it.entityType == EntityType.INTERACTION }
+        )
+        val cancelled = host.begin(fixture.request("input-failure-cancelled", "v1"))
+        val cancellation = cancelled.cancel(DialogueEndReason.CANCELLED)
+        val third = host.begin(fixture.request("input-failure-third", "v1"))
+        repeat(20) { env.tick() }
+        assertFalse(cancellation.toCompletableFuture().isDone)
+        assertFalse(third.result().toCompletableFuture().isDone)
+        assertEquals(1, surfaces.size)
+
+        cleanup.complete(null)
+        assertEquals(
+            "START_FAILED",
+            (done(env, first.result()) as DialogueStartResult.Rejected).code(),
+        )
+        done(env, cancellation)
+        assertEquals(
+            "CANCELLED",
+            (done(env, cancelled.result()) as DialogueStartResult.Rejected).code(),
+        )
+        assertInstanceOf(DialogueStartResult.Started::class.java, done(env, third.result()))
+        assertEquals(2, surfaces.size)
+        assertEquals(2, spawnAttempts.get())
+        done(env, host.closeAsync())
+        assertTrue(surfaces.all { it.closes == 1 })
+        assertTrue(
+            fixture.player.instance.entities.none { it.entityType == EntityType.INTERACTION }
+        )
+    }
+
+    @Test
+    fun cancelledMiddleStartPreservesFailedCleanupBarrier(env: Env) {
+        val fixture = Fixture(env)
+        val first = fixture.host.begin(fixture.request("failed-barrier-a", "v1"))
+        done(env, first.result())
+        val gate = CompletableFuture<Void>()
+        fixture.surfaces.first().cleanup = gate
+        val middle = fixture.host.begin(fixture.request("failed-barrier-b", "v1"))
+        val cancellation = middle.cancel(DialogueEndReason.CANCELLED)
+        val third = fixture.host.begin(fixture.request("failed-barrier-c", "v1"))
+        repeat(20) { env.tick() }
+        assertFalse(cancellation.toCompletableFuture().isDone)
+        assertFalse(third.result().toCompletableFuture().isDone)
+        gate.completeExceptionally(IllegalStateException("uncertain removal"))
+        assertEquals(
+            "CLEANUP_FAILED",
+            (done(env, third.result()) as DialogueStartResult.Rejected).code(),
+        )
+        assertNotNull(done(env, cancellation.handle { _, failure -> failure }))
+        assertNotNull(done(env, fixture.host.closeAsync().handle { _, failure -> failure }))
+        assertEquals(1, fixture.prepares.get())
+        assertEquals(1, fixture.surfaces.single().closes)
     }
 
     @Test

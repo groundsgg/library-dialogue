@@ -12,8 +12,10 @@ import gg.grounds.dialogue.core.validation.HostCatalog
 import gg.grounds.dialogue.core.validation.ValidatedDialogue
 import gg.grounds.dialogue.core.validation.ValidationLimits
 import gg.grounds.dialogue.minestom.DialogueServices
+import gg.grounds.dialogue.minestom.MinestomConnectionScope
 import gg.grounds.dialogue.minestom.MinestomDialogueHostTest
 import gg.grounds.dialogue.minestom.MinestomDialogueRequest
+import gg.grounds.dialogue.minestom.input.DialogueInputSource
 import gg.grounds.dialogue.minestom.input.TargetSnapshot
 import java.time.Duration
 import java.util.Optional
@@ -105,31 +107,31 @@ class ChoiceSoundSessionTest {
                 )
             val request =
                 MinestomDialogueRequest(
-                    original.requestId(),
+                    original.requestId,
                     player,
-                    original.hostGeneration(),
+                    original.hostGeneration,
                     content(),
                     DialogueServices(
                         "v1",
                         mapOf("test:available" to ConditionProvider { condition() }),
-                        original.services().actions(),
-                        original.services().outcomes(),
-                        original.services().texts(),
-                        original.services().capabilities(),
+                        original.services.actions(),
+                        original.services.outcomes(),
+                        original.services.texts(),
+                        original.services.capabilities(),
                     ),
-                    original.context(),
-                    original.locale(),
-                    original.preferences(),
-                    original.speakers(),
-                    original.actors(),
-                    original.controls(),
-                    original.openingImpulse(),
+                    original.context,
+                    original.locale,
+                    original.preferences,
+                    original.speakers,
+                    original.actors,
+                    original.controls,
+                    original.openingImpulse,
                 )
             session =
                 MinestomDialogueSession(
                     request,
                     base.options,
-                    ConnectionGuard(player, 1, player.instance),
+                    MinestomConnectionScope(player, 1, player.instance),
                     MinestomDialogueScheduler(player.instance),
                     renderer,
                     token,

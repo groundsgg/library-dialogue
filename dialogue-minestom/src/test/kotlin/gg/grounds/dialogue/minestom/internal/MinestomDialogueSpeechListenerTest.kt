@@ -13,10 +13,12 @@ import gg.grounds.dialogue.core.validation.HostCatalog
 import gg.grounds.dialogue.core.validation.ValidatedDialogue
 import gg.grounds.dialogue.core.validation.ValidationLimits
 import gg.grounds.dialogue.minestom.DialogueServices
+import gg.grounds.dialogue.minestom.MinestomConnectionScope
 import gg.grounds.dialogue.minestom.MinestomDialogueHostTest
 import gg.grounds.dialogue.minestom.MinestomDialogueRequest
 import gg.grounds.dialogue.minestom.MinestomDialogueSpeechEvent
 import gg.grounds.dialogue.minestom.MinestomDialogueSpeechListener
+import gg.grounds.dialogue.minestom.input.DialogueInputSource
 import gg.grounds.dialogue.minestom.input.TargetSnapshot
 import java.time.Duration
 import java.util.Optional
@@ -172,9 +174,9 @@ class MinestomDialogueSpeechListenerTest {
                     PresentationPreferences("npc", Duration.ofMillis(90), false, emptyMap()),
                 )
             val services =
-                if (translations == null) original.services()
+                if (translations == null) original.services
                 else {
-                    val source = original.services()
+                    val source = original.services
                     DialogueServices(
                         source.generation(),
                         source.conditions(),
@@ -195,26 +197,26 @@ class MinestomDialogueSpeechListenerTest {
                 }
             request =
                 MinestomDialogueRequest(
-                    original.requestId(),
+                    original.requestId,
                     player,
-                    original.hostGeneration(),
-                    if (translations == null) original.content()
+                    original.hostGeneration,
+                    if (translations == null) original.content
                     else speechContent(translations, twoMessages),
                     services,
-                    original.context(),
-                    original.locale(),
-                    original.preferences(),
-                    original.speakers(),
-                    original.actors(),
-                    original.controls(),
-                    original.openingImpulse(),
+                    original.context,
+                    original.locale,
+                    original.preferences,
+                    original.speakers,
+                    original.actors,
+                    original.controls,
+                    original.openingImpulse,
                     listener,
                 )
             session =
                 MinestomDialogueSession(
                     request,
                     base.options,
-                    ConnectionGuard(player, 1, player.instance),
+                    MinestomConnectionScope(player, 1, player.instance),
                     MinestomDialogueScheduler(player.instance),
                     renderer,
                     token,
@@ -274,7 +276,7 @@ class MinestomDialogueSpeechListenerTest {
         val event = fixture.listener.revealed.first()
         assertEquals("start", event.view().nodeId())
         assertEquals("npc", event.speakerRole())
-        assertSame(fixture.request.speakers()["npc"], event.speaker())
+        assertSame(fixture.request.speakers["npc"], event.speaker())
 
         val view = fixture.session.snapshot()!!
         assertEquals(
