@@ -310,14 +310,14 @@ class MinestomDialogueSession(
         }
         val bindings =
             HostBindings(
-                services.generation(),
-                services.conditions(),
-                services.actions(),
-                services.outcomes(),
-                services.texts(),
+                services.generation,
+                services.conditions,
+                services.actions,
+                services.outcomes,
+                services.texts,
                 decorated,
                 currentRequest.actors,
-                services.capabilities(),
+                services.capabilities,
             )
         val requestedPreferences = currentRequest.preferences
         val preferences =
@@ -490,14 +490,14 @@ class MinestomDialogueSession(
                 if (
                     geometry != null &&
                         targets != null &&
-                        geometry.surfaceGeneration() == targets.surfaceGeneration()
+                        geometry.surfaceGeneration == targets.surfaceGeneration
                 ) {
                     onFront =
                         NpcHitTest.inDialogueZone(
                             eye,
                             player.position.direction(),
-                            geometry.transform(),
-                            geometry.fronts(),
+                            geometry.transform,
+                            geometry.fronts,
                             NpcHitTest.OcclusionTest { from, to ->
                                 MinestomOcclusion.visible(player.instance, from, to)
                             },

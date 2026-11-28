@@ -60,14 +60,14 @@ class SessionCleanupTest {
                     },
                 )
             host = MinestomDialogueHost(base.options)
-            host.packState().expect(base.player, 1, pack, base.options.assets.pin())
+            host.packState().expect(base.player, 1, pack, base.options.assets.pin)
             host
                 .packState()
                 .observe(
                     base.player,
                     1,
                     pack,
-                    base.options.assets.pin(),
+                    base.options.assets.pin,
                     ResourcePackStatus.SUCCESSFULLY_LOADED,
                 )
         }

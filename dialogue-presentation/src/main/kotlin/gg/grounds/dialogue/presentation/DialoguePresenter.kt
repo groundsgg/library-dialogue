@@ -157,7 +157,7 @@ class DialoguePresenter : DialogueRenderer {
                 theme,
                 metrics,
                 ui,
-                if (preferences.reducedMotion) Duration.ZERO else theme.transition(),
+                if (preferences.reducedMotion) Duration.ZERO else theme.transition,
                 choiceStart,
             )
         )
@@ -196,10 +196,10 @@ class DialoguePresenter : DialogueRenderer {
                         "layout" to layout,
                         "theme" to
                             mapOf(
-                                "id" to theme.id(),
-                                "colours" to theme.colours(),
-                                "selectedScale" to theme.selectedScale(),
-                                "transitionNanos" to theme.transition().toNanos(),
+                                "id" to theme.id,
+                                "colours" to theme.colours,
+                                "selectedScale" to theme.selectedScale,
+                                "transitionNanos" to theme.transition.toNanos(),
                             ),
                         "font" to requireNotNull(profile.metrics).pin(),
                     )
@@ -281,7 +281,7 @@ class DialoguePresenter : DialogueRenderer {
         }
 
         private fun acknowledge(composition: Composition) {
-            acknowledgedView = composition.widgets.semantic()
+            acknowledgedView = composition.widgets.semantic
             choiceCursor = composition.cursor
             val pendingSamePage =
                 pending?.waiters?.any { selectedPages[it] === composition.page } == true
@@ -691,7 +691,7 @@ class DialoguePresenter : DialogueRenderer {
             preferences = operation.next
             operation.committed = true
             outputGeneration++
-            lastWritten = frame?.widgets?.semantic()?.stateRevision ?: -1
+            lastWritten = frame?.widgets?.semantic?.stateRevision ?: -1
             frame?.let(::acknowledge)
             val transferred = ArrayList<CompletableFuture<Void>>()
             inflight?.let {

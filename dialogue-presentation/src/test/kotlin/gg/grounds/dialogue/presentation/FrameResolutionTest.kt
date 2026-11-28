@@ -30,9 +30,9 @@ class FrameResolutionTest {
             )
         val view = PresenterFixtures.view("你好", 2, "c1", 1)
         val frame = presenter.compose(view, "hud", PresentationPreferences.defaults(), 3)
-        assertSame(view, frame.semantic())
-        assertTrue(frame.widgets().isEmpty())
-        assertEquals("semantic", frame.fontPin())
+        assertSame(view, frame.semantic)
+        assertTrue(frame.widgets.isEmpty())
+        assertEquals("semantic", frame.fontPin)
     }
 
     @Test
@@ -147,18 +147,18 @@ class FrameResolutionTest {
                     "hud",
                     PresentationPreferences("hud", Duration.ZERO, true, emptyMap()),
                 )
-            assertSame(theme, normal.theme())
-            assertSame(theme, reduced.theme())
+            assertSame(theme, normal.theme)
+            assertSame(theme, reduced.theme)
             assertEquals(
-                normal.widgets().map { it.hitRect() },
-                reduced.widgets().map { it.hitRect() },
+                normal.widgets.map { it.hitRect() },
+                reduced.widgets.map { it.hitRect() },
             )
             assertEquals(
-                normal.widgets().map { it.visualScale },
-                reduced.widgets().map { it.visualScale },
+                normal.widgets.map { it.visualScale },
+                reduced.widgets.map { it.visualScale },
             )
-            assertTrue(normal.widgets().all { it.transition == theme.transition() })
-            assertTrue(reduced.widgets().all { it.transition == Duration.ZERO })
+            assertTrue(normal.widgets.all { it.transition == theme.transition })
+            assertTrue(reduced.widgets.all { it.transition == Duration.ZERO })
         }
     }
 

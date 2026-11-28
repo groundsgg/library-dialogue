@@ -12,12 +12,12 @@ class TextLayoutTest {
             TextLayout()
                 .layout(ResolvedText("ab cd", "en"), METRICS, TextLayout.TextLimits(12.0, 3))
         assertTrue(result.isValid())
-        assertEquals(12.0, result.width())
-        assertEquals(20.0, result.height())
+        assertEquals(12.0, result.width)
+        assertEquals(20.0, result.height)
         assertEquals(listOf("", ""), result.visible(0))
         assertEquals(listOf("ab", ""), result.visible(2))
         assertEquals(listOf("ab ", "cd"), result.visible(5))
-        assertEquals(20.0, result.height())
+        assertEquals(20.0, result.height)
     }
 
     @Test
@@ -32,7 +32,7 @@ class TextLayoutTest {
             "LAYOUT_OVERFLOW",
             layout
                 .layout(ResolvedText("abcdefghij", "en"), METRICS, TextLayout.TextLimits(8.0, 2))
-                .problem(),
+                .problem,
         )
         assertEquals(
             "MISSING_GLYPH",
@@ -42,7 +42,7 @@ class TextLayoutTest {
                     FontMetrics.defaults(),
                     TextLayout.TextLimits(320.0, 3),
                 )
-                .problem(),
+                .problem,
         )
     }
 

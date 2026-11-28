@@ -28,10 +28,10 @@ class DialogueCatalogLoaderTest {
     fun failedReloadKeepsPinnedSessions() {
         val loader = DialogueCatalogLoader()
         assertTrue(loader.reload(source("Hello", DialogueJsonCodecTest.SOURCE)).isValid())
-        val pinned = loader.current().orElseThrow().entries()["demo:test"]!!
+        val pinned = loader.current().orElseThrow().entries["demo:test"]!!
         val first = pinned.contentPin
         assertTrue(loader.reload(source("Changed", DialogueJsonCodecTest.SOURCE)).isValid())
-        val second = loader.current().orElseThrow().entries()["demo:test"]!!.contentPin
+        val second = loader.current().orElseThrow().entries["demo:test"]!!.contentPin
         assertNotEquals(first, second)
         assertFalse(
             loader
@@ -46,7 +46,7 @@ class DialogueCatalogLoaderTest {
                 )
                 .isValid()
         )
-        assertEquals(second, loader.current().orElseThrow().entries()["demo:test"]!!.contentPin)
+        assertEquals(second, loader.current().orElseThrow().entries["demo:test"]!!.contentPin)
         assertEquals("Hello", pinned.texts.locales["en"]!!["line"])
     }
 
@@ -73,7 +73,7 @@ class DialogueCatalogLoaderTest {
     fun runningSessionsKeepTheirOwnContentPin() {
         val loader = DialogueCatalogLoader()
         loader.reload(source("Hello", DialogueJsonCodecTest.SOURCE))
-        val first = loader.current().orElseThrow().entries()["demo:test"]!!
+        val first = loader.current().orElseThrow().entries["demo:test"]!!
         val clock =
             object : DialogueScheduler {
                 override fun execute(runnable: Runnable) = runnable.run()
@@ -131,7 +131,7 @@ class DialogueCatalogLoaderTest {
         }
         val firstHandle = start("a", first)
         loader.reload(source("Changed", DialogueJsonCodecTest.SOURCE))
-        val second = loader.current().orElseThrow().entries()["demo:test"]!!
+        val second = loader.current().orElseThrow().entries["demo:test"]!!
         val secondHandle = start("b", second)
         assertEquals("Hello", firstHandle.snapshot().text)
         assertEquals("Changed", secondHandle.snapshot().text)
@@ -157,7 +157,7 @@ class DialogueCatalogLoaderTest {
             )
         val loader = DialogueCatalogLoader()
         assertTrue(loader.reload(sources).isValid())
-        val entries = loader.current().orElseThrow().entries()
+        val entries = loader.current().orElseThrow().entries
         assertSame(entries["demo:test"]!!.texts, entries["demo:other"]!!.texts)
         assertSame(entries["demo:test"]!!.catalog, entries["demo:other"]!!.catalog)
     }

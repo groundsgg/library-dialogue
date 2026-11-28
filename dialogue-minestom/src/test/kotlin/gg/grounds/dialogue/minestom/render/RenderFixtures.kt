@@ -79,7 +79,7 @@ class RenderFixtures private constructor() {
                                 },
                                 if (key == "npc") LayoutProfile.npc() else LayoutProfile.hud(),
                                 DialogueTheme.neutral(),
-                                ASSETS.metrics(),
+                                ASSETS.metrics,
                                 false,
                             )
                     ),

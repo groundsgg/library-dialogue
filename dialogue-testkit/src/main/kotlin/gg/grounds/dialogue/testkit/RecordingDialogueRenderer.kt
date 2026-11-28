@@ -10,33 +10,27 @@ import java.util.concurrent.CompletionStage
 /** Thread-safe observation of the public core renderer port. */
 class RecordingDialogueRenderer : DialogueRenderer {
     class PresentationSnapshot(
-        private val sessionId: UUID?,
-        private val audienceId: String?,
-        private val hostGeneration: Long,
+        /** Session identity associated with this recording, or null when absent. */
+        @get:JvmName("sessionId") public val sessionId: UUID?,
+        /** Audience identity associated with this recording, or null when absent. */
+        @get:JvmName("audienceId") public val audienceId: String?,
+        /** Host-supplied connection generation associated with this recording. */
+        @get:JvmName("hostGeneration") public val hostGeneration: Long,
         views: List<DialogueView>,
         configurations: List<PresentationPreferences>,
-        private val closed: Boolean,
-        private val closeCalls: Int,
-        private val rejectedWrites: Int,
+        /** Whether the recording was closed at snapshot time. */
+        @get:JvmName("closed") public val closed: Boolean,
+        /** Number of close calls observed at snapshot time. */
+        @get:JvmName("closeCalls") public val closeCalls: Int,
+        /** Number of writes or configurations rejected after closure at snapshot time. */
+        @get:JvmName("rejectedWrites") public val rejectedWrites: Int,
     ) {
-        private val views = java.util.List.copyOf(views)
-        private val configurations = java.util.List.copyOf(configurations)
-
-        fun sessionId(): UUID? = sessionId
-
-        fun audienceId(): String? = audienceId
-
-        fun hostGeneration(): Long = hostGeneration
-
-        fun views(): List<DialogueView> = views
-
-        fun configurations(): List<PresentationPreferences> = configurations
-
-        fun closed(): Boolean = closed
-
-        fun closeCalls(): Int = closeCalls
-
-        fun rejectedWrites(): Int = rejectedWrites
+        /** Unmodifiable snapshot of recorded semantic writes. */
+        @get:JvmName("views") public val views: List<DialogueView> = java.util.List.copyOf(views)
+        /** Unmodifiable snapshot of recorded presentation configurations. */
+        @get:JvmName("configurations")
+        public val configurations: List<PresentationPreferences> =
+            java.util.List.copyOf(configurations)
 
         override fun equals(other: Any?): Boolean =
             other is PresentationSnapshot &&

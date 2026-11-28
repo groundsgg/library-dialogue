@@ -35,7 +35,7 @@ class ChatInputTokens(
     }
 
     private fun issueAt(choiceId: String?, snapshot: TargetSnapshot, now: Long): String {
-        if (choiceId != null && !snapshot.choices().containsKey(choiceId)) {
+        if (choiceId != null && !snapshot.choices.containsKey(choiceId)) {
             throw IllegalArgumentException("UNISSUED_CHOICE")
         }
         tokens.values.removeIf { it.expires < now }
@@ -49,10 +49,10 @@ class ChatInputTokens(
         tokens[token] =
             Issued(
                 TargetSnapshot.Target(
-                    snapshot.sessionId(),
-                    snapshot.renderRevision(),
-                    snapshot.nodeVisitId(),
-                    snapshot.surfaceGeneration(),
+                    snapshot.sessionId,
+                    snapshot.renderRevision,
+                    snapshot.nodeVisitId,
+                    snapshot.surfaceGeneration,
                     choiceId,
                 ),
                 now + 30_000_000_000L,
@@ -74,11 +74,11 @@ class ChatInputTokens(
         if (issued == null || current == null || issued.expires < now) return Optional.empty()
         val target = issued.target
         if (
-            target.sessionId != current.sessionId() ||
-                target.nodeVisitId != current.nodeVisitId() ||
-                target.renderRevision != current.renderRevision() ||
-                target.surfaceGeneration != current.surfaceGeneration() ||
-                (target.choiceId != null && !current.choices().containsKey(target.choiceId))
+            target.sessionId != current.sessionId ||
+                target.nodeVisitId != current.nodeVisitId ||
+                target.renderRevision != current.renderRevision ||
+                target.surfaceGeneration != current.surfaceGeneration ||
+                (target.choiceId != null && !current.choices.containsKey(target.choiceId))
         ) {
             return Optional.empty()
         }
@@ -94,10 +94,10 @@ class ChatInputTokens(
         tokens.replaceAll { _, issued ->
             Issued(
                 TargetSnapshot.Target(
-                    snapshot.sessionId(),
-                    snapshot.renderRevision(),
-                    snapshot.nodeVisitId(),
-                    snapshot.surfaceGeneration(),
+                    snapshot.sessionId,
+                    snapshot.renderRevision,
+                    snapshot.nodeVisitId,
+                    snapshot.surfaceGeneration,
                     issued.target.choiceId,
                 ),
                 issued.expires,

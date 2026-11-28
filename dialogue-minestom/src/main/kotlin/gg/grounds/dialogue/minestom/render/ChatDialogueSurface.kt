@@ -72,7 +72,7 @@ class ChatDialogueSurface(
         @Volatile private var epoch = 0L
 
         override fun replace(frame: WidgetFrame): CompletionStage<Void> {
-            if (frame.semantic().sessionId != context.sessionId) {
+            if (frame.semantic.sessionId != context.sessionId) {
                 return CompletableFuture.failedFuture(
                     DialogueSurface.FrameRejected("Native frame session mismatch")
                 )
@@ -84,7 +84,7 @@ class ChatDialogueSurface(
             if (closed || !scope.isCurrent() || context.cancellation.isCancelled()) {
                 return CompletableFuture.failedFuture(CancellationException())
             }
-            val view = frame.semantic()
+            val view = frame.semantic
             val key =
                 listOf(
                     view.sessionId,
@@ -153,20 +153,20 @@ class ChatDialogueSurface(
                 } else if (choice.availability != DialogueView.Availability.AVAILABLE) {
                     row =
                         row.append(
-                            Component.text(" · " + ui.choiceReasons().getOrDefault(choice.id, ""))
+                            Component.text(" · " + ui.choiceReasons.getOrDefault(choice.id, ""))
                         )
                 }
                 output = output.appendNewline().append(row)
             }
-            var hint = Component.text(ui.hint(), NamedTextColor.GRAY)
+            var hint = Component.text(ui.hint, NamedTextColor.GRAY)
             if (view.hint != DialogueView.HintPhase.BUSY && choices.isEmpty()) {
                 hint =
                     hint.clickEvent(ClickEvent.runCommand("$route ${tokens.issue(null, snapshot)}"))
             }
             output = output.appendNewline().append(hint)
-            if (ui.notice().isNotEmpty())
+            if (ui.notice.isNotEmpty())
                 output =
-                    output.appendNewline().append(Component.text(ui.notice(), NamedTextColor.GRAY))
+                    output.appendNewline().append(Component.text(ui.notice, NamedTextColor.GRAY))
             if (
                 GsonComponentSerializer.gson()
                     .serialize(output)

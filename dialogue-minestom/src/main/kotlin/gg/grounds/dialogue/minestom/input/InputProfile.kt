@@ -7,11 +7,14 @@ import java.util.HashSet
 /** Minecraft actions, independent of the physical key chosen by the player. */
 @JvmSuppressWildcards
 class InputProfile(
-    private val open: Set<Trigger>,
-    private val confirm: Set<Trigger>,
-    private val primaryConfirm: Trigger,
-    private val scroll: Boolean,
-    private val quietPeriod: Duration,
+    open: Set<Trigger>,
+    confirm: Set<Trigger>,
+    /** Primary confirmation trigger, required to belong to confirm. */
+    @get:JvmName("primaryConfirm") public val primaryConfirm: Trigger,
+    /** Whether scrolling is enabled by this profile. */
+    @get:JvmName("scroll") public val scroll: Boolean,
+    /** Opening quiet period, between 50 milliseconds and 2 seconds inclusive. */
+    @get:JvmName("quietPeriod") public val quietPeriod: Duration,
 ) {
     enum class Trigger {
         ATTACK,
@@ -21,6 +24,11 @@ class InputProfile(
 
     private val copiedOpen = Collections.unmodifiableSet(HashSet(open))
     private val copiedConfirm = Collections.unmodifiableSet(HashSet(confirm))
+
+    /** Unmodifiable copy of opening triggers; swap-hands is not allowed. */
+    @get:JvmName("open") public val open: Set<Trigger> = copiedOpen
+    /** Unmodifiable nonempty copy of confirmation triggers. */
+    @get:JvmName("confirm") public val confirm: Set<Trigger> = copiedConfirm
 
     init {
         if (
@@ -34,16 +42,6 @@ class InputProfile(
             throw IllegalArgumentException("Invalid controls")
         }
     }
-
-    fun open(): Set<Trigger> = copiedOpen
-
-    fun confirm(): Set<Trigger> = copiedConfirm
-
-    fun primaryConfirm(): Trigger = primaryConfirm
-
-    fun scroll(): Boolean = scroll
-
-    fun quietPeriod(): Duration = quietPeriod
 
     override fun equals(other: Any?): Boolean =
         this === other ||

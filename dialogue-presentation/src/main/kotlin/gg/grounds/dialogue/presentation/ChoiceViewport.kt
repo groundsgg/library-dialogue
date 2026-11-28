@@ -34,9 +34,9 @@ class ChoiceViewport {
                         view.nodeVisitId != visit ||
                         view.selectedChoiceId != selection
                 ) {
-                    viewport.window(view.choices, view.selectedChoiceId, capacity).start()
+                    viewport.window(view.choices, view.selectedChoiceId, capacity).start
                 } else {
-                    viewport.window(view.choices, view.selectedChoiceId, capacity, start).start()
+                    viewport.window(view.choices, view.selectedChoiceId, capacity, start).start
                 }
             session = view.sessionId
             visit = view.nodeVisitId
@@ -53,18 +53,15 @@ class ChoiceViewport {
     }
 
     class ChoiceWindow(start: Int, choices: List<ChoiceView>, selectedIndex: Int, total: Int) {
-        private val start = start
-        private val choices = java.util.List.copyOf(choices)
-        private val selectedIndex = selectedIndex
-        private val total = total
-
-        fun start(): Int = start
-
-        fun choices(): List<ChoiceView> = choices
-
-        fun selectedIndex(): Int = selectedIndex
-
-        fun total(): Int = total
+        /** Zero-based choice offset of this window. */
+        @get:JvmName("start") public val start: Int = start
+        /** Unmodifiable snapshot of the supplied choice offers. */
+        @get:JvmName("choices")
+        public val choices: List<ChoiceView> = java.util.List.copyOf(choices)
+        /** Index within this window, or -1 when the selection is outside it or absent. */
+        @get:JvmName("selectedIndex") public val selectedIndex: Int = selectedIndex
+        /** Stored total number of choices in the full offer. */
+        @get:JvmName("total") public val total: Int = total
 
         override fun equals(other: Any?): Boolean =
             other is ChoiceWindow &&

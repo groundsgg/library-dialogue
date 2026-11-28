@@ -46,12 +46,14 @@ import java.util.LinkedHashSet
 class DialogueJsonCodec
 @JvmOverloads
 constructor(private val limits: ValidationLimits = ValidationLimits.defaults()) {
-    class DecodeResult(problems: List<Problem>, private val validated: ValidatedDialogue?) {
-        private val problems = java.util.List.copyOf(problems)
-
-        fun problems(): List<Problem> = problems
-
-        fun validated(): ValidatedDialogue? = validated
+    class DecodeResult(
+        problems: List<Problem>,
+        /** Validator-issued dialogue, or null when validation failed. */
+        @get:JvmName("validated") public val validated: ValidatedDialogue?,
+    ) {
+        /** Unmodifiable snapshot of reported validation problems. */
+        @get:JvmName("problems")
+        public val problems: List<Problem> = java.util.List.copyOf(problems)
 
         fun isValid(): Boolean = validated != null
 
@@ -68,13 +70,12 @@ constructor(private val limits: ValidationLimits = ValidationLimits.defaults()) 
 
     class PreparedContext
     private constructor(
-        private val texts: TextCatalog,
-        private val catalog: HostCatalog,
+        /** Prepared text catalogue snapshot. */
+        @get:JvmName("texts") public val texts: TextCatalog,
+        /** Prepared host catalogue snapshot. */
+        @get:JvmName("catalog") public val catalog: HostCatalog,
         internal val limits: ValidationLimits,
     ) {
-        fun texts(): TextCatalog = texts
-
-        fun catalog(): HostCatalog = catalog
 
         companion object {
             internal fun create(
@@ -85,12 +86,14 @@ constructor(private val limits: ValidationLimits = ValidationLimits.defaults()) 
         }
     }
 
-    class ContextResult(problems: List<Problem>, private val context: PreparedContext?) {
-        private val problems = java.util.List.copyOf(problems)
-
-        fun problems(): List<Problem> = problems
-
-        fun context(): PreparedContext? = context
+    class ContextResult(
+        problems: List<Problem>,
+        /** Prepared author context, or null when preparation failed. */
+        @get:JvmName("context") public val context: PreparedContext?,
+    ) {
+        /** Unmodifiable snapshot of reported validation problems. */
+        @get:JvmName("problems")
+        public val problems: List<Problem> = java.util.List.copyOf(problems)
 
         fun isValid(): Boolean = context != null
 
@@ -168,9 +171,9 @@ constructor(private val limits: ValidationLimits = ValidationLimits.defaults()) 
     ): DecodeResult {
         val context = prepareContext(texts, hostCatalog)
         return if (context.isValid()) {
-            decodeDefinition(definition, context.context()!!)
+            decodeDefinition(definition, context.context!!)
         } else {
-            DecodeResult(context.problems(), null)
+            DecodeResult(context.problems, null)
         }
     }
 
@@ -187,7 +190,7 @@ constructor(private val limits: ValidationLimits = ValidationLimits.defaults()) 
             val dialogue =
                 definition(obj(parse(definition, limits.definitionBytes, "dialogue.json")))
             val result =
-                DialogueValidator().validate(dialogue, context.texts(), context.catalog(), limits)
+                DialogueValidator().validate(dialogue, context.texts, context.catalog, limits)
             return DecodeResult(result.problems, result.validated)
         } catch (failure: DecodeFailure) {
             val node =

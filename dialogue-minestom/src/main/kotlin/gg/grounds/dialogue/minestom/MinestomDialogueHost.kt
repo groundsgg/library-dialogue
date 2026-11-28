@@ -141,8 +141,8 @@ private constructor(
         val tokens = ChatInputTokens(guard, targets, clock::nanoTime)
         val controls =
             DialoguePresenter.Controls(
-                DialoguePresenter.ConfirmAction.valueOf(request.controls.primaryConfirm().name),
-                request.controls.scroll(),
+                DialoguePresenter.ConfirmAction.valueOf(request.controls.primaryConfirm.name),
+                request.controls.scroll,
             )
         val chat =
             ChatDialogueSurface(
@@ -199,7 +199,7 @@ private constructor(
                         hud,
                         LayoutProfile.compactHud(LayoutProfile.ChoicePlacement.BELOW),
                         DialogueTheme.hudPrototype(),
-                        options.assets.hudMetrics(),
+                        options.assets.hudMetrics,
                         false,
                         ::hudLayout,
                     ),
@@ -208,7 +208,7 @@ private constructor(
                         npc,
                         LayoutProfile.npc(),
                         npcTheme,
-                        options.assets.metrics(),
+                        options.assets.metrics,
                         false,
                         { LayoutProfile.npc(NpcPanelOptions.from(it).choiceGap) },
                     ),
@@ -650,7 +650,7 @@ private constructor(
                     "content" to request.content.contentPin.sha256,
                     "author" to request.content.catalog.generation,
                     "policy" to request.content.limits.toString(),
-                    "services" to request.services.generation(),
+                    "services" to request.services.generation,
                     "speakers" to
                         request.speakers.mapValues { (_, binding) ->
                             mapOf(
@@ -659,7 +659,7 @@ private constructor(
                             )
                         },
                     "actors" to (request.actors != null),
-                    "capabilities" to request.services.capabilities().sorted(),
+                    "capabilities" to request.services.capabilities.sorted(),
                     "locale" to listOf(locale.tag, locale.revision, locale.fallbackTag),
                     "preferences" to
                         mapOf(
@@ -671,11 +671,11 @@ private constructor(
                     "context" to ContentFingerprint.argumentData(request.context),
                     "controls" to
                         mapOf(
-                            "open" to controls.open().map { it.name }.sorted(),
-                            "confirm" to controls.confirm().map { it.name }.sorted(),
-                            "primary" to controls.primaryConfirm().name,
-                            "scroll" to controls.scroll(),
-                            "quiet" to controls.quietPeriod().toNanos(),
+                            "open" to controls.open.map { it.name }.sorted(),
+                            "confirm" to controls.confirm.map { it.name }.sorted(),
+                            "primary" to controls.primaryConfirm.name,
+                            "scroll" to controls.scroll,
+                            "quiet" to controls.quietPeriod.toNanos(),
                         ),
                     "openingImpulse" to request.openingImpulse,
                 )

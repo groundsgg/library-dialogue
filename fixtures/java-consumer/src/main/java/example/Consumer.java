@@ -71,6 +71,21 @@ public final class Consumer {
         || content.limits() == null
         || content.contentPin() != content.contentPin())
       throw new AssertionError("Host/localeContext Java accessors changed");
+    var valueGraphemes = new ArrayList<>(List.of("A", "B"));
+    var valueAdvances = new ArrayList<>(List.of(4.0, 5.0));
+    var valueLine = new TextLayout.Line(2, valueGraphemes, valueAdvances, 9.0);
+    var valueLines = new ArrayList<>(List.of(valueLine));
+    var valueLayout = new TextLayout.TextLayoutResult(valueLines, 9.0, 16.0, null);
+    valueGraphemes.clear();
+    valueAdvances.clear();
+    valueLines.clear();
+    if (!valueLayout.visible(3).equals(List.of("A"))
+        || !valueLayout.lines().getFirst().advances().equals(List.of(4.0, 5.0))
+        || valueLine.startGrapheme() != 2
+        || valueLine.width() != 9.0
+        || valueLayout.height() != 16.0
+        || valueLayout.problem() != null)
+      throw new AssertionError("Output value Java constructors or snapshot accessors changed");
     var author = content.definition();
     if (!author.id().equals("consumer:hello")
         || !author.entry().equals("hello")

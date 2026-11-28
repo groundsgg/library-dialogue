@@ -120,8 +120,8 @@ class NativeFrameCommitTest {
 
         init {
             val pack = UUID.randomUUID()
-            packs.expect(player, 1, pack, assets.pin())
-            packs.observe(player, 1, pack, assets.pin(), ResourcePackStatus.SUCCESSFULLY_LOADED)
+            packs.expect(player, 1, pack, assets.pin)
+            packs.observe(player, 1, pack, assets.pin, ResourcePackStatus.SUCCESSFULLY_LOADED)
         }
 
         fun context(key: String, effects: Map<String, String> = emptyMap()) =
@@ -326,12 +326,12 @@ class NativeFrameCommitTest {
             val frame = RenderFixtures.frame("npc", "accepted", 8)
             val small =
                 WidgetFrame(
-                    frame.semantic(),
-                    frame.widgets().filter { it.kind != WidgetFrame.Kind.CHOICE },
-                    frame.fontPin(),
-                    frame.theme(),
-                    frame.chrome(),
-                    frame.scrollbar(),
+                    frame.semantic,
+                    frame.widgets.filter { it.kind != WidgetFrame.Kind.CHOICE },
+                    frame.fontPin,
+                    frame.theme,
+                    frame.chrome,
+                    frame.scrollbar,
                 )
             HudDialogueSurfaceTest.done(env, h.replace(small))
             f.spawn = { _, _, _ -> rejected(sync) }

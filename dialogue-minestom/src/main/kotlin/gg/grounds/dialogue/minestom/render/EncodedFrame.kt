@@ -5,12 +5,13 @@ import java.time.Duration
 import net.kyori.adventure.text.Component
 
 /** Same encoded widgets feed worldspace surfaces; the screen surface uses the combined canvas. */
-class EncodedFrame(widgets: List<EncodedWidget>, private val hud: Component) {
-    private val widgets = java.util.List.copyOf(widgets)
-
-    fun widgets(): List<EncodedWidget> = widgets
-
-    fun hud(): Component = hud
+class EncodedFrame(
+    widgets: List<EncodedWidget>,
+    /** Combined encoded HUD canvas. */
+    @get:JvmName("hud") public val hud: Component,
+) {
+    /** Unmodifiable snapshot of the supplied widgets. */
+    @get:JvmName("widgets") public val widgets: List<EncodedWidget> = java.util.List.copyOf(widgets)
 
     override fun equals(other: Any?): Boolean =
         other is EncodedFrame && widgets == other.widgets && hud == other.hud

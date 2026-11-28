@@ -128,7 +128,7 @@ class NativeReviewRegressionTest {
                     )
             assertTrue(report.isValid(), report.toString())
             content = checkNotNull(report.validated)
-            host.packState().expect(player, 1, pack, options.assets.pin())
+            host.packState().expect(player, 1, pack, options.assets.pin)
             host.packState().observe(player, pack, ResourcePackStatus.SUCCESSFULLY_LOADED)
         }
 

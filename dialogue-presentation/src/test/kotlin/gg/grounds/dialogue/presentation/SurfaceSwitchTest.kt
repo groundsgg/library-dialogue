@@ -27,8 +27,8 @@ class SurfaceSwitchTest {
             .join()
         assertEquals(1, hud.closes)
         assertEquals(1, npc.opens)
-        assertEquals(view.nodeVisitId, npc.frames.last().semantic().nodeVisitId)
-        assertEquals("leave", npc.frames.last().semantic().selectedChoiceId)
+        assertEquals(view.nodeVisitId, npc.frames.last().semantic.nodeVisitId)
+        assertEquals("leave", npc.frames.last().semantic.selectedChoiceId)
         handle.closeAsync().toCompletableFuture().join()
         assertEquals(1, npc.closes)
         handle.closeAsync().toCompletableFuture().join()
@@ -142,7 +142,7 @@ class SurfaceSwitchTest {
         assertFalse(next.toCompletableFuture().isDone)
         first.complete(null)
         assertEquals(2, calls.size)
-        assertEquals("c2", calls.last().semantic().selectedChoiceId)
+        assertEquals("c2", calls.last().semantic.selectedChoiceId)
         handle.closeAsync().toCompletableFuture().join()
     }
 }

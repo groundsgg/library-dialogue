@@ -164,8 +164,8 @@ object HeadlessDialogue {
     private fun scenario(graphical: Boolean): String {
         val loader = DialogueCatalogLoader()
         val loaded = loader.reload(sources())
-        check(loaded.isValid()) { loaded.problems().toString() }
-        val content = loader.current().orElseThrow().entries()["demo:mechanic"]!!
+        check(loaded.isValid()) { loaded.problems.toString() }
+        val content = loader.current().orElseThrow().entries["demo:mechanic"]!!
         val clock = StepClock()
         val frames = ArrayList<DialogueView>()
         val events = ArrayList<OutcomeSink.OutcomeEvent>()

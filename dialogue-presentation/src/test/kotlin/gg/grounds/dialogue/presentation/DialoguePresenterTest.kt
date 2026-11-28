@@ -22,15 +22,15 @@ class DialoguePresenterTest {
                 "npc",
                 PresentationPreferences.defaults(),
             )
-        val hiddenText = hidden.widgets().first { it.kind == WidgetFrame.Kind.TEXT }
-        val fullText = full.widgets().first { it.kind == WidgetFrame.Kind.TEXT }
+        val hiddenText = hidden.widgets.first { it.kind == WidgetFrame.Kind.TEXT }
+        val fullText = full.widgets.first { it.kind == WidgetFrame.Kind.TEXT }
         assertEquals(hiddenText.bounds, fullText.bounds)
-        val before = hidden.widgets().first { it.choiceId == "c1" }
-        val after = full.widgets().first { it.choiceId == "c1" }
+        val before = hidden.widgets.first { it.choiceId == "c1" }
+        val after = full.widgets.first { it.choiceId == "c1" }
         assertEquals(1.08, before.visualScale)
         assertEquals(1.0, after.visualScale)
         assertEquals(before.hitRect(), after.hitRect())
-        val name = full.widgets().first { it.kind == WidgetFrame.Kind.SPEAKER }
+        val name = full.widgets.first { it.kind == WidgetFrame.Kind.SPEAKER }
         assertEquals(
             name.bounds.x + name.bounds.width / 2,
             name.textBounds.x + name.textBounds.width / 2,

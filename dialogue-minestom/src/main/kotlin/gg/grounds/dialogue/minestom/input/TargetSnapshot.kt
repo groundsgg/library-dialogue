@@ -6,16 +6,27 @@ import java.util.HashMap
 import java.util.UUID
 
 class TargetSnapshot(
-    private val sessionId: UUID,
-    private val renderRevision: Long,
-    private val nodeVisitId: Long,
-    private val surfaceGeneration: Long,
+    /** Session identity associated with this snapshot. */
+    @get:JvmName("sessionId") public val sessionId: UUID,
+    /** Render revision associated with the issued targets. */
+    @get:JvmName("renderRevision") public val renderRevision: Long,
+    /** Node-visit identity associated with the issued targets. */
+    @get:JvmName("nodeVisitId") public val nodeVisitId: Long,
+    /** Surface generation associated with this snapshot. */
+    @get:JvmName("surfaceGeneration") public val surfaceGeneration: Long,
     choices: Map<String, WidgetFrame.Rect>,
-    private val stateRevision: Long,
+    /** State revision associated with the targets; legacy constructors use -1. */
+    @get:JvmName("stateRevision") public val stateRevision: Long,
     navigation: Map<WidgetFrame.NavigationDirection, WidgetFrame.NavigationButton>,
 ) {
-    private val choices = Collections.unmodifiableMap(HashMap(choices))
-    private val navigation = Collections.unmodifiableMap(HashMap(navigation))
+    /** Unmodifiable choice-ID map of issued hit bounds. */
+    @get:JvmName("choices")
+    public val choices: Map<String, WidgetFrame.Rect> =
+        Collections.unmodifiableMap(HashMap(choices))
+    /** Unmodifiable snapshot of issued navigation offers by direction. */
+    @get:JvmName("navigation")
+    public val navigation: Map<WidgetFrame.NavigationDirection, WidgetFrame.NavigationButton> =
+        Collections.unmodifiableMap(HashMap(navigation))
 
     constructor(
         sessionId: UUID,
@@ -41,21 +52,6 @@ class TargetSnapshot(
         surfaceGeneration: Long,
         choices: Map<String, WidgetFrame.Rect>,
     ) : this(sessionId, renderRevision, nodeVisitId, surfaceGeneration, choices, -1)
-
-    fun sessionId(): UUID = sessionId
-
-    fun renderRevision(): Long = renderRevision
-
-    fun nodeVisitId(): Long = nodeVisitId
-
-    fun surfaceGeneration(): Long = surfaceGeneration
-
-    fun choices(): Map<String, WidgetFrame.Rect> = choices
-
-    fun stateRevision(): Long = stateRevision
-
-    fun navigation(): Map<WidgetFrame.NavigationDirection, WidgetFrame.NavigationButton> =
-        navigation
 
     override fun equals(other: Any?): Boolean =
         this === other ||

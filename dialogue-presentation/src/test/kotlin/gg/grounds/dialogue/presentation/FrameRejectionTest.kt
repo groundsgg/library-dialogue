@@ -63,7 +63,7 @@ class FrameRejectionTest {
         fun draw(view: DialogueView) = handle.replace(view).toCompletableFuture()
 
         fun choices() =
-            calls.last().widgets().filter { it.kind == WidgetFrame.Kind.CHOICE }.map { it.choiceId }
+            calls.last().widgets.filter { it.kind == WidgetFrame.Kind.CHOICE }.map { it.choiceId }
     }
 
     @Test
@@ -101,7 +101,7 @@ class FrameRejectionTest {
         f.draw(view).join()
         val firstGate = CompletableFuture<Void>()
         val lastGate = CompletableFuture<Void>()
-        f.write = { if (it.widgets().any { w -> w.choiceId == "c4" }) firstGate else lastGate }
+        f.write = { if (it.widgets.any { w -> w.choiceId == "c4" }) firstGate else lastGate }
         assertTrue(f.cursor.setChoiceStart(view, 3).toCompletableFuture().join())
         val first = f.draw(view)
         assertTrue(f.cursor.setChoiceStart(view, 6).toCompletableFuture().join())
@@ -174,7 +174,7 @@ class FrameRejectionTest {
         val rejected = f.view("bad", revision = 2)
         val gate = CompletableFuture<Void>()
         f.write = {
-            if (it.semantic() == rejected) gate else CompletableFuture.completedFuture(null)
+            if (it.semantic == rejected) gate else CompletableFuture.completedFuture(null)
         }
         val first = f.draw(rejected)
         val duplicate = f.draw(rejected)
@@ -185,7 +185,7 @@ class FrameRejectionTest {
         assertTrue(duplicate.isCompletedExceptionally)
         good.join()
         assertTrue(f.cursor.setChoiceStart(newer, 3).toCompletableFuture().join())
-        assertEquals("good", f.calls.last().semantic().text)
+        assertEquals("good", f.calls.last().semantic.text)
         f.handle.closeAsync().toCompletableFuture().join()
     }
 
@@ -194,7 +194,7 @@ class FrameRejectionTest {
         val f = Fixture()
         val firstGate = CompletableFuture<Void>()
         val badGate = CompletableFuture<Void>()
-        f.write = { if (it.semantic().text == "first") firstGate else badGate }
+        f.write = { if (it.semantic.text == "first") firstGate else badGate }
         val first = f.view("first")
         val written = f.draw(first)
         val rejected = f.draw(f.view("bad", revision = 2))

@@ -70,8 +70,8 @@ fun main() {
             """{"schemaVersion":1,"generation":"public","speakers":["npc"],"conditions":{},"actions":{},"gestures":[],"capabilities":[],"durableOutcomes":false}"""
                 .toByteArray(),
         )
-    check(decoded.isValid()) { decoded.problems().toString() }
-    check(checkNotNull(decoded.validated()).contentPin == checkNotNull(report.validated).contentPin)
+    check(decoded.isValid()) { decoded.problems.toString() }
+    check(checkNotNull(decoded.validated).contentPin == checkNotNull(report.validated).contentPin)
     val layout =
         TextLayout()
             .layout(
@@ -79,7 +79,7 @@ fun main() {
                 FontMetrics.defaults(),
                 TextLayout.TextLimits(320.0, 3),
             )
-    check(layout.isValid()) { layout.problem().orEmpty() }
+    check(layout.isValid()) { layout.problem.orEmpty() }
     check(layout.visible(5).single() == "Hello")
     for (type in
         listOf(

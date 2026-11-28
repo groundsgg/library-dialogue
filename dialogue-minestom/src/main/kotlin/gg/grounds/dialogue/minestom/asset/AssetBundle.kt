@@ -17,11 +17,13 @@ import java.util.TreeMap
 /** Immutable verified pack contribution. The host owns pack metadata, composition and hosting. */
 class AssetBundle
 private constructor(
-    private val profile: MinecraftPackProfile,
+    /** Minecraft pack profile verified for this bundle. */
+    @get:JvmName("profile") public val profile: MinecraftPackProfile,
     manifest: ByteArray,
     files: Map<String, ByteArray>,
     glyphs: Map<Int, Glyph>,
-    private val pin: String,
+    /** Verified fingerprint of profile, file hashes and glyph metadata. */
+    @get:JvmName("pin") public val pin: String,
 ) {
     @JvmRecord data class Glyph(val column: Int, val row: Int, val advance: Int)
 
@@ -32,9 +34,15 @@ private constructor(
                 files.forEach { (path, bytes) -> copied[path] = bytes.clone() }
             }
         )
-    private val glyphs: Map<Int, Glyph> = Collections.unmodifiableMap(HashMap(glyphs))
-    private val metrics: MinecraftFontMetrics
-    private val hudMetrics: MinecraftFontMetrics
+    /** Unmodifiable snapshot of verified glyph metadata indexed by code point. */
+    @get:JvmName("glyphs")
+    public val glyphs: Map<Int, Glyph> = Collections.unmodifiableMap(HashMap(glyphs))
+    /** Frozen native font metrics for this verified bundle. */
+    @get:JvmName("metrics") public val metrics: MinecraftFontMetrics
+    /**
+     * Frozen HUD font metrics, or native-compatible fallback metrics when HUD metadata is absent.
+     */
+    @get:JvmName("hudMetrics") public val hudMetrics: MinecraftFontMetrics
     private val hudBackdropAdvances: Map<String, Int>
 
     init {
@@ -142,22 +150,12 @@ private constructor(
 
     fun hasEntry(path: String): Boolean = files.containsKey(path)
 
-    fun profile(): MinecraftPackProfile = profile
-
-    fun pin(): String = pin
-
-    fun metrics(): MinecraftFontMetrics = metrics
-
     /** Frozen native bitmap advances, including transparent viewport gutters. */
     fun hudBackdropAdvance(key: String, half: Int): OptionalInt {
         if (half < 0 || half > 1) throw IllegalArgumentException("Invalid backdrop half")
         val width = hudBackdropAdvances["$key.$half"]
         return if (width == null) OptionalInt.empty() else OptionalInt.of(width)
     }
-
-    fun hudMetrics(): MinecraftFontMetrics = hudMetrics
-
-    fun glyphs(): Map<Int, Glyph> = glyphs
 
     fun manifestBytes(): ByteArray = manifest.clone()
 

@@ -142,7 +142,7 @@ class PublicTestkitTest {
         val closing = handle.stop(DialogueEndReason.CANCELLED)
         clock.runUntilIdle()
         done(closing)
-        assertTrue(surface.snapshots().first().closed())
+        assertTrue(surface.snapshots().first().closed)
         val second =
             runtime.start(
                 DialogueStart(
@@ -171,11 +171,11 @@ class PublicTestkitTest {
         assertEquals(2, calls)
         h2.stop(DialogueEndReason.CANCELLED)
         clock.runUntilIdle()
-        val frames = surface.snapshots().last().frames().size
+        val frames = surface.snapshots().last().frames.size
         late.complete(ActionHandler.ActionResult.SUCCESS)
         clock.advanceBy(Duration.ofSeconds(10))
-        assertEquals(frames, surface.snapshots().last().frames().size)
-        assertTrue(surface.snapshots().last().closed())
+        assertEquals(frames, surface.snapshots().last().frames.size)
+        assertTrue(surface.snapshots().last().closed)
         assertEquals(2, calls)
         assertTrue(outcomes.events().isEmpty())
         runtime.closeAsync()

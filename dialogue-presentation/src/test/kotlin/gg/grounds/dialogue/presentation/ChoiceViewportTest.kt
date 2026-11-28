@@ -20,9 +20,9 @@ class ChoiceViewportTest {
         val window =
             ChoiceViewport()
                 .window(first.choices, first.selectedChoiceId, 3, cursor.startFor(first, 3))
-        assertEquals(3, window.start())
-        assertEquals(-1, window.selectedIndex())
-        assertEquals(listOf("c4", "c5", "c6"), window.choices().map(ChoiceView::id))
+        assertEquals(3, window.start)
+        assertEquals(-1, window.selectedIndex)
+        assertEquals(listOf("c4", "c5", "c6"), window.choices.map(ChoiceView::id))
         assertEquals(3, cursor.startFor(PresenterFixtures.view("Hello", 5, "c1", 2), 3))
         assertFalse(cursor.browse(first, 3, 99))
         assertEquals(0, cursor.startFor(PresenterFixtures.view("Hello", 5, "c2", 3), 3))
@@ -47,13 +47,12 @@ class ChoiceViewportTest {
         )
         handle.replace(view).toCompletableFuture().join()
         val last = surface.frames.last()
-        assertSame(view, last.semantic())
-        assertTrue(last.widgets().none { it.selected })
+        assertSame(view, last.semantic)
+        assertTrue(last.widgets.none { it.selected })
         assertEquals(
             3,
-            last
-                .scrollbar()!!
-                .buttons()
+            last.scrollbar!!
+                .buttons
                 .first { it.direction == WidgetFrame.NavigationDirection.PREVIOUS }
                 .pageStart!! + 3,
         )
@@ -70,11 +69,11 @@ class ChoiceViewportTest {
         val viewport = ChoiceViewport()
         for (choice in offers) {
             val window = viewport.window(offers, choice.id, 3)
-            assertTrue(window.choices().size <= 3)
-            assertTrue(window.choices().any { it.id == choice.id })
-            reached += window.choices().map(ChoiceView::id)
+            assertTrue(window.choices.size <= 3)
+            assertTrue(window.choices.any { it.id == choice.id })
+            reached += window.choices.map(ChoiceView::id)
         }
         assertEquals(setOf("c1", "c2", "c3", "c4", "c5", "c6", "leave"), reached)
-        assertEquals(6, viewport.window(offers, "leave", 3).start())
+        assertEquals(6, viewport.window(offers, "leave", 3).start)
     }
 }

@@ -304,3 +304,22 @@ view text. The stored `ValidatedDialogue.contentPin` is a property;
 `TextCatalog.contentPin()`, `structuralProblems(...)` and
 `ValidationReport.isValid()` remain computations. All port, provider, resolver,
 lifecycle and builder operations remain methods.
+
+## Adapter and output values
+
+Final stored values in presentation layouts, themes, label payloads, widget frames,
+JSON results and prepared context, native service/input/speech/output payloads,
+verified asset metadata, and Testkit recording snapshots now use Kotlin properties.
+For example, use `decoded.validated`, `layout.lines`, `frame.widgets`,
+`profile.confirm`, and `recording.frames`. Java retains the original accessor
+names and descriptors through getter-level `@JvmName`. Kotlin source, callable
+references and metadata/reflection consumers must adopt the property form.
+
+Collection snapshots, copied trigger sets, constructor defaults, validation and
+record types retain their existing behavior. Speaker bindings and service payloads
+retain borrowed host references. Recorded snapshots remain fixed while
+`current()` and `snapshots()` continue to observe live owners. Layout, resolving,
+loading, activation, rendering, listener and lifecycle operations remain methods.
+Derived queries such as `isValid()`, `enabled()`, `canvasBounds()`, `themeId()` and
+`hitRect()` remain methods. `ContentSources.dialogues()/texts()/hostCatalog()` and
+`AssetBundle.manifestBytes()/entries()` remain explicit copying operations.

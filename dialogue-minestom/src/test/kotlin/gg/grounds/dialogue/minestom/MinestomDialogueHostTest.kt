@@ -120,11 +120,11 @@ internal class MinestomDialogueHostTest {
                 content,
                 DialogueServices(
                     binding,
-                    services.conditions(),
-                    services.actions(),
-                    services.outcomes(),
-                    services.texts(),
-                    services.capabilities(),
+                    services.conditions,
+                    services.actions,
+                    services.outcomes,
+                    services.texts,
+                    services.capabilities,
                 ),
                 emptyMap(),
                 LocaleContext("en", 0, "en"),
@@ -341,14 +341,14 @@ internal class MinestomDialogueHostTest {
         done(env, fixture.host.closeAsync())
         val host = MinestomDialogueHost(fixture.options)
         val id = UUID.randomUUID()
-        host.packState().expect(fixture.player, 1, id, fixture.options.assets.pin())
+        host.packState().expect(fixture.player, 1, id, fixture.options.assets.pin)
         host
             .packState()
             .observe(
                 fixture.player,
                 1,
                 id,
-                fixture.options.assets.pin(),
+                fixture.options.assets.pin,
                 net.kyori.adventure.resource.ResourcePackStatus.SUCCESSFULLY_LOADED,
             )
         val ticket = host.begin(fixture.request("native-input", "v1"))
@@ -390,14 +390,14 @@ internal class MinestomDialogueHostTest {
         done(env, fixture.host.closeAsync())
         val host = MinestomDialogueHost(fixture.options)
         val id = UUID.randomUUID()
-        host.packState().expect(fixture.player, 1, id, fixture.options.assets.pin())
+        host.packState().expect(fixture.player, 1, id, fixture.options.assets.pin)
         host
             .packState()
             .observe(
                 fixture.player,
                 1,
                 id,
-                fixture.options.assets.pin(),
+                fixture.options.assets.pin,
                 net.kyori.adventure.resource.ResourcePackStatus.SUCCESSFULLY_LOADED,
             )
         val ticket = host.begin(fixture.request("native", "v1"))
@@ -443,10 +443,10 @@ internal class MinestomDialogueHostTest {
                 fixture.options.copy(profile = profile, assets = assets, channels = channels)
             )
         val pack = UUID.randomUUID()
-        host.packState().expect(fixture.player, 1, pack, assets.pin())
+        host.packState().expect(fixture.player, 1, pack, assets.pin)
         host
             .packState()
-            .observe(fixture.player, 1, pack, assets.pin(), ResourcePackStatus.SUCCESSFULLY_LOADED)
+            .observe(fixture.player, 1, pack, assets.pin, ResourcePackStatus.SUCCESSFULLY_LOADED)
         val preferences =
             PresentationPreferences(
                 "npc",

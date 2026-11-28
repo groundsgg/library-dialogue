@@ -173,7 +173,7 @@ class MinecraftWidgetEncoderTest {
                                             LayoutProfile.Style.HUD_CARDS,
                                         ),
                                         DialogueTheme.hudPrototype(),
-                                        assets.hudMetrics(),
+                                        assets.hudMetrics,
                                         false,
                                     )
                             ),
@@ -181,11 +181,11 @@ class MinecraftWidgetEncoderTest {
                         )
                     val frame = presenter.compose(view, "hud", PresentationPreferences.defaults())
                     val encoded = MinecraftWidgetEncoder().encode(frame, assets)
-                    for (widget in frame.widgets().filter { it.kind == WidgetFrame.Kind.CHOICE }) {
+                    for (widget in frame.widgets.filter { it.kind == WidgetFrame.Kind.CHOICE }) {
                         val lines = widget.layout.visible(widget.visibleGraphemes)
                         var minimum = Double.POSITIVE_INFINITY
                         var maximum = Double.NEGATIVE_INFINITY
-                        for (part in parts(encoded.hud()).toList()) {
+                        for (part in parts(encoded.hud).toList()) {
                             if (
                                 part is TextComponent &&
                                     lines.contains(part.content()) &&
@@ -197,12 +197,12 @@ class MinecraftWidgetEncoderTest {
                                 minimum =
                                     minOf(
                                         minimum,
-                                        checkNotNull(frame.chrome()).baseline - ascent + ink[0],
+                                        checkNotNull(frame.chrome).baseline - ascent + ink[0],
                                     )
                                 maximum =
                                     maxOf(
                                         maximum,
-                                        checkNotNull(frame.chrome()).baseline - ascent + ink[1],
+                                        checkNotNull(frame.chrome).baseline - ascent + ink[1],
                                     )
                             }
                         }
@@ -237,15 +237,15 @@ class MinecraftWidgetEncoderTest {
             )
         val frame =
             WidgetFrame(
-                base.semantic(),
-                base.widgets(),
-                base.fontPin(),
-                base.theme(),
+                base.semantic,
+                base.widgets,
+                base.fontPin,
+                base.theme,
                 null,
                 scrollbar,
             )
         val bar =
-            MinecraftWidgetEncoder().encode(frame, RenderFixtures.ASSETS).widgets().first {
+            MinecraftWidgetEncoder().encode(frame, RenderFixtures.ASSETS).widgets.first {
                 it.kind == WidgetFrame.Kind.SCROLLBAR
             }
         assertTrue(plain(bar.front).codePoints().anyMatch { it in 0xe700 until 0xe780 })
@@ -273,7 +273,7 @@ class MinecraftWidgetEncoderTest {
                         RenderFixtures.frame(key, "Hello", 5),
                         RenderFixtures.ASSETS,
                     )
-            for (widget in encoded.widgets()) {
+            for (widget in encoded.widgets) {
                 if (widget.kind == WidgetFrame.Kind.HINT) continue
                 for (face in listOf(widget.front, widget.back)) {
                     val codes = plain(face).codePoints().toArray()
@@ -299,7 +299,7 @@ class MinecraftWidgetEncoderTest {
                     RenderFixtures.frame("npc", "Hello", 5),
                     RenderFixtures.ASSETS,
                 )
-        val text = encoded.widgets().first { it.id == "text" }
+        val text = encoded.widgets.first { it.id == "text" }
         val letters =
             parts(text.front)
                 .filter { it is TextComponent && it.content() == "Hello" }
@@ -319,8 +319,8 @@ class MinecraftWidgetEncoderTest {
         for (key in listOf("hud", "npc")) {
             val frame = RenderFixtures.frame(key, "Hello", 5)
             val encoded = encoder.encode(frame, RenderFixtures.ASSETS)
-            assertEquals(frame.widgets().map { it.id }, encoded.widgets().map { it.id })
-            assertEquals("ask", encoded.widgets().first { it.id == "choice:ask" }.choiceId)
+            assertEquals(frame.widgets.map { it.id }, encoded.widgets.map { it.id })
+            assertEquals("ask", encoded.widgets.first { it.id == "choice:ask" }.choiceId)
         }
     }
 
@@ -330,8 +330,8 @@ class MinecraftWidgetEncoderTest {
         val first = encoder.encode(RenderFixtures.frame("hud", "Hello", 1), RenderFixtures.ASSETS)
         val complete =
             encoder.encode(RenderFixtures.frame("hud", "Hello", 5), RenderFixtures.ASSETS)
-        val firstWidget = first.widgets().first()
-        val completeWidget = complete.widgets().first()
+        val firstWidget = first.widgets.first()
+        val completeWidget = complete.widgets.first()
         assertEquals(firstWidget.bounds, completeWidget.bounds)
         assertFalse(plain(firstWidget.front).contains("Hello"))
         assertTrue(plain(completeWidget.front).contains("Hello"))
@@ -341,14 +341,14 @@ class MinecraftWidgetEncoderTest {
     @Test
     fun namesStayCentered() {
         val frame = RenderFixtures.frame("npc", "Hello", 5)
-        val name = frame.widgets().first { it.id == "speaker" }
+        val name = frame.widgets.first { it.id == "speaker" }
         assertEquals(
             name.bounds.x + name.bounds.width / 2,
             name.textBounds.x + name.textBounds.width / 2,
             0.001,
         )
         val encoded = MinecraftWidgetEncoder().encode(frame, RenderFixtures.ASSETS)
-        assertEquals(name.bounds, encoded.widgets().first { it.id == "speaker" }.bounds)
+        assertEquals(name.bounds, encoded.widgets.first { it.id == "speaker" }.bounds)
     }
 
     @Test
@@ -356,9 +356,9 @@ class MinecraftWidgetEncoderTest {
         val frame = RenderFixtures.frame("hud", "Hello", 5)
         val altered =
             WidgetFrame(
-                frame.semantic(),
-                frame.widgets(),
-                frame.fontPin(),
+                frame.semantic,
+                frame.widgets,
+                frame.fontPin,
                 DialogueTheme(
                     "other",
                     mapOf(
@@ -372,8 +372,8 @@ class MinecraftWidgetEncoderTest {
                 ),
             )
         assertNotEquals(
-            MinecraftWidgetEncoder().encode(frame, RenderFixtures.ASSETS).hud(),
-            MinecraftWidgetEncoder().encode(altered, RenderFixtures.ASSETS).hud(),
+            MinecraftWidgetEncoder().encode(frame, RenderFixtures.ASSETS).hud,
+            MinecraftWidgetEncoder().encode(altered, RenderFixtures.ASSETS).hud,
         )
     }
 
@@ -383,11 +383,11 @@ class MinecraftWidgetEncoderTest {
         assertThrows(DialoguePresenter.FallbackRequired::class.java) {
             MinecraftWidgetEncoder()
                 .encode(
-                    WidgetFrame(frame.semantic(), frame.widgets(), "wrong-pin", frame.theme()),
+                    WidgetFrame(frame.semantic, frame.widgets, "wrong-pin", frame.theme),
                     RenderFixtures.ASSETS,
                 )
         }
-        val old = frame.widgets().first()
+        val old = frame.widgets.first()
         val bad =
             WidgetFrame.Widget(
                 old.id,
@@ -406,7 +406,7 @@ class MinecraftWidgetEncoderTest {
         assertThrows(DialoguePresenter.FallbackRequired::class.java) {
             MinecraftWidgetEncoder()
                 .encode(
-                    WidgetFrame(frame.semantic(), listOf(bad), frame.fontPin(), frame.theme()),
+                    WidgetFrame(frame.semantic, listOf(bad), frame.fontPin, frame.theme),
                     RenderFixtures.ASSETS,
                 )
         }

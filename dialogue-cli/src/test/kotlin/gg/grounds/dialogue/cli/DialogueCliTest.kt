@@ -62,7 +62,7 @@ internal class DialogueCliTest {
         val source = checkNotNull(ProjectInputs.read(root).sources())
         val loaded = DialogueCatalogLoader().reload(source)
         assertEquals(
-            checkNotNull(loaded.candidate()).contentPin().sha256,
+            checkNotNull(loaded.candidate).contentPin.sha256,
             json["contentPin"].asString,
         )
         assertArrayEquals(result.out, validate().out)

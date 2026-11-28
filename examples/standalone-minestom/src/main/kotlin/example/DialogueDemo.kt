@@ -192,7 +192,7 @@ class DialogueDemo private constructor() {
                 println(
                     "DIALOGUE_DEMO_READY profile=${profile.id} protocol=${MinecraftServer.PROTOCOL_VERSION}" +
                         " port=${MinecraftServer.getServer().port} packPort=${pack.port()}" +
-                        " packSha256=${pack.sha256()} manifestPin=${assets.pin()}"
+                        " packSha256=${pack.sha256()} manifestPin=${assets.pin}"
                 )
                 if ("--shutdown-probe" in args) {
                     app.prepareShutdownProbe()
@@ -373,7 +373,7 @@ class DialogueDemo private constructor() {
                             Duration.ofSeconds(10),
                             Duration.ofSeconds(30),
                         ),
-                        assets.profile(),
+                        assets.profile,
                         assets,
                         channels,
                         UiLabelSource.defaults(),
@@ -399,7 +399,7 @@ class DialogueDemo private constructor() {
         fun connect(player: Player): Live {
             val live = Live(player)
             players[player] = live
-            host.packState().expect(player, 1, pack.packId(), assets.pin())
+            host.packState().expect(player, 1, pack.packId(), assets.pin)
             player.sendResourcePacks(pack.request())
             player.sendMessage(
                 "/dialogue · /renderer hud|npc|chat · /hudchoices below|left|right · /lang en|de ·" +
@@ -721,7 +721,7 @@ class DialogueDemo private constructor() {
 
             fun testPack(mode: String): CompletionStage<Void> {
                 if (mode == "status") {
-                    val ready = host.packState().isReady(player, 1, assets.pin())
+                    val ready = host.packState().isReady(player, 1, assets.pin)
                     val output = ticket?.status()?.effectiveSurface ?: "no dialogue"
                     player.sendMessage(
                         "Pack test: $packStatus; ready=$ready; requested=$renderer; output=$output"
@@ -747,7 +747,7 @@ class DialogueDemo private constructor() {
                     val requestedPack = UUID.randomUUID()
                     packId = requestedPack
                     packStatus = "REQUESTED"
-                    host.packState().expect(player, 1, requestedPack, assets.pin())
+                    host.packState().expect(player, 1, requestedPack, assets.pin)
                     player.sendResourcePacks(pack.request(requestedPack, mode == "fail"))
                     player.sendMessage(
                         if (mode == "fail") {
@@ -975,7 +975,7 @@ class DialogueDemo private constructor() {
                     player,
                     1,
                     pack.packId(),
-                    assets.pin(),
+                    assets.pin,
                     ResourcePackStatus.SUCCESSFULLY_LOADED,
                 )
             live.renderer = "npc"
@@ -993,7 +993,7 @@ class DialogueDemo private constructor() {
                         player,
                         1,
                         pack.packId(),
-                        assets.pin(),
+                        assets.pin,
                         ResourcePackStatus.SUCCESSFULLY_LOADED,
                     )
                 live.begin().toCompletableFuture().get(5, TimeUnit.SECONDS)
@@ -1128,7 +1128,7 @@ class DialogueDemo private constructor() {
                     player,
                     1,
                     pack.packId(),
-                    assets.pin(),
+                    assets.pin,
                     ResourcePackStatus.SUCCESSFULLY_LOADED,
                 )
             live.begin().toCompletableFuture().get(5, TimeUnit.SECONDS)

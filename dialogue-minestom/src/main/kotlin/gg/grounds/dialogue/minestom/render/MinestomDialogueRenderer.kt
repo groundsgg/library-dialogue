@@ -244,7 +244,7 @@ class MinestomDialogueRenderer(
         }
 
         private fun invalidate() {
-            targets.current()?.let { targets.invalidateCurrent(it.surfaceGeneration()) }
+            targets.current()?.let { targets.invalidateCurrent(it.surfaceGeneration) }
         }
 
         private fun report() {
@@ -383,8 +383,8 @@ class MinestomDialogueRenderer(
                         displayed !== targets.current() ||
                         currentLatest == null ||
                         currentLatest != acknowledgedView ||
-                        displayed.stateRevision() != currentLatest.stateRevision ||
-                        displayed.renderRevision() != currentLatest.renderRevision ||
+                        displayed.stateRevision != currentLatest.stateRevision ||
+                        displayed.renderRevision != currentLatest.renderRevision ||
                         currentDelegate !is ChoiceViewport.Controller
                 ) {
                     result.complete(InputResult.STALE)

@@ -106,16 +106,16 @@ class UiLabelsTest {
                                 true,
                             )
                         )
-                val verb = plain.hint().substringAfterLast(" · ")
+                val verb = plain.hint.substringAfterLast(" · ")
                 assertEquals(
                     (if (phase == DialogueView.HintPhase.CHOOSE) "\ue792 · " else "") +
                         glyph +
                         " · " +
                         verb,
-                    icons.hint(),
+                    icons.hint,
                 )
-                assertEquals(plain.notice(), icons.notice())
-                assertFalse(plain.hint().any { it in '\ue790'..'\ue793' })
+                assertEquals(plain.notice, icons.notice)
+                assertFalse(plain.hint.any { it in '\ue790'..'\ue793' })
             }
         }
     }
@@ -126,7 +126,7 @@ class UiLabelsTest {
         val presenter = presenter { request ->
             seen += request
             UiLabelSource.UiLabels(
-                if (request.localeTag() == "fr") "Continuer" else "Continue",
+                if (request.localeTag == "fr") "Continuer" else "Continue",
                 "",
                 emptyMap(),
             )
@@ -137,8 +137,8 @@ class UiLabelsTest {
         val second = presenter.compose(next, "hud", PresentationPreferences.defaults())
         assertEquals("Continue", text(first, "hint"))
         assertEquals("Continuer", text(second, "hint"))
-        assertEquals(view.nodeVisitId, second.semantic().nodeVisitId)
-        assertEquals(DialoguePresenter.ConfirmAction.USE, seen.last().controls().confirm)
+        assertEquals(view.nodeVisitId, second.semantic.nodeVisitId)
+        assertEquals(DialoguePresenter.ConfirmAction.USE, seen.last().controls.confirm)
     }
 
     @Test
@@ -146,7 +146,7 @@ class UiLabelsTest {
         val presenter = presenter { request ->
             UiLabelSource.UiLabels(
                 "Continue",
-                if (request.notice() == "CHOICES_CHANGED") "Choices changed" else "",
+                if (request.notice == "CHOICES_CHANGED") "Choices changed" else "",
                 emptyMap(),
             )
         }
@@ -158,15 +158,15 @@ class UiLabelsTest {
                 PresentationPreferences.defaults(),
             )
         assertEquals("Choices changed", text(frame, "status"))
-        val hint = frame.widgets().first { it.id == "hint" }
-        val status = frame.widgets().first { it.id == "status" }
+        val hint = frame.widgets.first { it.id == "hint" }
+        val status = frame.widgets.first { it.id == "status" }
         assertTrue(status.bounds.y >= hint.bounds.y + hint.bounds.height)
     }
 
     @Test
     fun unavailableCardsExposeLocalizedReason() {
         val presenter = presenter { request ->
-            assertEquals("CHOICE_UNAVAILABLE", request.unavailableReasons()["c1"])
+            assertEquals("CHOICE_UNAVAILABLE", request.unavailableReasons["c1"])
             UiLabelSource.UiLabels("Continue", "", mapOf("c1" to "Not available"))
         }
         val view = PresenterFixtures.view("Hello", 5, "c2", 1)
@@ -185,7 +185,7 @@ class UiLabelsTest {
                 PresentationPreferences.defaults(),
             )
         assertEquals("Ask\nNot available", text(frame, "choice:c1"))
-        assertFalse(frame.widgets().first { it.id == "choice:c1" }.enabled)
+        assertFalse(frame.widgets.first { it.id == "choice:c1" }.enabled)
     }
 
     @Test
@@ -198,7 +198,7 @@ class UiLabelsTest {
             text(presenter.compose(view, "hud", PresentationPreferences.defaults()), "hint"),
         )
         assertFalse(
-            presenter.compose(view, "hud", PresentationPreferences.defaults()).widgets().any {
+            presenter.compose(view, "hud", PresentationPreferences.defaults()).widgets.any {
                 it.id == "status"
             }
         )
@@ -263,6 +263,6 @@ class UiLabelsTest {
             )
 
         fun text(frame: WidgetFrame, id: String): String =
-            frame.widgets().first { it.id == id }.text.plain
+            frame.widgets.first { it.id == id }.text.plain
     }
 }

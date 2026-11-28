@@ -387,7 +387,7 @@ class ChatDialogueSurfaceTest {
             .replace(WidgetFrame(next, emptyList(), "semantic", "semantic"))
             .toCompletableFuture()
             .join()
-        assertEquals(count, checkNotNull(targets.current()).choices().size)
+        assertEquals(count, checkNotNull(targets.current()).choices.size)
         val plain = PlainTextComponentSerializer.plainText().serialize(output.first())
         repeat(count) { assertTrue(plain.contains("Choice $it")) }
         handle.closeAsync().toCompletableFuture().join()

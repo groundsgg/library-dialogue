@@ -196,10 +196,10 @@ class ReviewFormatRegressionsTest {
                     mapOf("en" to DialogueJsonCodecTest.bytes("{\"line\":\"Hi\"}")),
                     DialogueJsonCodecTest.bytes(host),
                 )
-            assertTrue(decoded.isValid(), "$number ${decoded.problems()}")
+            assertTrue(decoded.isValid(), "$number ${decoded.problems}")
             assertEquals(
                 checkNotNull(validated.validated).contentPin,
-                decoded.validated()!!.contentPin,
+                decoded.validated!!.contentPin,
             )
         }
     }

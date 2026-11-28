@@ -37,7 +37,7 @@ class SurfaceInputTargets {
         valid: BooleanSupplier,
     ) {
         val old = live[generation]
-        val view = frame.semantic()
+        val view = frame.semantic
         if (old == null && generation <= highWater) return
         if (
             old != null &&
@@ -55,7 +55,7 @@ class SurfaceInputTargets {
             EnumMap<WidgetFrame.NavigationDirection, WidgetFrame.NavigationButton>(
                 WidgetFrame.NavigationDirection::class.java
             )
-        frame.scrollbar()?.buttons()?.forEach { button ->
+        frame.scrollbar?.buttons?.forEach { button ->
             if (button.choiceId != null && !allowed.contains(button.choiceId)) {
                 throw IllegalArgumentException("UNISSUED_NAVIGATION_CHOICE")
             }
@@ -100,7 +100,7 @@ class SurfaceInputTargets {
         val snapshot = issued?.snapshot
         if (snapshot == null || !issued.valid.asBoolean) return null
         return synchronized(this) {
-            if (live[snapshot.surfaceGeneration()] === issued) snapshot else null
+            if (live[snapshot.surfaceGeneration] === issued) snapshot else null
         }
     }
 }

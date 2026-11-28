@@ -58,7 +58,7 @@ internal class NpcNavigationTest {
                             surface,
                             LayoutProfile.npc(),
                             DialogueTheme.neutral(),
-                            fixture.options.assets.metrics(),
+                            fixture.options.assets.metrics,
                             false,
                         )
                 ),
@@ -78,9 +78,9 @@ internal class NpcNavigationTest {
         rect: WidgetFrame.Rect,
     ) {
         val eye = fixture.player.position.add(0.0, fixture.player.eyeHeight, 0.0)
-        val height = frame.widgets().first { it.kind == WidgetFrame.Kind.TEXT }.bounds.height
+        val height = frame.widgets.first { it.kind == WidgetFrame.Kind.TEXT }.bounds.height
         val hinge =
-            frame.widgets().filter { it.kind == WidgetFrame.Kind.CHOICE }.minOf { it.bounds.x }
+            frame.widgets.filter { it.kind == WidgetFrame.Kind.CHOICE }.minOf { it.bounds.x }
         val anchor =
             MinestomSpeakerBinding.AnchorSnapshot(
                 Vec(0.0, 42.0, 0.0),
@@ -120,7 +120,7 @@ internal class NpcNavigationTest {
         frame: WidgetFrame,
         direction: WidgetFrame.NavigationDirection,
     ): WidgetFrame.NavigationButton =
-        checkNotNull(frame.scrollbar()).buttons().first { it.direction == direction }
+        checkNotNull(frame.scrollbar).buttons.first { it.direction == direction }
 
     @Test
     fun arrowsOnlyPageAndDisabledEndCannotConfirmAnAnswer(env: Env) {
@@ -174,7 +174,7 @@ internal class NpcNavigationTest {
                     env,
                     fixture,
                     last,
-                    last.widgets().first { it.kind == WidgetFrame.Kind.TEXT }.bounds,
+                    last.widgets.first { it.kind == WidgetFrame.Kind.TEXT }.bounds,
                 )
                 click(env, fixture, 5)
                 assertEquals(visit, handle.snapshot().nodeVisitId)
@@ -209,7 +209,7 @@ internal class NpcNavigationTest {
             click(env, fixture, 2)
             assertEquals("c1", handle.snapshot().selectedChoiceId)
             // The second visible row now represents c4.
-            val row = first.widgets().first { it.choiceId == "c1" }
+            val row = first.widgets.first { it.choiceId == "c1" }
             aim(env, fixture, first, row.bounds)
             assertEquals("c4", handle.snapshot().selectedChoiceId)
             click(env, fixture, 3)
@@ -277,7 +277,7 @@ internal class NpcNavigationTest {
                         as DialogueStartResult.Started)
                     .handle
             val frame = frame(fixture, handle)
-            val second = frame.widgets().first { it.choiceId == "c1" }
+            val second = frame.widgets.first { it.choiceId == "c1" }
             aim(env, fixture, frame, second.bounds)
             assertEquals("c1", handle.snapshot().selectedChoiceId)
             fixture.packet(ClientHeldItemChangePacket(1))

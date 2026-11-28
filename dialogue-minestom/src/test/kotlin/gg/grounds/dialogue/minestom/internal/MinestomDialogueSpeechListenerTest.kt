@@ -181,10 +181,10 @@ class MinestomDialogueSpeechListenerTest {
                 else {
                     val source = original.services
                     DialogueServices(
-                        source.generation(),
-                        source.conditions(),
-                        source.actions(),
-                        source.outcomes(),
+                        source.generation,
+                        source.conditions,
+                        source.actions,
+                        source.outcomes,
                         TextResolver.catalogue(
                             TextCatalog(
                                 translations.mapValues { (_, line) ->
@@ -195,7 +195,7 @@ class MinestomDialogueSpeechListenerTest {
                             ),
                             "en",
                         ),
-                        source.capabilities(),
+                        source.capabilities,
                     )
                 }
             request =
@@ -262,24 +262,22 @@ class MinestomDialogueSpeechListenerTest {
 
         assertEquals(1, fixture.listener.begun.size)
         val beginning = fixture.listener.begun.single()
-        assertTrue(beginning.view().revealedGraphemes > 0)
-        assertEquals(beginning.view().sessionId, beginning.timing().sessionId)
+        assertTrue(beginning.view.revealedGraphemes > 0)
+        assertEquals(beginning.view.sessionId, beginning.timing.sessionId)
         assertEquals(
-            beginning.view().totalGraphemes * 90_000_000L,
-            beginning.timing().endNanos - beginning.timing().enteredNanos,
+            beginning.view.totalGraphemes * 90_000_000L,
+            beginning.timing.endNanos - beginning.timing.enteredNanos,
         )
-        assertEquals("Hell", fixture.listener.revealed.joinToString("") { it.revealed() })
-        assertTrue(
-            fixture.listener.revealed.all { it.view().state == DialogueView.State.REVEALING }
-        )
+        assertEquals("Hell", fixture.listener.revealed.joinToString("") { it.revealed })
+        assertTrue(fixture.listener.revealed.all { it.view.state == DialogueView.State.REVEALING })
         assertEquals(
             MinestomDialogueSpeechListener.StopReason.PAUSED,
             fixture.listener.stopped.last(),
         )
         val event = fixture.listener.revealed.first()
-        assertEquals("start", event.view().nodeId)
-        assertEquals("npc", event.speakerRole())
-        assertSame(fixture.request.speakers["npc"], event.speaker())
+        assertEquals("start", event.view.nodeId)
+        assertEquals("npc", event.speakerRole)
+        assertSame(fixture.request.speakers["npc"], event.speaker)
 
         val view = fixture.session.snapshot()!!
         assertEquals(
@@ -299,7 +297,7 @@ class MinestomDialogueSpeechListenerTest {
             ),
         )
         env.tick()
-        assertEquals("Hell", fixture.listener.revealed.joinToString("") { it.revealed() })
+        assertEquals("Hell", fixture.listener.revealed.joinToString("") { it.revealed })
         assertEquals(
             MinestomDialogueSpeechListener.StopReason.SESSION_ENDED,
             fixture.listener.stopped.last(),
@@ -363,7 +361,7 @@ class MinestomDialogueSpeechListenerTest {
         )
         env.tick()
 
-        val deltas = fixture.listener.revealed.map { it.revealed() }
+        val deltas = fixture.listener.revealed.map { it.revealed }
         assertEquals("A👩‍💻, B", deltas.joinToString(""))
         assertTrue(deltas.contains("👩‍💻"))
         assertTrue(deltas.contains(","))
@@ -452,8 +450,8 @@ class MinestomDialogueSpeechListenerTest {
             )
         )
         val nextLine = fixture.listener.revealed.drop(nextNodeStart)
-        assertTrue(nextLine.all { it.view().nodeId == "next" })
-        assertTrue(nextLine.joinToString("") { it.revealed() }.startsWith("S"))
+        assertTrue(nextLine.all { it.view.nodeId == "next" })
+        assertTrue(nextLine.joinToString("") { it.revealed }.startsWith("S"))
         fixture.close()
         env.tick()
     }

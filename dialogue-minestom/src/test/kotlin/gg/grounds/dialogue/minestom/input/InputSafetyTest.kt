@@ -143,11 +143,11 @@ class InputSafetyTest {
             geometry =
                 NpcDialogueSurface.Geometry(
                     transform,
-                    targets.choices().values.toList(),
+                    targets.choices.values.toList(),
                     1,
-                    targets.choices(),
+                    targets.choices,
                 )
-            val bounds = targets.choices()[id]!!
+            val bounds = targets.choices[id]!!
             val target =
                 transform.widgetToWorld(
                     bounds.x + bounds.width / 2,
@@ -179,8 +179,8 @@ class InputSafetyTest {
     fun backFacingSelectedNpcChoiceCannotConfirm(env: Env) {
         val fixture = Fixture(env)
         fixture.aim("ask")
-        val transform = fixture.geometry!!.transform()
-        val bounds = fixture.targets.choices()["ask"]!!
+        val transform = fixture.geometry!!.transform
+        val bounds = fixture.targets.choices["ask"]!!
         val center =
             transform.widgetToWorld(
                 bounds.x + bounds.width / 2,
@@ -243,7 +243,7 @@ class InputSafetyTest {
                 view.renderRevision,
                 view.nodeVisitId,
                 1,
-                mapOf("ask" to fixture.targets.choices()["ask"]!!),
+                mapOf("ask" to fixture.targets.choices["ask"]!!),
             )
         done(env, fixture.adapter.activate())
         fixture.now.set(400_000_000)
@@ -267,13 +267,13 @@ class InputSafetyTest {
         val old = fixture.targets
         fixture.targets =
             TargetSnapshot(
-                old.sessionId(),
-                old.renderRevision(),
-                old.nodeVisitId(),
-                old.surfaceGeneration(),
-                old.choices(),
-                old.stateRevision(),
-                old.navigation(),
+                old.sessionId,
+                old.renderRevision,
+                old.nodeVisitId,
+                old.surfaceGeneration,
+                old.choices,
+                old.stateRevision,
+                old.navigation,
             )
         fixture.submitGate = CompletableFuture.completedFuture(InputResult.ACCEPTED)
         gate.complete(InputResult.ACCEPTED)
@@ -341,7 +341,7 @@ class InputSafetyTest {
         fixture.packet(env, ClientHeldItemChangePacket(2))
         assertEquals(1, fixture.submitted.size)
         fixture.targets =
-            TargetSnapshot(view.sessionId, 2, view.nodeVisitId, 1, fixture.targets.choices())
+            TargetSnapshot(view.sessionId, 2, view.nodeVisitId, 1, fixture.targets.choices)
         fixture.adapter.tick()
         assertTrue(env.tickWhile({ fixture.submitted.size < 2 }, Duration.ofSeconds(1)))
         assertEquals("ask", (fixture.submitted.last() as DialogueInput.Select).choiceId)
@@ -389,7 +389,7 @@ class InputSafetyTest {
         val view = fixture.view
         fixture.view = view.withSelection("leave", 2, 2)
         fixture.targets =
-            TargetSnapshot(view.sessionId, 2, view.nodeVisitId, 1, fixture.targets.choices())
+            TargetSnapshot(view.sessionId, 2, view.nodeVisitId, 1, fixture.targets.choices)
         fixture.submitGate = CompletableFuture.completedFuture(InputResult.ACCEPTED)
         gate.complete(InputResult.ACCEPTED)
         assertTrue(env.tickWhile({ fixture.submitted.size < 2 }, Duration.ofSeconds(2)))
@@ -615,7 +615,7 @@ class InputSafetyTest {
                 view.renderRevision,
                 view.nodeVisitId,
                 1,
-                fixture.targets.choices(),
+                fixture.targets.choices,
                 2,
             )
         fixture.adapter.tick()
@@ -647,7 +647,7 @@ class InputSafetyTest {
                 view.renderRevision,
                 view.nodeVisitId,
                 1,
-                fixture.targets.choices(),
+                fixture.targets.choices,
                 2,
             )
         fixture.submitted.clear()
