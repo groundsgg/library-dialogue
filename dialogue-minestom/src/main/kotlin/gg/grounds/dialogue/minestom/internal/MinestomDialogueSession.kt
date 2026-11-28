@@ -15,15 +15,11 @@ import gg.grounds.dialogue.core.runtime.InputResult
 import gg.grounds.dialogue.core.runtime.PresentationPreferences
 import gg.grounds.dialogue.core.runtime.RuntimeOptions
 import gg.grounds.dialogue.core.runtime.TypingTiming
-import gg.grounds.dialogue.core.text.Graphemes
 import gg.grounds.dialogue.minestom.DialogueServices
 import gg.grounds.dialogue.minestom.MinestomConnectionScope
 import gg.grounds.dialogue.minestom.MinestomDialogueOptions
 import gg.grounds.dialogue.minestom.MinestomDialogueRequest
-import gg.grounds.dialogue.minestom.MinestomDialogueSpeechBeginEvent
-import gg.grounds.dialogue.minestom.MinestomDialogueSpeechEvent
 import gg.grounds.dialogue.minestom.MinestomDialogueSpeechListener
-import gg.grounds.dialogue.minestom.MinestomDialogueTimedSpeechListener
 import gg.grounds.dialogue.minestom.MinestomSpeakerBinding
 import gg.grounds.dialogue.minestom.geometry.DialogueLeavePolicy
 import gg.grounds.dialogue.minestom.geometry.MinestomOcclusion
@@ -82,24 +78,7 @@ class MinestomDialogueSession(
     private val manualReveals = java.util.concurrent.atomic.AtomicInteger()
     private val soundPlayer = request.player
     private val soundInstance = request.player.instance
-    private val speechListener = request.speechListener
-    private val timedSpeechListener = speechListener as? MinestomDialogueTimedSpeechListener
-    private var speechEnabled = speechListener !== MinestomDialogueSpeechListener.NO_OP
-    private var speechActive = false
-    private var speechIdentity: SpeechIdentity? = null
-    private var speechRevealed = 0
-    private var speechGraphemes: List<String> = emptyList()
-    private var speechTerminalDelivered = false
-
-    private data class SpeechIdentity(
-        val sessionId: java.util.UUID,
-        val nodeVisitId: Long,
-        val nodeId: String,
-        val localeTag: String,
-        val text: String,
-        val role: String,
-        val speaker: MinestomSpeakerBinding,
-    )
+    private val speech = SessionSpeechObserver(request.speechListener, scheduler)
 
     private class SelectionReceipt(val before: DialogueView, val choice: String) {
         var accepted = false
@@ -184,10 +163,10 @@ class MinestomDialogueSession(
                         replace(value, Optional.empty())
 
                     override fun invalidateTyping() {
-                        if (timedSpeechListener != null) {
+                        if (speech.hasTimedListener) {
                             speechInvalidationEpoch.incrementAndGet()
                             scheduler.execute {
-                                stopSpeech(
+                                speech.stop(
                                     MinestomDialogueSpeechListener.StopReason.CONTENT_REPLACED
                                 )
                             }
@@ -228,7 +207,7 @@ class MinestomDialogueSession(
                         }
                         val replacement = surface.replace(value, timing)
                         replacement.whenComplete { _, failure ->
-                            if (failure != null && speechEnabled) {
+                            if (failure != null && speech.enabled) {
                                 scheduler.execute {
                                     if (
                                         soundEpoch.get() == epoch &&
@@ -237,9 +216,9 @@ class MinestomDialogueSession(
                                             !finishing.get() &&
                                             guard.isCurrent() &&
                                             !token.isCancelled() &&
-                                            !speechTerminalDelivered
+                                            !speech.terminalDelivered
                                     ) {
-                                        stopSpeech(
+                                        speech.stop(
                                             MinestomDialogueSpeechListener.StopReason
                                                 .PRESENTATION_FAILED
                                         )
@@ -294,15 +273,13 @@ class MinestomDialogueSession(
                         preferences: PresentationPreferences
                     ): CompletionStage<Void> {
                         soundEpoch.incrementAndGet()
-                        if (speechEnabled) {
+                        if (speech.enabled) {
                             scheduler.execute {
                                 if (!finishing.get() && guard.isCurrent() && !token.isCancelled()) {
-                                    stopSpeech(
+                                    speech.stop(
                                         MinestomDialogueSpeechListener.StopReason.CONTENT_REPLACED
                                     )
-                                    speechIdentity = null
-                                    speechRevealed = 0
-                                    speechGraphemes = emptyList()
+                                    speech.resetProgress()
                                 }
                             }
                         }
@@ -321,9 +298,9 @@ class MinestomDialogueSession(
 
                     override fun closeAsync(): CompletionStage<Void> {
                         soundEpoch.incrementAndGet()
-                        if (speechEnabled) {
+                        if (speech.enabled) {
                             scheduler.execute {
-                                stopSpeech(MinestomDialogueSpeechListener.StopReason.PAUSED)
+                                speech.stop(MinestomDialogueSpeechListener.StopReason.PAUSED)
                             }
                         }
                         return surface.closeAsync()
@@ -404,14 +381,14 @@ class MinestomDialogueSession(
         return lastSpeaker
     }
 
-    private fun speechIdentity(value: DialogueView): SpeechIdentity? {
+    private fun speechIdentity(value: DialogueView): SessionSpeechObserver.Identity? {
         if (value.state() != DialogueView.State.REVEALING) return null
         val currentRequest = request ?: return null
         val message =
             currentRequest.content.definition().nodes()[value.nodeId()]
                 as? DialogueDefinition.Message ?: return null
         val binding = currentRequest.speakers[message.speaker()] ?: return null
-        return SpeechIdentity(
+        return SessionSpeechObserver.Identity(
             value.sessionId(),
             value.nodeVisitId(),
             value.nodeId(),
@@ -423,7 +400,7 @@ class MinestomDialogueSession(
     }
 
     private fun observeSpeechCandidate(value: DialogueView, epoch: Long, speechEpoch: Long) {
-        if (!speechEnabled) return
+        if (!speech.enabled) return
         val candidate = speechIdentity(value)
         val effective = (renderer as? DialogueInputSource)?.effectiveSurface()
         scheduler.execute {
@@ -434,129 +411,19 @@ class MinestomDialogueSession(
                     finishing.get()
             )
                 return@execute
-            val reason =
-                when {
-                    value.state() != DialogueView.State.REVEALING ->
-                        MinestomDialogueSpeechListener.StopReason.PAUSED
-                    effective != "npc" || candidate == null ->
-                        MinestomDialogueSpeechListener.StopReason.PRESENTATION_FALLBACK
-                    speechIdentity != null && speechIdentity != candidate ->
-                        MinestomDialogueSpeechListener.StopReason.CONTENT_REPLACED
-                    else -> null
-                }
-            if (reason != null) stopSpeech(reason)
-            if (candidate == null || effective != "npc" || speechIdentity != candidate) {
-                speechIdentity = null
-                speechRevealed = 0
-                speechGraphemes = emptyList()
-            }
+            speech.observeCandidate(value, candidate, effective)
         }
     }
-
-    private var speechBegun: SpeechIdentity? = null
-    private var speechBeginRevision = Long.MIN_VALUE
 
     private fun observeSpeechPresented(
         value: DialogueView,
         suppressed: Boolean,
         timing: TypingTiming?,
     ) {
-        if (!speechEnabled || speechTerminalDelivered) return
+        if (!speech.enabled || speech.terminalDelivered) return
         val candidate = speechIdentity(value) ?: return
-        if ((renderer as? DialogueInputSource)?.effectiveSurface() != "npc") {
-            stopSpeech(MinestomDialogueSpeechListener.StopReason.PRESENTATION_FALLBACK)
-            speechIdentity = null
-            speechRevealed = 0
-            speechGraphemes = emptyList()
-            return
-        }
-        if (
-            timedSpeechListener != null &&
-                !suppressed &&
-                value.revealedGraphemes() > 0 &&
-                (speechBegun != candidate || speechBeginRevision != value.renderRevision()) &&
-                timing != null &&
-                timing.sessionId() == value.sessionId() &&
-                timing.nodeVisitId() == value.nodeVisitId() &&
-                timing.renderRevision() == value.renderRevision() &&
-                timing.remainingNanos(scheduler.nanoTime()) > 0
-        ) {
-            speechBegun = candidate
-            speechBeginRevision = value.renderRevision()
-            speechActive = true
-            try {
-                timedSpeechListener.onBegin(
-                    MinestomDialogueSpeechBeginEvent(
-                        value,
-                        candidate.role,
-                        candidate.speaker,
-                        timing,
-                    )
-                )
-            } catch (_: Throwable) {
-                stopSpeech(MinestomDialogueSpeechListener.StopReason.LISTENER_FAILED)
-                speechEnabled = false
-                return
-            }
-        }
-        if (speechIdentity != candidate) {
-            speechIdentity = candidate
-            speechRevealed = value.revealedGraphemes()
-            speechGraphemes = Graphemes.split(value.text())
-            return
-        }
-        val graphemes = speechGraphemes
-        val current = value.revealedGraphemes().coerceIn(0, graphemes.size)
-        val from = speechRevealed.coerceIn(0, current)
-        speechRevealed = current
-        if (current <= from || suppressed) return
-        if (!speechActive) speechActive = true
-        try {
-            speechListener.onRevealed(
-                MinestomDialogueSpeechEvent(
-                    value,
-                    candidate.role,
-                    candidate.speaker,
-                    graphemes.subList(from, current).joinToString(""),
-                )
-            )
-        } catch (_: Throwable) {
-            speechEnabled = false
-            speechIdentity = null
-            speechRevealed = 0
-            speechGraphemes = emptyList()
-            speechActive = false
-            try {
-                speechListener.onStop(MinestomDialogueSpeechListener.StopReason.LISTENER_FAILED)
-            } catch (_: Throwable) {
-                // Speech hooks are isolated from the dialogue runtime.
-            }
-        }
-    }
-
-    private fun stopSpeech(
-        reason: MinestomDialogueSpeechListener.StopReason,
-        terminal: Boolean = false,
-    ) {
-        if (speechListener === MinestomDialogueSpeechListener.NO_OP) return
-        if (terminal) {
-            if (speechTerminalDelivered) return
-            speechTerminalDelivered = true
-        } else if (!speechActive) return
-        speechActive = false
-        if (!speechEnabled && !terminal) return
-        try {
-            speechListener.onStop(reason)
-        } catch (_: Throwable) {
-            speechEnabled = false
-            if (!terminal) {
-                try {
-                    speechListener.onStop(MinestomDialogueSpeechListener.StopReason.LISTENER_FAILED)
-                } catch (_: Throwable) {
-                    // Speech hooks are isolated from the dialogue runtime.
-                }
-            }
-        }
+        val effective = (renderer as? DialogueInputSource)?.effectiveSurface()
+        speech.observePresented(value, candidate, effective, suppressed, timing)
     }
 
     private fun validAnchor(): Boolean {
@@ -850,8 +717,8 @@ class MinestomDialogueSession(
                     MinestomDialogueSpeechListener.StopReason.SESSION_FAILED
                 else -> MinestomDialogueSpeechListener.StopReason.SESSION_ENDED
             }
-        if (speechListener !== MinestomDialogueSpeechListener.NO_OP) {
-            scheduler.execute { stopSpeech(speechStop, terminal = true) }
+        if (speech.hasListener) {
+            scheduler.execute { speech.stop(speechStop, terminal = true) }
         }
         CompletableFuture.allOf(
                 runtime.closeAsync().toCompletableFuture(),
