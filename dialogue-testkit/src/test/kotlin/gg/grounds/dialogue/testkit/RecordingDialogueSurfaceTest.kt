@@ -29,17 +29,17 @@ internal class RecordingDialogueSurfaceTest {
             )
         val handle = fixture.start(presenter, "a")
         val before = surface.snapshots().first()
-        assertFalse(before.frames().isEmpty())
-        val size = before.frames().size
+        assertFalse(before.frames.isEmpty())
+        val size = before.frames.size
         fixture.clock.advanceBy(Duration.ofSeconds(1))
-        assertEquals(size, before.frames().size)
-        assertTrue(surface.snapshots().first().frames().size > size)
+        assertEquals(size, before.frames.size)
+        assertTrue(surface.snapshots().first().frames.size > size)
         handle.refreshLocale(LocaleContext("de", 1, "en"))
         fixture.clock.runUntilIdle()
-        assertEquals("Hallo", surface.snapshots().first().frames().last().semantic().text())
+        assertEquals("Hallo", surface.snapshots().first().frames.last().semantic.text)
         handle.stop(DialogueEndReason.CANCELLED)
         fixture.clock.runUntilIdle()
-        assertTrue(surface.snapshots().first().closed())
+        assertTrue(surface.snapshots().first().closed)
     }
 
     @Test
@@ -68,9 +68,9 @@ internal class RecordingDialogueSurfaceTest {
         val frame = WidgetFrame(handle.snapshot(), emptyList(), "font", "theme")
         assertThrows<CompletionException> { first.replace(frame).toCompletableFuture().join() }
         val snapshot = surface.snapshots().first()
-        assertEquals(2, snapshot.closeCalls())
-        assertEquals(2, snapshot.rejectedWrites())
-        assertTrue(snapshot.frames().isEmpty())
-        assertFalse(surface.snapshots()[1].closed())
+        assertEquals(2, snapshot.closeCalls)
+        assertEquals(2, snapshot.rejectedWrites)
+        assertTrue(snapshot.frames.isEmpty())
+        assertFalse(surface.snapshots()[1].closed)
     }
 }

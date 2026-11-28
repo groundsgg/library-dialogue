@@ -85,7 +85,7 @@ class NpcDialogueSurfaceTest {
                 ContentFingerprint.hash(
                         ContentFingerprint.canonicalBytes(
                             mapOf(
-                                "profile" to GROUNDS_ASSETS.profile().id,
+                                "profile" to GROUNDS_ASSETS.profile.id,
                                 "files" to hashes,
                                 "glyphs" to gson.fromJson(manifest.get("glyphs"), Map::class.java),
                             )
@@ -94,7 +94,7 @@ class NpcDialogueSurfaceTest {
                     .sha256,
             )
             return AssetBundle.load(
-                GROUNDS_ASSETS.profile(),
+                GROUNDS_ASSETS.profile,
                 manifest.toString().encodeToByteArray(),
                 entries,
             )
@@ -125,7 +125,7 @@ class NpcDialogueSurfaceTest {
                     hud.add(component)
                     hudGate
                 },
-                assets.profile().postEffects,
+                assets.profile.postEffects,
                 { _, keys ->
                     output.add(keys)
                     writeGate
@@ -144,12 +144,12 @@ class NpcDialogueSurfaceTest {
             second = env.createConnection().connect(instance, Pos(0.0, 42.0, 4.0))
             guard = MinestomConnectionScope(first, 1, instance)
             val id = UUID.randomUUID()
-            packs.expect(first, 1, id, assets.pin())
+            packs.expect(first, 1, id, assets.pin)
             packs.observe(
                 first,
                 1,
                 id,
-                assets.pin(),
+                assets.pin,
                 ResourcePackStatus.SUCCESSFULLY_LOADED,
             )
             val binding =
@@ -208,12 +208,12 @@ class NpcDialogueSurfaceTest {
         fun frame(text: String = "Hello"): WidgetFrame {
             val frame = RenderFixtures.frame("npc", text, text.length)
             return WidgetFrame(
-                frame.semantic(),
-                frame.widgets(),
-                assets.pin(),
-                frame.theme(),
-                frame.chrome(),
-                frame.scrollbar(),
+                frame.semantic,
+                frame.widgets,
+                assets.pin,
+                frame.theme,
+                frame.chrome,
+                frame.scrollbar,
             )
         }
 
@@ -241,7 +241,7 @@ class NpcDialogueSurfaceTest {
                         fixture.surface,
                         LayoutProfile.npc(),
                         DialogueTheme.neutral(),
-                        RenderFixtures.ASSETS.metrics(),
+                        RenderFixtures.ASSETS.metrics,
                         false,
                     ),
                 "chat" to
@@ -280,16 +280,16 @@ class NpcDialogueSurfaceTest {
     ): DialogueView {
         val view = RenderFixtures.view(text, text.length)
         return DialogueView(
-            view.sessionId(),
-            view.contentPin(),
-            view.nodeId(),
-            view.nodeVisitId(),
-            view.state(),
+            view.sessionId,
+            view.contentPin,
+            view.nodeId,
+            view.nodeVisitId,
+            view.state,
             revision,
             revision,
-            view.localeTag(),
-            view.speaker(),
-            view.text(),
+            view.localeTag,
+            view.speaker,
+            view.text,
             (1..7).map {
                 DialogueView.ChoiceView(
                     "c$it",
@@ -299,11 +299,11 @@ class NpcDialogueSurfaceTest {
                 )
             },
             selected,
-            view.totalGraphemes(),
-            view.revealedGraphemes(),
-            view.hint(),
-            view.notice(),
-            view.pendingAction(),
+            view.totalGraphemes,
+            view.revealedGraphemes,
+            view.hint,
+            view.notice,
+            view.pendingAction,
         )
     }
 
@@ -321,7 +321,7 @@ class NpcDialogueSurfaceTest {
                 throw AssertionError("Foreign snapshot must not be read")
             }
         fixture.bindingForView = {
-            if (it.text() == "bad") {
+            if (it.text == "bad") {
                 badAttempts++
                 foreign
             } else null
@@ -338,7 +338,7 @@ class NpcDialogueSurfaceTest {
         assertEquals(1, badAttempts)
         assertEquals(0, foreignReads)
         assertFalse(fixture.token.isCancelled())
-        assertEquals(4L, fixture.targets.current()!!.stateRevision())
+        assertEquals(4L, fixture.targets.current()!!.stateRevision)
         renderer.refreshOutput()
         repeat(15) { env.tick() }
         assertEquals(1, badAttempts)
@@ -358,7 +358,7 @@ class NpcDialogueSurfaceTest {
         )
         val page = fixture.targets.current()!!
         val geometry = fixture.surface.geometry()
-        assertEquals(setOf("c4", "c5", "c6"), page.choices().keys)
+        assertEquals(setOf("c4", "c5", "c6"), page.choices.keys)
         val tokens =
             gg.grounds.dialogue.minestom.input.ChatInputTokens(
                 fixture.guard,
@@ -378,7 +378,7 @@ class NpcDialogueSurfaceTest {
         fixture.overriddenBinding = null
         renderer.refreshOutput()
         assertTrue(env.tickWhile({ fixture.targets.current() === page }, Duration.ofSeconds(2)))
-        assertEquals(setOf("c4", "c5", "c6"), fixture.targets.current()!!.choices().keys)
+        assertEquals(setOf("c4", "c5", "c6"), fixture.targets.current()!!.choices.keys)
         done(
             env,
             handle.reconfigure(
@@ -402,7 +402,7 @@ class NpcDialogueSurfaceTest {
         )
         fixture.hudGate.complete(null)
         assertEquals(gg.grounds.dialogue.core.runtime.InputResult.ACCEPTED, done(env, next))
-        assertEquals(setOf("c1", "c2", "c3"), fixture.targets.current()!!.choices().keys)
+        assertEquals(setOf("c1", "c2", "c3"), fixture.targets.current()!!.choices.keys)
         done(env, handle.closeAsync())
         assertTrue(fixture.displays().isEmpty())
     }
@@ -520,11 +520,11 @@ class NpcDialogueSurfaceTest {
         val foreignFrame =
             WidgetFrame(
                 RenderFixtures.view("foreign", 7, UUID.randomUUID()),
-                frame.widgets(),
-                frame.fontPin(),
-                frame.theme(),
-                frame.chrome(),
-                frame.scrollbar(),
+                frame.widgets,
+                frame.fontPin,
+                frame.theme,
+                frame.chrome,
+                frame.scrollbar,
             )
         assertTrue(handle.replace(foreignFrame).toCompletableFuture().isCompletedExceptionally)
         assertEquals(0, snapshots)
@@ -545,7 +545,7 @@ class NpcDialogueSurfaceTest {
         val handle = openFading(env, fixture)
         val frame = fixture.frame()
         done(env, handle.replace(frame))
-        assertEquals(frame.widgets().size * 2 + 2, fixture.displays().size)
+        assertEquals(frame.widgets.size * 2 + 2, fixture.displays().size)
         assertNotNull(fixture.targets.current())
         val backdrops = fixture.backdrops()
         val panels = fixture.displays().filter { it !in backdrops }
@@ -613,7 +613,7 @@ class NpcDialogueSurfaceTest {
         val pending = handle.replace(frame)
         assertTrue(
             env.tickWhile(
-                { fixture.displays().size < frame.widgets().size * 2 + 2 },
+                { fixture.displays().size < frame.widgets.size * 2 + 2 },
                 Duration.ofSeconds(2),
             )
         )
@@ -621,18 +621,17 @@ class NpcDialogueSurfaceTest {
             env,
             handle.configure(PresentationPreferences("npc", Duration.ZERO, false, emptyMap())),
         )
-        val template = frame.widgets().first { it.kind == WidgetFrame.Kind.TEXT }
+        val template = frame.widgets.first { it.kind == WidgetFrame.Kind.TEXT }
         val widgets =
-            frame.widgets() +
-                (frame.widgets().size until 16).map { template.copy(id = "extra-$it") }
+            frame.widgets + (frame.widgets.size until 16).map { template.copy(id = "extra-$it") }
         val fullFrame =
             WidgetFrame(
-                frame.semantic(),
+                frame.semantic,
                 widgets,
-                frame.fontPin(),
-                frame.theme(),
-                frame.chrome(),
-                frame.scrollbar(),
+                frame.fontPin,
+                frame.theme,
+                frame.chrome,
+                frame.scrollbar,
             )
         val replacement = handle.replace(fullFrame)
         repeat(5) { env.tick() }
@@ -737,7 +736,7 @@ class NpcDialogueSurfaceTest {
         assertEquals(listOf(listOf(enter)), fixture.output)
         assertEquals(255, fixture.opacity())
         assertNotNull(fixture.targets.current())
-        assertEquals(frame.widgets().size * 2 + 2, fixture.displays().size)
+        assertEquals(frame.widgets.size * 2 + 2, fixture.displays().size)
 
         time.set(Duration.ofMillis(50).toNanos())
         val close = handle.closeAsync()
@@ -1024,7 +1023,7 @@ class NpcDialogueSurfaceTest {
             val older = handle.replace(first)
             assertTrue(
                 env.tickWhile(
-                    { fixture.displays().size < first.widgets().size * 2 },
+                    { fixture.displays().size < first.widgets.size * 2 },
                     Duration.ofSeconds(2),
                 )
             )
@@ -1032,17 +1031,17 @@ class NpcDialogueSurfaceTest {
             if (removeChoices) {
                 updated =
                     WidgetFrame(
-                        updated.semantic(),
-                        updated.widgets().filter { it.kind != WidgetFrame.Kind.CHOICE },
-                        updated.fontPin(),
-                        updated.theme(),
+                        updated.semantic,
+                        updated.widgets.filter { it.kind != WidgetFrame.Kind.CHOICE },
+                        updated.fontPin,
+                        updated.theme,
                     )
             }
             val newer = handle.replace(updated)
             repeat(10) { env.tick() }
             assertFalse(newer.toCompletableFuture().isDone, "Await adopted slot preparation")
             assertEquals(
-                first.widgets().size * 2,
+                first.widgets.size * 2,
                 fixture.displays().size,
                 "No duplicate pending displays",
             )
@@ -1050,7 +1049,7 @@ class NpcDialogueSurfaceTest {
             done(env, newer)
             assertTrue(older.toCompletableFuture().isCompletedExceptionally)
             assertEquals(
-                updated.widgets().size * 2,
+                updated.widgets.size * 2,
                 fixture.displays().size,
                 "Retired slots fully removed",
             )
@@ -1095,7 +1094,7 @@ class NpcDialogueSurfaceTest {
         done(env, candidate.replace(RenderFixtures.frame("npc", "Hello", 5)))
         done(env, candidate.closeAsync())
         assertNotNull(fixture.surface.geometry())
-        assertEquals(1, checkNotNull(fixture.surface.geometry()).surfaceGeneration())
+        assertEquals(1, checkNotNull(fixture.surface.geometry()).surfaceGeneration)
         done(env, old.closeAsync())
     }
 
@@ -1138,7 +1137,7 @@ class NpcDialogueSurfaceTest {
 
         val backdrops = fixture.backdrops()
         assertEquals(2, backdrops.size)
-        assertEquals(frame.widgets().size * 2 + 2, fixture.displays().size)
+        assertEquals(frame.widgets.size * 2 + 2, fixture.displays().size)
         for (entity in backdrops) {
             val meta = entity.entityMeta as TextDisplayMeta
             assertEquals("\ue300", PlainTextComponentSerializer.plainText().serialize(meta.text))
@@ -1159,7 +1158,7 @@ class NpcDialogueSurfaceTest {
         assertEquals(0.0, frontMeta.leftRotation[1].toDouble(), 1e-6)
         assertEquals(1.0, rearMeta.leftRotation[1].toDouble(), 1e-6)
         assertEquals(0.0, rearMeta.leftRotation[3].toDouble(), 1e-6)
-        val transform = checkNotNull(fixture.surface.geometry()).transform()
+        val transform = checkNotNull(fixture.surface.geometry()).transform
         val frontNormal = rotate(Vec(0.0, 0.0, 1.0), frontMeta.leftRotation)
         val rearNormal = rotate(Vec(0.0, 0.0, 1.0), rearMeta.leftRotation)
         assertEquals(-1.0, frontNormal.dot(rearNormal), 1e-6)
@@ -1187,18 +1186,18 @@ class NpcDialogueSurfaceTest {
         val fixture = groundsFixture(env, AtomicLong())
         val handle = fixture.open(env, mapOf("npcBackdrop" to "true"))
         val base = fixture.frame()
-        val template = base.widgets().first { it.kind == WidgetFrame.Kind.TEXT }
+        val template = base.widgets.first { it.kind == WidgetFrame.Kind.TEXT }
         fun frameWithWidgetCount(count: Int): WidgetFrame {
             val widgets =
-                base.widgets() +
-                    (base.widgets().size until count).map { template.copy(id = "extra-$it") }
+                base.widgets +
+                    (base.widgets.size until count).map { template.copy(id = "extra-$it") }
             return WidgetFrame(
-                base.semantic(),
+                base.semantic,
                 widgets,
-                base.fontPin(),
-                base.theme(),
-                base.chrome(),
-                base.scrollbar(),
+                base.fontPin,
+                base.theme,
+                base.chrome,
+                base.scrollbar,
             )
         }
 
@@ -1219,7 +1218,7 @@ class NpcDialogueSurfaceTest {
         val handle = fixture.open(env)
         val frame = RenderFixtures.frame("npc", "Hello", 5)
         val widgets =
-            frame.widgets().map { widget ->
+            frame.widgets.map { widget ->
                 if (widget.choiceId == "leave") {
                     WidgetFrame.Widget(
                         widget.id,
@@ -1241,20 +1240,20 @@ class NpcDialogueSurfaceTest {
             env,
             handle.replace(
                 WidgetFrame(
-                    frame.semantic(),
+                    frame.semantic,
                     widgets,
-                    frame.fontPin(),
-                    frame.theme(),
-                    frame.chrome(),
-                    frame.scrollbar(),
+                    frame.fontPin,
+                    frame.theme,
+                    frame.chrome,
+                    frame.scrollbar,
                 )
             ),
         )
         val before = checkNotNull(fixture.surface.geometry())
-        assertEquals(setOf("ask", "leave"), before.choiceBounds().keys)
-        assertEquals(setOf("ask"), checkNotNull(fixture.targets.current()).choices().keys)
+        assertEquals(setOf("ask", "leave"), before.choiceBounds.keys)
+        assertEquals(setOf("ask"), checkNotNull(fixture.targets.current()).choices.keys)
         assertTrue(env.tickWhile({ fixture.surface.geometry() === before }, Duration.ofSeconds(1)))
-        assertEquals(before.choiceBounds(), checkNotNull(fixture.surface.geometry()).choiceBounds())
+        assertEquals(before.choiceBounds, checkNotNull(fixture.surface.geometry()).choiceBounds)
         done(env, handle.closeAsync())
     }
 
@@ -1264,7 +1263,7 @@ class NpcDialogueSurfaceTest {
         val handle = fixture.open(env)
         val frame = RenderFixtures.frame("npc", "Hello", 5)
         done(env, handle.replace(frame))
-        assertEquals(frame.widgets().size * 2, fixture.displays().size)
+        assertEquals(frame.widgets.size * 2, fixture.displays().size)
         assertTrue(fixture.displays().size <= 32)
         for (entity in fixture.displays()) {
             assertEquals(setOf(fixture.first), entity.viewers)
@@ -1274,7 +1273,7 @@ class NpcDialogueSurfaceTest {
                 (entity.entityMeta as TextDisplayMeta).billboardRenderConstraints,
             )
         }
-        assertEquals(2, checkNotNull(fixture.targets.current()).choices().size)
+        assertEquals(2, checkNotNull(fixture.targets.current()).choices.size)
         done(env, handle.closeAsync())
         assertTrue(fixture.displays().isEmpty())
         assertNull(fixture.targets.current())
@@ -1296,11 +1295,11 @@ class NpcDialogueSurfaceTest {
             }
         val view =
             DialogueView(
-                base.sessionId(),
-                base.contentPin(),
-                base.nodeId(),
-                base.nodeVisitId(),
-                base.state(),
+                base.sessionId,
+                base.contentPin,
+                base.nodeId,
+                base.nodeVisitId,
+                base.state,
                 2,
                 2,
                 "en",
@@ -1322,7 +1321,7 @@ class NpcDialogueSurfaceTest {
                             fixture.surface,
                             LayoutProfile.npc(),
                             DialogueTheme.neutral(),
-                            RenderFixtures.ASSETS.metrics(),
+                            RenderFixtures.ASSETS.metrics,
                             false,
                         )
                 ),
@@ -1337,7 +1336,7 @@ class NpcDialogueSurfaceTest {
         done(env, handle.replace(frame))
         assertEquals(
             setOf("c3", "c4", "c5"),
-            checkNotNull(fixture.targets.current()).choices().keys,
+            checkNotNull(fixture.targets.current()).choices.keys,
         )
         val front =
             fixture.displays().first {
@@ -1346,7 +1345,7 @@ class NpcDialogueSurfaceTest {
                     .contains("Hello")
             }
         val meta = front.entityMeta as TextDisplayMeta
-        val transform = checkNotNull(fixture.surface.geometry()).transform()
+        val transform = checkNotNull(fixture.surface.geometry()).transform
         val unit = 0.025 * meta.scale.x()
         val local = meta.translation
         val origin =
@@ -1354,12 +1353,12 @@ class NpcDialogueSurfaceTest {
                 .add(transform.right.mul(local.x() + (1 - 320 / 2.0) * unit))
                 .add(0.0, local.y() + (9 - 7) * unit, 0.0)
         assertEquals(0.0, origin.distance(transform.widgetToWorld(0.0, 0.0)), 1e-6)
-        val selected = frame.widgets().first { it.choiceId == "c4" }
+        val selected = frame.widgets.first { it.choiceId == "c4" }
         assertEquals(1.08, selected.visualScale)
-        assertEquals(selected.bounds, checkNotNull(fixture.targets.current()).choices()["c4"])
-        assertNotNull(frame.scrollbar())
+        assertEquals(selected.bounds, checkNotNull(fixture.targets.current()).choices["c4"])
+        assertNotNull(frame.scrollbar)
         val bar =
-            MinecraftWidgetEncoder().encode(frame, RenderFixtures.ASSETS).widgets().first {
+            MinecraftWidgetEncoder().encode(frame, RenderFixtures.ASSETS).widgets.first {
                 it.kind == WidgetFrame.Kind.SCROLLBAR
             }
         val barEntity =
@@ -1399,7 +1398,7 @@ class NpcDialogueSurfaceTest {
         val backMeta = backEntity.entityMeta as TextDisplayMeta
         val backUnit = 0.025 * backMeta.scale.x()
         val backInk = MinecraftWidgetEncoderTest.barOffset(bar.back)
-        val track = checkNotNull(frame.scrollbar()).track()
+        val track = checkNotNull(frame.scrollbar).track
         val localBack =
             backMeta.translation.add(
                 rotate(
@@ -1443,7 +1442,7 @@ class NpcDialogueSurfaceTest {
         done(env, handle.configure(preferences))
         val frame = RenderFixtures.frame("npc", "Hello", 5)
         done(env, handle.replace(frame))
-        val widget = frame.widgets().first { it.selected }
+        val widget = frame.widgets.first { it.selected }
         val entity =
             fixture.displays().first {
                 PlainTextComponentSerializer.plainText()
@@ -1451,7 +1450,7 @@ class NpcDialogueSurfaceTest {
                     .contains("Ask")
             }
         val meta = entity.entityMeta as TextDisplayMeta
-        val transform = checkNotNull(fixture.surface.geometry()).transform()
+        val transform = checkNotNull(fixture.surface.geometry()).transform
         val plane = transform.planeFor(widget.bounds)
         val unit = 0.025 * meta.scale.x()
         val nativeCorner =
@@ -1473,7 +1472,7 @@ class NpcDialogueSurfaceTest {
         val encodedBack =
             MinecraftWidgetEncoder()
                 .encode(frame, RenderFixtures.ASSETS)
-                .widgets()
+                .widgets
                 .first { it.id == widget.id }
                 .back
         val back =
@@ -1508,7 +1507,7 @@ class NpcDialogueSurfaceTest {
             ),
         )
         done(env, handle.replace(frame))
-        assertNull(checkNotNull(fixture.surface.geometry()).transform().fold)
+        assertNull(checkNotNull(fixture.surface.geometry()).transform.fold)
         assertEquals(0.0, meta.leftRotation[1].toDouble(), 1e-6)
         done(
             env,
@@ -1529,13 +1528,13 @@ class NpcDialogueSurfaceTest {
                             fixture.surface,
                             LayoutProfile.npc(28.0),
                             DialogueTheme.neutral(),
-                            RenderFixtures.ASSETS.metrics(),
+                            RenderFixtures.ASSETS.metrics,
                             false,
                         )
                 ),
                 MinestomDialogueScheduler(fixture.first.instance),
             )
-        val moved = presenter.compose(frame.semantic(), "npc", preferences)
+        val moved = presenter.compose(frame.semantic, "npc", preferences)
         done(env, handle.replace(moved))
         assertEquals(
             0,
@@ -1551,15 +1550,15 @@ class NpcDialogueSurfaceTest {
         val fixture = Fixture(env, CompletableFuture.completedFuture(null))
         val handle = fixture.open(env)
         done(env, handle.replace(RenderFixtures.frame("npc", "Hello", 5)))
-        val fold = checkNotNull(checkNotNull(fixture.surface.geometry()).transform().fold)
+        val fold = checkNotNull(checkNotNull(fixture.surface.geometry()).transform.fold)
         fixture.feet.set(Vec(4.0, 42.0, 0.0))
         assertTrue(
             env.tickWhile(
-                { checkNotNull(fixture.surface.geometry()).transform().origin.x() != 4.0 },
+                { checkNotNull(fixture.surface.geometry()).transform.origin.x() != 4.0 },
                 Duration.ofSeconds(2),
             )
         )
-        val transform = checkNotNull(fixture.surface.geometry()).transform()
+        val transform = checkNotNull(fixture.surface.geometry()).transform
         assertEquals(fold, transform.fold)
         assertEquals(
             240 * 0.008,
@@ -1578,17 +1577,17 @@ class NpcDialogueSurfaceTest {
         val handle = fixture.open(env, mapOf("npcVerticalOffset" to "1.0"))
         done(env, handle.replace(RenderFixtures.frame("npc", "Hello", 5)))
 
-        assertEquals(44.9, checkNotNull(fixture.surface.geometry()).transform().origin.y(), 1e-6)
+        assertEquals(44.9, checkNotNull(fixture.surface.geometry()).transform.origin.y(), 1e-6)
         fixture.displays().forEach { assertEquals(44.9, it.position.y(), 1e-6) }
 
         fixture.feet.set(Vec(4.0, 43.0, 0.0))
         assertTrue(
             env.tickWhile(
-                { checkNotNull(fixture.surface.geometry()).transform().origin.x() != 4.0 },
+                { checkNotNull(fixture.surface.geometry()).transform.origin.x() != 4.0 },
                 Duration.ofSeconds(2),
             )
         )
-        val transform = checkNotNull(fixture.surface.geometry()).transform()
+        val transform = checkNotNull(fixture.surface.geometry()).transform
         assertEquals(45.9, transform.origin.y(), 1e-6)
         fixture.displays().forEach { assertEquals(45.9, it.position.y(), 1e-6) }
 

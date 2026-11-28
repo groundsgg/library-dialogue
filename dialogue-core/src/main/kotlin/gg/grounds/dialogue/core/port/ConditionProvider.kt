@@ -7,26 +7,21 @@ import java.util.concurrent.CompletionStage
 fun interface ConditionProvider {
     @JvmSuppressWildcards
     class ConditionRequest(
-        private val key: String?,
+        /** Host condition ID, or null when absent. */
+        @get:JvmName("key") public val key: String?,
         arguments: Map<String, ArgumentValue>,
-        private val audienceId: String?,
-        private val hostGeneration: Long,
-        private val sessionId: UUID?,
-        private val nodeVisitId: Long,
+        /** Host-supplied audience identity, or null when absent. */
+        @get:JvmName("audienceId") public val audienceId: String?,
+        /** Host-supplied connection generation. */
+        @get:JvmName("hostGeneration") public val hostGeneration: Long,
+        /** Session identity, or null when absent. */
+        @get:JvmName("sessionId") public val sessionId: UUID?,
+        /** Identity of the node visit. */
+        @get:JvmName("nodeVisitId") public val nodeVisitId: Long,
     ) {
-        private val arguments = java.util.Map.copyOf(arguments)
-
-        fun key(): String? = key
-
-        fun arguments(): Map<String, ArgumentValue> = arguments
-
-        fun audienceId(): String? = audienceId
-
-        fun hostGeneration(): Long = hostGeneration
-
-        fun sessionId(): UUID? = sessionId
-
-        fun nodeVisitId(): Long = nodeVisitId
+        /** Unmodifiable snapshot of the supplied arguments. */
+        @get:JvmName("arguments")
+        public val arguments: Map<String, ArgumentValue> = java.util.Map.copyOf(arguments)
 
         override fun equals(other: Any?): Boolean =
             other is ConditionRequest &&

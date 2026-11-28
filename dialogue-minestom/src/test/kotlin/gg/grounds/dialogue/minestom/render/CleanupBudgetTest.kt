@@ -30,12 +30,12 @@ class CleanupBudgetTest {
         val player = env.createConnection().connect(env.createFlatInstance(), Pos(0.0, 42.0, 0.0))
         val packs = PackStateTracker()
         val pack = UUID.randomUUID()
-        packs.expect(player, 1, pack, RenderFixtures.ASSETS.pin())
+        packs.expect(player, 1, pack, RenderFixtures.ASSETS.pin)
         packs.observe(
             player,
             1,
             pack,
-            RenderFixtures.ASSETS.pin(),
+            RenderFixtures.ASSETS.pin,
             ResourcePackStatus.SUCCESSFULLY_LOADED,
         )
         val gate = CompletableFuture<Void>()

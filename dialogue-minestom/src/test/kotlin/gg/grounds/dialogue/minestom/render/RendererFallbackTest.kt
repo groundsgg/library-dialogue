@@ -117,7 +117,7 @@ class RendererFallbackTest {
                             hud,
                             LayoutProfile.hud(),
                             DialogueTheme.neutral(),
-                            RenderFixtures.ASSETS.metrics(),
+                            RenderFixtures.ASSETS.metrics,
                             false,
                         ),
                     "npc" to
@@ -125,7 +125,7 @@ class RendererFallbackTest {
                             npc,
                             LayoutProfile.npc(),
                             DialogueTheme.neutral(),
-                            RenderFixtures.ASSETS.metrics(),
+                            RenderFixtures.ASSETS.metrics,
                             false,
                         ),
                     "chat" to DialoguePresenter.SurfaceProfile.semantic(chat),
@@ -160,7 +160,7 @@ class RendererFallbackTest {
                         ),
                         ValidationLimits.defaults(),
                     )
-                    .validated()!!
+                    .validated!!
             return core.start(
                 DialogueStart(
                     "test",
@@ -281,7 +281,7 @@ class RendererFallbackTest {
         clock.drain()
         val bad = CompletableFuture<Void>()
         val good = CompletableFuture<Void>()
-        fixture.chat.draw = { if (it.semantic().text() == "bad") bad else good }
+        fixture.chat.draw = { if (it.semantic.text == "bad") bad else good }
         val rejected = handle.replace(RenderFixtures.view("bad", 3))
         clock.drain()
         val queued = handle.replace(RenderFixtures.view("good", 4))
@@ -295,7 +295,7 @@ class RendererFallbackTest {
         clock.drain()
         assertTrue(rejected.toCompletableFuture().isCompletedExceptionally)
         assertFalse(queued.toCompletableFuture().isDone)
-        assertEquals("good", fixture.chat.frames.last().semantic().text())
+        assertEquals("good", fixture.chat.frames.last().semantic.text)
         clock.advance(Duration.ofSeconds(1))
         assertTrue(
             queued.toCompletableFuture().isCompletedExceptionally,
@@ -316,7 +316,7 @@ class RendererFallbackTest {
         val handle = direct(fixture, clock)
         val first = CompletableFuture<Void>()
         val bad = CompletableFuture<Void>()
-        fixture.chat.draw = { if (it.semantic().text() == "first") first else bad }
+        fixture.chat.draw = { if (it.semantic.text == "first") first else bad }
         val accepted = handle.replace(RenderFixtures.view("first", 5))
         clock.drain()
         val rejected = handle.replace(RenderFixtures.view("bad", 3))
@@ -341,7 +341,7 @@ class RendererFallbackTest {
         fixture.chat.draw = { CompletableFuture.completedFuture(null) }
         fixture.renderer.refreshOutput()
         clock.drain()
-        assertEquals("first", fixture.chat.frames.last().semantic().text())
+        assertEquals("first", fixture.chat.frames.last().semantic.text)
         handle.closeAsync()
         fixture.core.closeAsync()
         clock.drain()
@@ -354,7 +354,7 @@ class RendererFallbackTest {
         val handle = direct(fixture, clock)
         val first = CompletableFuture<Void>()
         val retry = CompletableFuture<Void>()
-        fixture.chat.draw = { if (it.semantic().text() == "bad") first else retry }
+        fixture.chat.draw = { if (it.semantic.text == "bad") first else retry }
         val rejected = handle.replace(RenderFixtures.view("bad", 3))
         clock.drain()
         clock.advance(Duration.ofSeconds(4))
@@ -714,7 +714,7 @@ class RendererFallbackTest {
         val started = done(env, start) as DialogueStartResult.Started
         assertEquals("chat", fixture.statuses.last().effectiveSurface)
         assertEquals("hud", fixture.statuses.last().requestedSurface)
-        assertEquals(1, started.handle.snapshot().nodeVisitId())
+        assertEquals(1, started.handle.snapshot().nodeVisitId)
         assertEquals(0, fixture.hud.writes)
         done(env, fixture.core.closeAsync())
     }
@@ -745,7 +745,7 @@ class RendererFallbackTest {
                 Duration.ofSeconds(2),
             )
         )
-        assertEquals(DialogueEndReason.FAILED, done(env, handle.completion()).reason())
+        assertEquals(DialogueEndReason.FAILED, done(env, handle.completion()).reason)
         done(env, fixture.core.closeAsync())
     }
 

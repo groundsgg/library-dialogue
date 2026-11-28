@@ -22,7 +22,7 @@ class DialogueRuntime private constructor(private val options: RuntimeOptions) {
         val entry =
             synchronized(lock) {
                 if (closedView != null) return reject("HOST_CLOSED")
-                val existing = starts[request.requestId()]
+                val existing = starts[request.requestId]
                 if (existing != null) {
                     if (existing.identity == identity) return existing.observation
                     return reject("START_REQUEST_CONFLICT")
@@ -34,7 +34,7 @@ class DialogueRuntime private constructor(private val options: RuntimeOptions) {
                         SessionDriver(request, options, result),
                         result.minimalCompletionStage(),
                     )
-                    .also { starts[request.requestId()] = it }
+                    .also { starts[request.requestId] = it }
             }
         entry.driver.begin()
         return entry.observation
@@ -68,21 +68,21 @@ class DialogueRuntime private constructor(private val options: RuntimeOptions) {
         @JvmStatic fun create(options: RuntimeOptions): DialogueRuntime = DialogueRuntime(options)
 
         private fun identity(request: DialogueStart): String {
-            val locale = request.locale()
-            val preferences = request.preferences()
+            val locale = request.locale
+            val preferences = request.preferences
             val values =
                 mapOf(
-                    "audience" to request.audienceId(),
-                    "hostGeneration" to request.hostGeneration(),
-                    "content" to request.content().contentPin().sha256,
-                    "bindings" to request.bindings().generation(),
-                    "authorGeneration" to request.content().catalog().generation(),
-                    "validationPolicy" to request.content().limits().toString(),
+                    "audience" to request.audienceId,
+                    "hostGeneration" to request.hostGeneration,
+                    "content" to request.content.contentPin.sha256,
+                    "bindings" to request.bindings.generation,
+                    "authorGeneration" to request.content.catalog.generation,
+                    "validationPolicy" to request.content.limits.toString(),
                     "locale" to
                         mapOf(
-                            "tag" to locale.tag(),
-                            "revision" to locale.revision(),
-                            "fallback" to locale.fallbackTag(),
+                            "tag" to locale.tag,
+                            "revision" to locale.revision,
+                            "fallback" to locale.fallbackTag,
                         ),
                     "preferences" to
                         mapOf(
@@ -91,9 +91,9 @@ class DialogueRuntime private constructor(private val options: RuntimeOptions) {
                             "reducedMotion" to preferences.reducedMotion,
                             "effects" to preferences.effects,
                         ),
-                    "context" to ContentFingerprint.argumentData(request.context()),
-                    "cancellation" to request.cancellation().id().toString(),
-                    "openingImpulse" to request.openingImpulse(),
+                    "context" to ContentFingerprint.argumentData(request.context),
+                    "cancellation" to request.cancellation.id().toString(),
+                    "openingImpulse" to request.openingImpulse,
                 )
             return checkNotNull(
                 ContentFingerprint.hash(ContentFingerprint.canonicalBytes(values)).sha256

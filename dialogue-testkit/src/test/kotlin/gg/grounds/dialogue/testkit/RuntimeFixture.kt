@@ -51,8 +51,8 @@ internal class RuntimeFixture {
                     ),
                     ValidationLimits.defaults(),
                 )
-        if (!report.isValid()) throw AssertionError(report.problems())
-        content = checkNotNull(report.validated())
+        if (!report.isValid()) throw AssertionError(report.problems)
+        content = checkNotNull(report.validated)
     }
 
     fun start(renderer: DialogueRenderer, id: String): DialogueHandle {
@@ -62,7 +62,7 @@ internal class RuntimeFixture {
                 emptyMap(),
                 emptyMap(),
                 null,
-                TextResolver.catalogue(content.texts(), "en"),
+                TextResolver.catalogue(content.texts, "en"),
                 renderer,
                 null,
                 emptySet(),

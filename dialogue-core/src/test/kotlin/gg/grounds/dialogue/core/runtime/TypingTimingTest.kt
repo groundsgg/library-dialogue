@@ -13,22 +13,22 @@ class TypingTimingTest {
         rig.scheduler.advance(Duration.ofNanos(-1_000_000_000))
         val handle = rig.start()
         val first = rig.timings.first().second.orElseThrow()
-        assertEquals(-1_000_000_000, first.enteredNanos())
+        assertEquals(-1_000_000_000, first.enteredNanos)
         assertEquals(
-            first.enteredNanos() + handle.snapshot().totalGraphemes() * 35_000_000L,
-            first.endNanos(),
+            first.enteredNanos + handle.snapshot().totalGraphemes * 35_000_000L,
+            first.endNanos,
         )
         rig.scheduler.advanceBatched(Duration.ofMillis(123))
         val (frame, timing) = rig.timings.last()
         val later = timing.orElseThrow()
-        assertEquals(3, frame.revealedGraphemes())
-        assertEquals(first.endNanos(), later.endNanos())
-        assertEquals(first.enteredNanos(), later.enteredNanos())
-        assertEquals(frame.renderRevision(), later.renderRevision())
-        assertEquals(frame.nodeVisitId(), later.nodeVisitId())
-        assertEquals(frame.sessionId(), later.sessionId())
+        assertEquals(3, frame.revealedGraphemes)
+        assertEquals(first.endNanos, later.endNanos)
+        assertEquals(first.enteredNanos, later.enteredNanos)
+        assertEquals(frame.renderRevision, later.renderRevision)
+        assertEquals(frame.nodeVisitId, later.nodeVisitId)
+        assertEquals(frame.sessionId, later.sessionId)
         assertEquals(
-            first.endNanos() - rig.scheduler.nanoTime(),
+            first.endNanos - rig.scheduler.nanoTime(),
             later.remainingNanos(rig.scheduler.nanoTime()),
         )
         rig.scheduler.advance(Duration.ofSeconds(1))
@@ -49,7 +49,7 @@ class TypingTimingTest {
         assertEquals(1, rig.typingInvalidations)
         val closed = handle.stop(DialogueEndReason.CANCELLED)
         rig.scheduler.drain()
-        assertEquals(DialogueEndReason.CANCELLED, TestRig.done(closed).reason())
+        assertEquals(DialogueEndReason.CANCELLED, TestRig.done(closed).reason)
         assertEquals(2, rig.typingInvalidations)
     }
 

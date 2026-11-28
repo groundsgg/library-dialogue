@@ -4,17 +4,15 @@ import gg.grounds.dialogue.core.port.ActionHandler.ActionRef
 import java.util.UUID
 
 class DialogueEnd(
-    private val sessionId: UUID?,
-    private val reason: DialogueEndReason?,
+    /** Session identity; null where no session identity is available. */
+    @get:JvmName("sessionId") public val sessionId: UUID?,
+    /** Terminal reason, or null when no reason is available. */
+    @get:JvmName("reason") public val reason: DialogueEndReason?,
     pendingActions: List<ActionRef>,
 ) {
-    private val pendingActions = java.util.List.copyOf(pendingActions)
-
-    fun sessionId(): UUID? = sessionId
-
-    fun reason(): DialogueEndReason? = reason
-
-    fun pendingActions(): List<ActionRef> = pendingActions
+    /** Unmodifiable snapshot of pending action references. */
+    @get:JvmName("pendingActions")
+    public val pendingActions: List<ActionRef> = java.util.List.copyOf(pendingActions)
 
     override fun equals(other: Any?): Boolean =
         other is DialogueEnd &&

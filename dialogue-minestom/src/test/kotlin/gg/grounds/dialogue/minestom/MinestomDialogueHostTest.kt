@@ -120,11 +120,11 @@ internal class MinestomDialogueHostTest {
                 content,
                 DialogueServices(
                     binding,
-                    services.conditions(),
-                    services.actions(),
-                    services.outcomes(),
-                    services.texts(),
-                    services.capabilities(),
+                    services.conditions,
+                    services.actions,
+                    services.outcomes,
+                    services.texts,
+                    services.capabilities,
                 ),
                 emptyMap(),
                 LocaleContext("en", 0, "en"),
@@ -174,7 +174,7 @@ internal class MinestomDialogueHostTest {
                     ),
                     ValidationLimits.defaults(),
                 )
-                .validated()!!
+                .validated!!
         }
 
         @JvmStatic
@@ -341,14 +341,14 @@ internal class MinestomDialogueHostTest {
         done(env, fixture.host.closeAsync())
         val host = MinestomDialogueHost(fixture.options)
         val id = UUID.randomUUID()
-        host.packState().expect(fixture.player, 1, id, fixture.options.assets.pin())
+        host.packState().expect(fixture.player, 1, id, fixture.options.assets.pin)
         host
             .packState()
             .observe(
                 fixture.player,
                 1,
                 id,
-                fixture.options.assets.pin(),
+                fixture.options.assets.pin,
                 net.kyori.adventure.resource.ResourcePackStatus.SUCCESSFULLY_LOADED,
             )
         val ticket = host.begin(fixture.request("native-input", "v1"))
@@ -373,7 +373,7 @@ internal class MinestomDialogueHostTest {
         val confirm = PlayerPacketEvent(fixture.player, packet)
         EventDispatcher.call(confirm)
         assertTrue(confirm.isCancelled)
-        assertEquals(DialogueEndReason.COMPLETED, done(env, handle.completion()).reason())
+        assertEquals(DialogueEndReason.COMPLETED, done(env, handle.completion()).reason)
         done(env, ticket.cancel(DialogueEndReason.CANCELLED))
         assertTrue(
             fixture.player.instance.entities.none { it.entityType == EntityType.INTERACTION }
@@ -390,20 +390,20 @@ internal class MinestomDialogueHostTest {
         done(env, fixture.host.closeAsync())
         val host = MinestomDialogueHost(fixture.options)
         val id = UUID.randomUUID()
-        host.packState().expect(fixture.player, 1, id, fixture.options.assets.pin())
+        host.packState().expect(fixture.player, 1, id, fixture.options.assets.pin)
         host
             .packState()
             .observe(
                 fixture.player,
                 1,
                 id,
-                fixture.options.assets.pin(),
+                fixture.options.assets.pin,
                 net.kyori.adventure.resource.ResourcePackStatus.SUCCESSFULLY_LOADED,
             )
         val ticket = host.begin(fixture.request("native", "v1"))
         val handle = (done(env, ticket.result()) as DialogueStartResult.Started).handle
         assertEquals("hud", ticket.status().effectiveSurface)
-        val visit = handle.snapshot().nodeVisitId()
+        val visit = handle.snapshot().nodeVisitId
         EventDispatcher.call(
             PlayerResourcePackStatusEvent(
                 fixture.player,
@@ -417,7 +417,7 @@ internal class MinestomDialogueHostTest {
                 Duration.ofSeconds(2),
             )
         )
-        assertEquals(visit, handle.snapshot().nodeVisitId())
+        assertEquals(visit, handle.snapshot().nodeVisitId)
         assertEquals("hud", ticket.status().requestedSurface)
         done(env, host.closeAsync())
     }
@@ -443,10 +443,10 @@ internal class MinestomDialogueHostTest {
                 fixture.options.copy(profile = profile, assets = assets, channels = channels)
             )
         val pack = UUID.randomUUID()
-        host.packState().expect(fixture.player, 1, pack, assets.pin())
+        host.packState().expect(fixture.player, 1, pack, assets.pin)
         host
             .packState()
-            .observe(fixture.player, 1, pack, assets.pin(), ResourcePackStatus.SUCCESSFULLY_LOADED)
+            .observe(fixture.player, 1, pack, assets.pin, ResourcePackStatus.SUCCESSFULLY_LOADED)
         val preferences =
             PresentationPreferences(
                 "npc",
@@ -481,7 +481,7 @@ internal class MinestomDialogueHostTest {
         val ticket = fixture.host.begin(request)
         assertEquals(
             "HOST_CHANGED",
-            (done(env, ticket.result()) as DialogueStartResult.Rejected).code(),
+            (done(env, ticket.result()) as DialogueStartResult.Rejected).code,
         )
         assertEquals(0, fixture.prepares.get())
         done(env, fixture.host.closeAsync())
@@ -498,7 +498,7 @@ internal class MinestomDialogueHostTest {
         gate.complete(null)
         assertEquals(
             "HOST_CHANGED",
-            (done(env, next.result()) as DialogueStartResult.Rejected).code(),
+            (done(env, next.result()) as DialogueStartResult.Rejected).code,
         )
         assertEquals(1, fixture.prepares.get(), "No new preparation or actions in another world")
         done(env, fixture.host.closeAsync())
@@ -528,7 +528,7 @@ internal class MinestomDialogueHostTest {
         val other = fixture.host.begin(fixture.request("conflict", "v2"))
         assertEquals(
             "START_REQUEST_CONFLICT",
-            (done(env, other.result()) as DialogueStartResult.Rejected).code(),
+            (done(env, other.result()) as DialogueStartResult.Rejected).code,
         )
         assertInstanceOf(DialogueStartResult.Started::class.java, done(env, first.result()))
         done(env, fixture.host.closeAsync())
@@ -547,7 +547,7 @@ internal class MinestomDialogueHostTest {
         done(env, close)
         assertEquals(
             "DISCONNECTED",
-            (done(env, start.result()) as DialogueStartResult.Rejected).code(),
+            (done(env, start.result()) as DialogueStartResult.Rejected).code,
         )
         assertEquals(1, fixture.surfaces.first().closes)
         done(env, fixture.host.closeAsync())
@@ -588,7 +588,7 @@ internal class MinestomDialogueHostTest {
         val first = host.begin(fixture.request("factory-failure-first", "v1"))
         assertEquals(
             "START_FAILED",
-            (done(env, first.result()) as DialogueStartResult.Rejected).code(),
+            (done(env, first.result()) as DialogueStartResult.Rejected).code,
         )
         assertTrue(fixture.surfaces.isEmpty(), "The failing factory acquired no handle")
         val second = host.begin(fixture.request("factory-failure-second", "v1"))
@@ -610,7 +610,7 @@ internal class MinestomDialogueHostTest {
         val first = host.begin(fixture.request("factory-failure-close", "v1"))
         assertEquals(
             "START_FAILED",
-            (done(env, first.result()) as DialogueStartResult.Rejected).code(),
+            (done(env, first.result()) as DialogueStartResult.Rejected).code,
         )
         done(env, host.closeAsync())
         assertEquals("CLOSED", first.status().diagnostic)
@@ -672,12 +672,12 @@ internal class MinestomDialogueHostTest {
         cleanup.complete(null)
         assertEquals(
             "START_FAILED",
-            (done(env, first.result()) as DialogueStartResult.Rejected).code(),
+            (done(env, first.result()) as DialogueStartResult.Rejected).code,
         )
         done(env, cancellation)
         assertEquals(
             "CANCELLED",
-            (done(env, cancelled.result()) as DialogueStartResult.Rejected).code(),
+            (done(env, cancelled.result()) as DialogueStartResult.Rejected).code,
         )
         assertInstanceOf(DialogueStartResult.Started::class.java, done(env, third.result()))
         assertEquals(2, surfaces.size)
@@ -705,7 +705,7 @@ internal class MinestomDialogueHostTest {
         gate.completeExceptionally(IllegalStateException("uncertain removal"))
         assertEquals(
             "CLEANUP_FAILED",
-            (done(env, third.result()) as DialogueStartResult.Rejected).code(),
+            (done(env, third.result()) as DialogueStartResult.Rejected).code,
         )
         assertNotNull(done(env, cancellation.handle { _, failure -> failure }))
         assertNotNull(done(env, fixture.host.closeAsync().handle { _, failure -> failure }))
@@ -751,13 +751,13 @@ internal class MinestomDialogueHostTest {
         val first = fixture.host.begin(fixture.request("disconnect", "v1"))
         val handle = (done(env, first.result()) as DialogueStartResult.Started).handle
         EventDispatcher.call(PlayerDisconnectEvent(fixture.player))
-        assertEquals(DialogueEndReason.DISCONNECTED, done(env, handle.completion()).reason())
+        assertEquals(DialogueEndReason.DISCONNECTED, done(env, handle.completion()).reason)
         val second = fixture.host.begin(fixture.request("world", "v1"))
         val secondHandle = (done(env, second.result()) as DialogueStartResult.Started).handle
         fixture.player.setInstance(env.createFlatInstance(), Pos(0.0, 42.0, 0.0)).join()
         assertEquals(
             DialogueEndReason.HOST_CHANGED,
-            done(env, secondHandle.completion()).reason(),
+            done(env, secondHandle.completion()).reason,
         )
         done(env, fixture.host.closeAsync())
     }

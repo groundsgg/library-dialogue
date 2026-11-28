@@ -2,13 +2,11 @@ package gg.grounds.dialogue.core.validation
 
 class ValidationReport(
     problems: List<Problem>,
-    private val validated: ValidatedDialogue?,
+    /** Validator-issued activation proof, or null when validation did not issue proof. */
+    @get:JvmName("validated") public val validated: ValidatedDialogue?,
 ) {
-    private val problems = java.util.List.copyOf(problems)
-
-    fun problems(): List<Problem> = problems
-
-    fun validated(): ValidatedDialogue? = validated
+    /** Unmodifiable snapshot of the validation problems. */
+    @get:JvmName("problems") public val problems: List<Problem> = java.util.List.copyOf(problems)
 
     override fun equals(other: Any?): Boolean =
         other is ValidationReport && problems == other.problems && validated == other.validated

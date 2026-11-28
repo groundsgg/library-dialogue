@@ -53,8 +53,8 @@ internal class DialogueOutcomesTest {
                     events.add(it)
                     CompletableFuture.completedFuture(OutcomeSink.OutcomeResult.ACKNOWLEDGED)
                 },
-                rig.bindings.texts(),
-                rig.bindings.renderer(),
+                rig.bindings.texts,
+                rig.bindings.renderer,
                 null,
                 emptySet(),
             )
@@ -78,7 +78,7 @@ internal class DialogueOutcomesTest {
             assertEquals(Delivery.LOCAL, event.delivery)
             assertEquals("player-a", event.audienceId)
             assertEquals(1L, event.hostGeneration)
-            assertEquals(handle.snapshot().sessionId(), event.sessionId)
+            assertEquals(handle.snapshot().sessionId, event.sessionId)
             assertEquals(2L + index * 2, event.nodeVisitId)
             assertEquals(
                 UUID.nameUUIDFromBytes(
@@ -117,8 +117,8 @@ internal class DialogueOutcomesTest {
                         log.putIfAbsent(event.eventId, event)
                         ack
                     },
-                    rig.bindings.texts(),
-                    rig.bindings.renderer(),
+                    rig.bindings.texts,
+                    rig.bindings.renderer,
                     null,
                     if (declared) setOf("outcome.durable") else emptySet(),
                 )
@@ -128,14 +128,14 @@ internal class DialogueOutcomesTest {
             handle.submit(DialogueInputTest.confirm(handle, 2))
             rig.scheduler.drain()
             if (!declared) {
-                assertEquals("unavailable", handle.snapshot().nodeId())
+                assertEquals("unavailable", handle.snapshot().nodeId)
                 assertTrue(log.isEmpty())
             } else {
                 assertEquals(1, log.size)
-                assertEquals("milestone", handle.snapshot().nodeId())
+                assertEquals("milestone", handle.snapshot().nodeId)
                 ack.complete(OutcomeSink.OutcomeResult.ACKNOWLEDGED)
                 rig.scheduler.drain()
-                assertEquals("ack", handle.snapshot().nodeId())
+                assertEquals("ack", handle.snapshot().nodeId)
             }
         }
     }
@@ -171,8 +171,8 @@ internal class DialogueOutcomesTest {
                             else -> late
                         }
                     },
-                    rig.bindings.texts(),
-                    rig.bindings.renderer(),
+                    rig.bindings.texts,
+                    rig.bindings.renderer,
                     null,
                     emptySet(),
                 )
@@ -184,23 +184,23 @@ internal class DialogueOutcomesTest {
             assertEquals(1, events.size, mode)
             if (mode == "timeout") rig.scheduler.advance(Duration.ofSeconds(10))
             if (mode != "stop") {
-                assertEquals("uncertain", handle.snapshot().nodeId(), mode)
-                val uncertainVisit = handle.snapshot().nodeVisitId()
+                assertEquals("uncertain", handle.snapshot().nodeId, mode)
+                val uncertainVisit = handle.snapshot().nodeVisitId
                 late.complete(OutcomeSink.OutcomeResult.ACKNOWLEDGED)
                 rig.scheduler.drain()
-                assertEquals("uncertain", handle.snapshot().nodeId(), mode)
-                assertEquals(uncertainVisit, handle.snapshot().nodeVisitId(), mode)
+                assertEquals("uncertain", handle.snapshot().nodeId, mode)
+                assertEquals(uncertainVisit, handle.snapshot().nodeVisitId, mode)
             }
             handle.stop(DialogueEndReason.DISCONNECTED)
             rig.scheduler.drain()
             val terminal = handle.snapshot()
             val frameCount = rig.frames.size
-            assertEquals(DialogueView.State.CLOSED, terminal.state(), mode)
+            assertEquals(DialogueView.State.CLOSED, terminal.state, mode)
             late.complete(OutcomeSink.OutcomeResult.ACKNOWLEDGED)
             rig.scheduler.advance(Duration.ofSeconds(10))
             assertSame(terminal, handle.snapshot(), mode)
             assertEquals(frameCount, rig.frames.size, mode)
-            assertTrue(TestRig.done(handle.completion()).pendingActions().isEmpty(), mode)
+            assertTrue(TestRig.done(handle.completion()).pendingActions.isEmpty(), mode)
             assertEquals(1, events.size, mode)
         }
     }

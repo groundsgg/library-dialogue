@@ -21,13 +21,13 @@ internal fun scrollbar(
     window: ChoiceViewport.ChoiceWindow,
     track: Rect,
 ): WidgetFrame.Scrollbar {
-    val thumbHeight = max(6.0, floor(track.height * window.choices().size / window.total()))
+    val thumbHeight = max(6.0, floor(track.height * window.choices.size / window.total))
     val offset =
-        if (window.start() + window.choices().size == window.total()) track.height - thumbHeight
+        if (window.start + window.choices.size == window.total) track.height - thumbHeight
         else
             min(
                 track.height - thumbHeight,
-                round(track.height * window.start() / window.total()),
+                round(track.height * window.start / window.total),
             )
     return WidgetFrame.Scrollbar(
         track,
@@ -43,7 +43,7 @@ internal fun layout(
     lines: Int,
 ): TextLayout.TextLayoutResult {
     val result = TextLayout().layout(text, metrics, TextLayout.TextLimits(width, lines))
-    if (!result.isValid()) throw FallbackRequired(requireNotNull(result.problem()))
+    if (!result.isValid()) throw FallbackRequired(requireNotNull(result.problem))
     return result
 }
 
@@ -67,13 +67,13 @@ internal fun widget(
         id,
         kind,
         bounds,
-        Rect(bounds.x + dx, bounds.y + dy, layout.width(), layout.height()),
+        Rect(bounds.x + dx, bounds.y + dy, layout.width, layout.height),
         text,
         layout,
         revealed,
         selected,
         enabled,
-        if (selected) theme.selectedScale() else 1.0,
+        if (selected) theme.selectedScale else 1.0,
         transition,
         choiceId,
     )

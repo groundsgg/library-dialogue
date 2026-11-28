@@ -48,8 +48,8 @@ class RequestPropertiesConsumerTest {
                     ),
                     ValidationLimits.defaults(),
                 )
-                .also { assertTrue(it.isValid(), it.problems().toString()) }
-                .validated()!!
+                .also { assertTrue(it.isValid(), it.problems.toString()) }
+                .validated!!
         val services =
             DialogueServices(
                 "public",

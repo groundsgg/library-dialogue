@@ -15,18 +15,15 @@ class TextLayout {
     }
 
     class Line(startGrapheme: Int, graphemes: List<String>, advances: List<Double>, width: Double) {
-        private val startGrapheme = startGrapheme
-        private val graphemes = java.util.List.copyOf(graphemes)
-        private val advances = java.util.List.copyOf(advances)
-        private val width = width
-
-        fun startGrapheme(): Int = startGrapheme
-
-        fun graphemes(): List<String> = graphemes
-
-        fun advances(): List<Double> = advances
-
-        fun width(): Double = width
+        /** Zero-based grapheme offset of this line in the full resolved text. */
+        @get:JvmName("startGrapheme") public val startGrapheme: Int = startGrapheme
+        /** Unmodifiable snapshot of this line's grapheme clusters. */
+        @get:JvmName("graphemes")
+        public val graphemes: List<String> = java.util.List.copyOf(graphemes)
+        /** Unmodifiable snapshot of the corresponding font advances in layout units. */
+        @get:JvmName("advances") public val advances: List<Double> = java.util.List.copyOf(advances)
+        /** Stored width in font layout units. */
+        @get:JvmName("width") public val width: Double = width
 
         override fun equals(other: Any?): Boolean =
             other is Line &&
@@ -47,30 +44,25 @@ class TextLayout {
         lines: List<Line>,
         width: Double,
         height: Double,
-        private val problem: String?,
+        /** Layout problem code, or null for a valid layout. */
+        @get:JvmName("problem") public val problem: String?,
     ) {
-        private val lines = java.util.List.copyOf(lines)
-        private val width = width
-        private val height = height
-
-        fun lines(): List<Line> = lines
-
-        fun width(): Double = width
-
-        fun height(): Double = height
-
-        fun problem(): String? = problem
+        /** Unmodifiable snapshot of the full text layout lines. */
+        @get:JvmName("lines") public val lines: List<Line> = java.util.List.copyOf(lines)
+        /** Stored width in font layout units. */
+        @get:JvmName("width") public val width: Double = width
+        /** Stored height in font layout units. */
+        @get:JvmName("height") public val height: Double = height
 
         fun isValid(): Boolean = problem == null
 
         fun visible(revealed: Int): List<String> {
             require(revealed >= 0) { "Negative reveal" }
             return lines.map { line ->
-                line
-                    .graphemes()
+                line.graphemes
                     .subList(
                         0,
-                        minOf(line.graphemes().size, maxOf(0, revealed - line.startGrapheme())),
+                        minOf(line.graphemes.size, maxOf(0, revealed - line.startGrapheme)),
                     )
                     .joinToString("")
             }
@@ -141,7 +133,7 @@ class TextLayout {
         }
         return TextLayoutResult(
             lines,
-            lines.maxOfOrNull { it.width() } ?: 0.0,
+            lines.maxOfOrNull { it.width } ?: 0.0,
             lines.size * lineHeight,
             null,
         )

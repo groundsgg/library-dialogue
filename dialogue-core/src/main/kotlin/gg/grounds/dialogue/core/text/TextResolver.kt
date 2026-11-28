@@ -6,17 +6,15 @@ import java.util.concurrent.CompletionStage
 fun interface TextResolver {
     @JvmSuppressWildcards
     class TextRequest(
-        private val key: String?,
+        /** Text catalogue key, or null when no key is supplied; this is not resolved text. */
+        @get:JvmName("key") public val key: String?,
         arguments: Map<String, ArgumentValue>,
-        private val locale: LocaleContext?,
+        /** Locale context supplied to resolution, or null when absent. */
+        @get:JvmName("locale") public val locale: LocaleContext?,
     ) {
-        private val arguments = java.util.Map.copyOf(arguments)
-
-        fun key(): String? = key
-
-        fun arguments(): Map<String, ArgumentValue> = arguments
-
-        fun locale(): LocaleContext? = locale
+        /** Unmodifiable snapshot of the supplied arguments. */
+        @get:JvmName("arguments")
+        public val arguments: Map<String, ArgumentValue> = java.util.Map.copyOf(arguments)
 
         override fun equals(other: Any?): Boolean =
             other is TextRequest &&

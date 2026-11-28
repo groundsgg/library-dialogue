@@ -173,7 +173,7 @@ internal class ManualDialogueSchedulerTest {
         }
         val handle = fixture.start(renderer, "one")
         fixture.clock.advanceBy(Duration.ofSeconds(1))
-        assertEquals(5, handle.snapshot().revealedGraphemes())
+        assertEquals(5, handle.snapshot().revealedGraphemes)
         val stop = handle.stop(DialogueEndReason.CANCELLED)
         fixture.clock.runUntilIdle()
         assertTrue(stop.toCompletableFuture().isDone)

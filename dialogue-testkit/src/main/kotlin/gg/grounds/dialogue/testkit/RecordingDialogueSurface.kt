@@ -10,39 +10,31 @@ import java.util.concurrent.CompletionStage
 /** Thread-safe observation of the shared presentation surface port. */
 class RecordingDialogueSurface : DialogueSurface {
     class SurfaceSnapshot(
-        private val sessionId: UUID?,
-        private val audienceId: String?,
-        private val hostGeneration: Long,
-        private val surfaceKey: String?,
-        private val generation: Long,
+        /** Session identity associated with this recording, or null when absent. */
+        @get:JvmName("sessionId") public val sessionId: UUID?,
+        /** Audience identity associated with this recording, or null when absent. */
+        @get:JvmName("audienceId") public val audienceId: String?,
+        /** Host-supplied connection generation associated with this recording. */
+        @get:JvmName("hostGeneration") public val hostGeneration: Long,
+        /** Surface key associated with this recording, or null when absent. */
+        @get:JvmName("surfaceKey") public val surfaceKey: String?,
+        /** Surface generation associated with this recording. */
+        @get:JvmName("generation") public val generation: Long,
         frames: List<WidgetFrame>,
         configurations: List<PresentationPreferences>,
-        private val closed: Boolean,
-        private val closeCalls: Int,
-        private val rejectedWrites: Int,
+        /** Whether the recording was closed at snapshot time. */
+        @get:JvmName("closed") public val closed: Boolean,
+        /** Number of close calls observed at snapshot time. */
+        @get:JvmName("closeCalls") public val closeCalls: Int,
+        /** Number of writes or configurations rejected after closure at snapshot time. */
+        @get:JvmName("rejectedWrites") public val rejectedWrites: Int,
     ) {
-        private val frames = java.util.List.copyOf(frames)
-        private val configurations = java.util.List.copyOf(configurations)
-
-        fun sessionId(): UUID? = sessionId
-
-        fun audienceId(): String? = audienceId
-
-        fun hostGeneration(): Long = hostGeneration
-
-        fun surfaceKey(): String? = surfaceKey
-
-        fun generation(): Long = generation
-
-        fun frames(): List<WidgetFrame> = frames
-
-        fun configurations(): List<PresentationPreferences> = configurations
-
-        fun closed(): Boolean = closed
-
-        fun closeCalls(): Int = closeCalls
-
-        fun rejectedWrites(): Int = rejectedWrites
+        /** Unmodifiable snapshot of recorded widget frames. */
+        @get:JvmName("frames") public val frames: List<WidgetFrame> = java.util.List.copyOf(frames)
+        /** Unmodifiable snapshot of recorded presentation configurations. */
+        @get:JvmName("configurations")
+        public val configurations: List<PresentationPreferences> =
+            java.util.List.copyOf(configurations)
 
         override fun equals(other: Any?): Boolean =
             other is SurfaceSnapshot &&

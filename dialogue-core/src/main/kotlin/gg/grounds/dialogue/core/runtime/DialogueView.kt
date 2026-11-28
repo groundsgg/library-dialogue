@@ -5,59 +5,42 @@ import gg.grounds.dialogue.core.validation.ContentPin
 import java.util.UUID
 
 class DialogueView(
-    private val sessionId: UUID,
-    private val contentPin: ContentPin,
-    private val nodeId: String,
-    private val nodeVisitId: Long,
-    private val state: State,
-    private val stateRevision: Long,
-    private val renderRevision: Long,
-    private val localeTag: String,
-    private val speaker: String,
-    private val text: String,
+    /** Identity of the owning session. */
+    @get:JvmName("sessionId") public val sessionId: UUID,
+    /** Identity of the validated content snapshot. */
+    @get:JvmName("contentPin") public val contentPin: ContentPin,
+    /** Current author-defined node identity. */
+    @get:JvmName("nodeId") public val nodeId: String,
+    /** Identity of this visit to the node. */
+    @get:JvmName("nodeVisitId") public val nodeVisitId: Long,
+    /** State captured by this view. */
+    @get:JvmName("state") public val state: State,
+    /** Captured semantic state revision. */
+    @get:JvmName("stateRevision") public val stateRevision: Long,
+    /** Captured render revision. */
+    @get:JvmName("renderRevision") public val renderRevision: Long,
+    /** Locale tag used by this view. */
+    @get:JvmName("localeTag") public val localeTag: String,
+    /** Resolved speaker display text; may be empty. */
+    @get:JvmName("speaker") public val speaker: String,
+    /** Full resolved text; revealedGraphemes controls the visible prefix. */
+    @get:JvmName("text") public val text: String,
     choices: List<ChoiceView>,
-    private val selectedChoiceId: String?,
-    private val totalGraphemes: Int,
-    private val revealedGraphemes: Int,
-    private val hint: HintPhase,
-    private val notice: String,
-    private val pendingAction: ActionRef?,
+    /** Selected choice identity, or null when none is selected. */
+    @get:JvmName("selectedChoiceId") public val selectedChoiceId: String?,
+    /** Total text length in grapheme clusters. */
+    @get:JvmName("totalGraphemes") public val totalGraphemes: Int,
+    /** Revealed text length in grapheme clusters. */
+    @get:JvmName("revealedGraphemes") public val revealedGraphemes: Int,
+    /** Input hint phase captured by this view. */
+    @get:JvmName("hint") public val hint: HintPhase,
+    /** Machine-readable notice code; empty when absent. */
+    @get:JvmName("notice") public val notice: String,
+    /** Pending action reference, or null when none is pending. */
+    @get:JvmName("pendingAction") public val pendingAction: ActionRef?,
 ) {
-    private val choices = java.util.List.copyOf(choices)
-
-    fun sessionId(): UUID = sessionId
-
-    fun contentPin(): ContentPin = contentPin
-
-    fun nodeId(): String = nodeId
-
-    fun nodeVisitId(): Long = nodeVisitId
-
-    fun state(): State = state
-
-    fun stateRevision(): Long = stateRevision
-
-    fun renderRevision(): Long = renderRevision
-
-    fun localeTag(): String = localeTag
-
-    fun speaker(): String = speaker
-
-    fun text(): String = text
-
-    fun choices(): List<ChoiceView> = choices
-
-    fun selectedChoiceId(): String? = selectedChoiceId
-
-    fun totalGraphemes(): Int = totalGraphemes
-
-    fun revealedGraphemes(): Int = revealedGraphemes
-
-    fun hint(): HintPhase = hint
-
-    fun notice(): String = notice
-
-    fun pendingAction(): ActionRef? = pendingAction
+    /** Unmodifiable snapshot of the supplied choices. */
+    @get:JvmName("choices") public val choices: List<ChoiceView> = java.util.List.copyOf(choices)
 
     override fun equals(other: Any?): Boolean =
         other is DialogueView &&

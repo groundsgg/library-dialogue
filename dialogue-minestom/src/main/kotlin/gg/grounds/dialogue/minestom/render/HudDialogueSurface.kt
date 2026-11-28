@@ -52,7 +52,7 @@ class HudDialogueSurface(
     private val encoder = MinecraftWidgetEncoder()
 
     private fun available(): Boolean =
-        scope.isCurrent() && packs.isReady(player, generation, assets.pin())
+        scope.isCurrent() && packs.isReady(player, generation, assets.pin)
 
     override fun open(
         context: DialogueSurface.SurfaceContext
@@ -156,7 +156,7 @@ class HudDialogueSurface(
         }
 
         override fun replace(frame: WidgetFrame): CompletionStage<Void> {
-            if (frame.semantic().sessionId() != context.sessionId) {
+            if (frame.semantic.sessionId != context.sessionId) {
                 return CompletableFuture.failedFuture(
                     DialogueSurface.FrameRejected("Native frame session mismatch")
                 )
@@ -183,7 +183,7 @@ class HudDialogueSurface(
                     VisualOptions.enabled(preferences, "npcBackdrop", diagnostic)
                     if (vignette && effects == null) diagnostic.accept("POST_EFFECT_UNSUPPORTED")
                     val component =
-                        HudCoverage.compose(encoded.hud(), frame.canvasBounds().width, hide)
+                        HudCoverage.compose(encoded.hud, frame.canvasBounds().width, hide)
                     val effectWrite =
                         effects?.replace(
                             if (vignette) listOf(Key.key("dialogue:vignette")) else emptyList()
@@ -227,8 +227,7 @@ class HudDialogueSurface(
                                 }
                                 last = component
                                 val choices = LinkedHashMap<String, WidgetFrame.Rect>()
-                                frame
-                                    .widgets()
+                                frame.widgets
                                     .filter {
                                         it.kind == WidgetFrame.Kind.CHOICE && it.enabled
                                     }

@@ -70,8 +70,8 @@ class DialogueValidator {
 
         private fun text(key: String, path: String, node: String) {
             id(key, path, node)
-            for (tag in definition.locales().supported()) {
-                if (texts.locales()[tag]?.containsKey(key) != true) {
+            for (tag in definition.locales.supported) {
+                if (texts.locales[tag]?.containsKey(key) != true) {
                     problem("TEXT_MISSING", path, node, "Missing text key " + key + " for " + tag)
                 }
             }
@@ -79,7 +79,7 @@ class DialogueValidator {
 
         private fun condition(condition: Condition?, path: String, node: String) {
             if (condition != null)
-                provider(condition.key(), condition.arguments(), host.conditions(), path, node)
+                provider(condition.key, condition.arguments, host.conditions, path, node)
         }
 
         private fun provider(
@@ -96,7 +96,7 @@ class DialogueValidator {
                 problem("PROVIDER_UNKNOWN", path, node, "Unknown provider " + key)
                 return
             }
-            for ((name, shape) in spec.arguments()) {
+            for ((name, shape) in spec.arguments) {
                 if (shape.required && name !in values) {
                     problem(
                         "ARGUMENT_REQUIRED",
@@ -108,7 +108,7 @@ class DialogueValidator {
             }
             for ((name, value) in values) {
                 val argumentPath = path + "/arguments/" + name
-                val shape = spec.arguments()[name]
+                val shape = spec.arguments[name]
                 if (shape == null) {
                     problem("ARGUMENT_UNKNOWN", argumentPath, node, "Undeclared argument")
                     continue
@@ -136,7 +136,7 @@ class DialogueValidator {
                     problem("TEXT_LIMIT", path, node, "Invalid or oversized scalar text")
                 }
                 if (value is ArgumentValue.Number) {
-                    val number = value.value()
+                    val number = value.value
                     if (
                         number.precision() > 128 ||
                             abs(number.precision().toLong() - number.scale() - 1) > 308
@@ -153,9 +153,9 @@ class DialogueValidator {
         }
 
         fun run() {
-            id(definition.id(), "/id", null)
-            id(definition.entry(), "/entry", null)
-            val version = definition.contentVersion()
+            id(definition.id, "/id", null)
+            id(definition.entry, "/entry", null)
+            val version = definition.contentVersion
             if (
                 version.isBlank() ||
                     version.codePointCount(0, version.length) > 128 ||
@@ -168,14 +168,14 @@ class DialogueValidator {
                     "Content version must be bounded nonempty text",
                 )
             }
-            val nodes = definition.nodes()
+            val nodes = definition.nodes
             if (nodes.isEmpty() || nodes.size > limits.nodes)
                 problem("NODE_LIMIT", "/nodes", null, "Node limit exceeded")
-            if (definition.entry() !in nodes)
+            if (definition.entry !in nodes)
                 problem("ENTRY_UNKNOWN", "/entry", null, "Entry node does not exist")
 
             val tags = HashSet<String>()
-            for (tag in definition.locales().supported()) {
+            for (tag in definition.locales.supported) {
                 val valid =
                     try {
                         val locale = Locale.Builder().setLanguageTag(tag).build()
@@ -196,7 +196,7 @@ class DialogueValidator {
             if (
                 tags.isEmpty() ||
                     tags.size > limits.locales ||
-                    definition.locales().defaultTag() !in tags
+                    definition.locales.defaultTag !in tags
             ) {
                 problem(
                     "LOCALE_DEFAULT",
@@ -208,13 +208,13 @@ class DialogueValidator {
 
             problems.addAll(texts.structuralProblems(limits))
             problems.addAll(host.structuralProblems(limits))
-            val capabilities = definition.capabilities()
-            capabilities.required().forEach { id(it, "/capabilities/required", null) }
-            capabilities.optional().forEach { id(it, "/capabilities/optional", null) }
-            val presentation = definition.presentation()
-            presentation.hideHud().forEach { id(it, "/presentation/hideHud", null) }
-            for (capability in capabilities.required()) {
-                if (capability !in host.capabilities()) {
+            val capabilities = definition.capabilities
+            capabilities.required.forEach { id(it, "/capabilities/required", null) }
+            capabilities.optional.forEach { id(it, "/capabilities/optional", null) }
+            val presentation = definition.presentation
+            presentation.hideHud.forEach { id(it, "/presentation/hideHud", null) }
+            for (capability in capabilities.required) {
+                if (capability !in host.capabilities) {
                     problem(
                         "CAPABILITY_MISSING",
                         "/capabilities/required",
@@ -223,7 +223,7 @@ class DialogueValidator {
                     )
                 }
             }
-            val interaction = definition.interaction()
+            val interaction = definition.interaction
             val look = interaction.lookAway
             if (
                 !look.exitAngleDegrees.isFinite() ||
@@ -238,9 +238,9 @@ class DialogueValidator {
                 problem("INTERACTION_INVALID", "/interaction", null, "Invalid look/distance policy")
             }
             if (
-                presentation.focus() !in FOCUS_MODES ||
-                    presentation.nearFraming() !in VISUAL_MODES ||
-                    presentation.vignette() !in VISUAL_MODES
+                presentation.focus !in FOCUS_MODES ||
+                    presentation.nearFraming !in VISUAL_MODES ||
+                    presentation.vignette !in VISUAL_MODES
             ) {
                 problem("PRESENTATION_INVALID", "/presentation", null, "Unknown presentation mode")
             }
@@ -254,8 +254,8 @@ class DialogueValidator {
                 when (node) {
                     is Message -> message(node, path, name)
                     is Branch ->
-                        node.cases().forEach { condition(it.condition, path + "/cases", name) }
-                    is Action -> provider(node.key(), node.arguments(), host.actions(), path, name)
+                        node.cases.forEach { condition(it.condition, path + "/cases", name) }
+                    is Action -> provider(node.key, node.arguments, host.actions, path, name)
                     is Outcome -> id(node.milestone, path + "/milestone", name)
                     is End ->
                         if (node.reason !in END_REASONS) {
@@ -269,20 +269,20 @@ class DialogueValidator {
         }
 
         private fun message(message: Message, path: String, name: String) {
-            if (message.speaker() !in host.speakers()) {
+            if (message.speaker !in host.speakers) {
                 problem(
                     "SPEAKER_UNKNOWN",
                     path + "/speaker",
                     name,
-                    "Unknown speaker " + message.speaker(),
+                    "Unknown speaker " + message.speaker,
                 )
             }
-            text(message.text(), path + "/text", name)
-            val gesture = message.gesture()
-            if (gesture != null && gesture !in host.gestures()) {
+            text(message.text, path + "/text", name)
+            val gesture = message.gesture
+            if (gesture != null && gesture !in host.gestures) {
                 problem("GESTURE_UNKNOWN", path + "/presentation/gesture", name, "Unknown gesture")
             }
-            val choices = message.choices()
+            val choices = message.choices
             if (choices.size > limits.choices)
                 problem("CHOICE_LIMIT", path + "/choices", name, "Too many choices")
             if (choices.isNotEmpty() && choices.none { it.condition == null }) {
@@ -351,11 +351,11 @@ class DialogueValidator {
                     if (canEnd.add(predecessor)) queue.add(predecessor)
                 }
             }
-            if (definition.entry() !in canEnd)
+            if (definition.entry !in canEnd)
                 problem("END_UNREACHABLE", "/entry", null, "Entry has no structural path to an end")
 
             val reachable = HashSet<String>()
-            queue.add(definition.entry())
+            queue.add(definition.entry)
             while (queue.isNotEmpty()) {
                 val key = queue.removeFirst()
                 if (reachable.add(key)) nodes[key]?.let { queue.addAll(targets(it)) }
@@ -398,17 +398,17 @@ class DialogueValidator {
         fun targets(n: Node): List<String> =
             when (n) {
                 is Message ->
-                    n.next()?.let { listOf(it) } ?: java.util.List.copyOf(n.choices().map { it.to })
+                    n.next?.let { listOf(it) } ?: java.util.List.copyOf(n.choices.map { it.to })
                 is Branch ->
                     java.util.List.copyOf(
-                        n.cases().map { it.to } + listOf(n.defaultTo(), n.unavailableTo())
+                        n.cases.map { it.to } + listOf(n.defaultTo, n.unavailableTo)
                     )
                 is Action ->
                     java.util.List.of(
-                        n.onSuccess(),
-                        n.onRejected(),
-                        n.onUnavailable(),
-                        n.onUncertain(),
+                        n.onSuccess,
+                        n.onRejected,
+                        n.onUnavailable,
+                        n.onUncertain,
                     )
                 is Outcome -> java.util.List.of(n.onAcknowledged, n.onUnavailable, n.onUncertain)
                 is End -> emptyList()

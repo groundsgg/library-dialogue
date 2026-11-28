@@ -35,9 +35,9 @@ internal class RecordingDialogueRendererTest {
         RuntimeFixture.done(handle.replace(view))
         val before = renderer.snapshots().first()
         RuntimeFixture.done(handle.replace(view))
-        assertEquals(1, before.views().size)
-        assertEquals(2, renderer.snapshots().first().views().size)
-        assertThrows<UnsupportedOperationException> { (before.views() as MutableList).clear() }
+        assertEquals(1, before.views.size)
+        assertEquals(2, renderer.snapshots().first().views.size)
+        assertThrows<UnsupportedOperationException> { (before.views as MutableList).clear() }
         assertThrows<UnsupportedOperationException> {
             (renderer.snapshots() as MutableList).clear()
         }
@@ -62,11 +62,11 @@ internal class RecordingDialogueRendererTest {
             handle.replace(live.snapshot()).toCompletableFuture().join()
         }
         val first = renderer.snapshots().first()
-        assertTrue(first.closed())
-        assertEquals(3, first.closeCalls())
-        assertEquals(2, first.rejectedWrites())
-        assertTrue(first.views().isEmpty())
-        assertFalse(renderer.snapshots()[1].closed())
+        assertTrue(first.closed)
+        assertEquals(3, first.closeCalls)
+        assertEquals(2, first.rejectedWrites)
+        assertTrue(first.views.isEmpty())
+        assertFalse(renderer.snapshots()[1].closed)
     }
 
     @Test
@@ -75,16 +75,16 @@ internal class RecordingDialogueRendererTest {
         val renderer = RecordingDialogueRenderer()
         val handle = fixture.start(renderer, "one")
         fixture.clock.advanceBy(Duration.ofSeconds(1))
-        assertEquals("Hello", renderer.snapshots().first().views().last().text())
+        assertEquals("Hello", renderer.snapshots().first().views.last().text)
         val language = handle.refreshLocale(LocaleContext("de", 1, "en"))
         fixture.clock.runUntilIdle()
         RuntimeFixture.done(language)
-        assertEquals("Hallo", renderer.snapshots().first().views().last().text())
+        assertEquals("Hallo", renderer.snapshots().first().views.last().text)
         handle.stop(DialogueEndReason.CANCELLED)
         fixture.clock.runUntilIdle()
-        assertTrue(renderer.snapshots().first().closed())
-        val size = renderer.snapshots().first().views().size
+        assertTrue(renderer.snapshots().first().closed)
+        val size = renderer.snapshots().first().views.size
         fixture.clock.advanceBy(Duration.ofSeconds(20))
-        assertEquals(size, renderer.snapshots().first().views().size)
+        assertEquals(size, renderer.snapshots().first().views.size)
     }
 }

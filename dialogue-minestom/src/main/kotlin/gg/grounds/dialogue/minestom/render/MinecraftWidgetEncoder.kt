@@ -25,36 +25,36 @@ import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer
 /** Native projection only. All wrapping, reveal and hit rectangles come from the presenter. */
 class MinecraftWidgetEncoder {
     fun encode(frame: WidgetFrame, bundle: AssetBundle): EncodedFrame {
-        val chrome = frame.chrome()
+        val chrome = frame.chrome
         val prototype = chrome != null
-        if (frame.fontPin() != (if (prototype) bundle.hudMetrics().pin() else bundle.pin())) {
+        if (frame.fontPin != (if (prototype) bundle.hudMetrics.pin() else bundle.pin)) {
             throw failure("FONT_PIN_MISMATCH")
         }
-        if (frame.widgets().size > 32) throw failure("WIDGET_LIMIT")
+        if (frame.widgets.size > 32) throw failure("WIDGET_LIMIT")
 
         val bounds = frame.canvasBounds()
         var bottom = chrome?.baseline ?: (bounds.y + bounds.height)
         val width = bounds.width
         // A tall answer column still needs an encodable composite baseline, even
         // though world panels are drawn from their independent local components.
-        if (!prototype && frame.scrollbar()?.buttons()?.isNotEmpty() == true) {
+        if (!prototype && frame.scrollbar?.buttons?.isNotEmpty() == true) {
             bottom = min(bottom, min(192.0, bounds.y + 256.0))
         }
 
         val hud = Canvas(bundle, prototype)
         if (chrome != null) hud.chrome(chrome, bounds.x)
         val widgets = ArrayList<EncodedFrame.EncodedWidget>()
-        for (widget in frame.widgets()) {
+        for (widget in frame.widgets) {
             validate(widget.bounds)
             val front = Canvas(bundle, prototype)
             val back = Canvas(bundle, prototype)
-            draw(widget, frame.theme(), front, 0.0, 0.0, 0.0, letters = true, panels = !prototype)
-            draw(widget, frame.theme(), back, 0.0, 0.0, 0.0, letters = false, panels = !prototype)
+            draw(widget, frame.theme, front, 0.0, 0.0, 0.0, letters = true, panels = !prototype)
+            draw(widget, frame.theme, back, 0.0, 0.0, 0.0, letters = false, panels = !prototype)
             front.move(widget.bounds.width)
             back.move(widget.bounds.width)
             draw(
                 widget,
-                frame.theme(),
+                frame.theme,
                 hud,
                 widget.bounds.x - bounds.x,
                 widget.bounds.y,
@@ -76,18 +76,18 @@ class MinecraftWidgetEncoder {
                 )
         }
 
-        frame.scrollbar()?.let { scrollbar ->
-            val track = scrollbar.track()
+        frame.scrollbar?.let { scrollbar ->
+            val track = scrollbar.track
             validate(track)
             if (track.height > 192.0) throw failure("UNSUPPORTED_RASTER")
-            hud.scrollbar(scrollbar, bounds.x, bottom, frame.theme())
-            hud.navigation(scrollbar, bounds.x, bottom, frame.theme())
+            hud.scrollbar(scrollbar, bounds.x, bottom, frame.theme)
+            hud.navigation(scrollbar, bounds.x, bottom, frame.theme)
 
             var left = track.x
             var top = track.y
             var right = track.x + track.width
             var end = track.y + track.height
-            for (button in scrollbar.buttons()) {
+            for (button in scrollbar.buttons) {
                 left = kotlin.math.min(left, button.bounds.x)
                 top = kotlin.math.min(top, button.bounds.y)
                 right = kotlin.math.max(right, button.bounds.x + button.bounds.width)
@@ -98,12 +98,12 @@ class MinecraftWidgetEncoder {
             val paintBaseline = 192.0 + track.y - outer.y
             val local = Canvas(bundle, false)
             val back = Canvas(bundle, false)
-            local.scrollbar(scrollbar, left, paintBaseline + top, frame.theme())
-            local.navigation(scrollbar, left, paintBaseline + top, frame.theme())
+            local.scrollbar(scrollbar, left, paintBaseline + top, frame.theme)
+            local.navigation(scrollbar, left, paintBaseline + top, frame.theme)
 
             // The back entity turns 180 degrees. Reflect its asymmetric ink inside
             // the full component width so both faces occupy the same world track.
-            val thumb = scrollbar.thumb()
+            val thumb = scrollbar.thumb
             val backTrack =
                 Rect(
                     left + outer.width - (track.x - left) - track.width,
@@ -122,7 +122,7 @@ class MinecraftWidgetEncoder {
                 WidgetFrame.Scrollbar(backTrack, backThumb),
                 left,
                 paintBaseline + top,
-                frame.theme(),
+                frame.theme,
             )
             local.move(outer.width)
             back.move(outer.width)
@@ -152,7 +152,7 @@ class MinecraftWidgetEncoder {
     }
 
     private class Canvas(val assets: AssetBundle, val prototype: Boolean) {
-        val metrics: FontMetrics = if (prototype) assets.hudMetrics() else assets.metrics()
+        val metrics: FontMetrics = if (prototype) assets.hudMetrics else assets.metrics
         var component: Component = Component.empty().decoration(TextDecoration.ITALIC, false)
         var cursor = 0.0
 
@@ -186,8 +186,8 @@ class MinecraftWidgetEncoder {
             baseline: Double,
             theme: DialogueTheme,
         ) {
-            val track = scrollbar.track()
-            val thumb = scrollbar.thumb()
+            val track = scrollbar.track
+            val thumb = scrollbar.thumb
             if (track.width != 2.0) throw failure("UNSUPPORTED_RASTER")
             bar(track.x - left, track.y, thumb.y - track.y, baseline, 0x52606d)
             bar(
@@ -212,7 +212,7 @@ class MinecraftWidgetEncoder {
             baseline: Double,
             theme: DialogueTheme,
         ) {
-            for (button in scrollbar.buttons()) {
+            for (button in scrollbar.buttons) {
                 val glyph =
                     if (button.direction == NavigationDirection.PREVIOUS) "\ue780" else "\ue781"
                 val advance = 17.0 // 16 ink pixels plus BitmapProvider's native spacing.
@@ -389,7 +389,7 @@ class MinecraftWidgetEncoder {
         private fun failure(code: String) = DialoguePresenter.FallbackRequired(code)
 
         private fun colour(theme: DialogueTheme, key: String, fallback: Int): Int =
-            theme.colours().getOrDefault(key, fallback)
+            theme.colours.getOrDefault(key, fallback)
 
         private fun draw(
             widget: Widget,
@@ -423,9 +423,8 @@ class MinecraftWidgetEncoder {
             for (index in lines.indices) {
                 val text = lines[index]
                 val advance =
-                    widget.layout
-                        .lines()[index]
-                        .advances()
+                    widget.layout.lines[index]
+                        .advances
                         .stream()
                         .limit(Graphemes.split(text).size.toLong())
                         .mapToDouble(Double::toDouble)

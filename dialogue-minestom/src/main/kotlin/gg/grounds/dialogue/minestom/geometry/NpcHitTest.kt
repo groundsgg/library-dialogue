@@ -44,7 +44,7 @@ object NpcHitTest {
         targets: TargetSnapshot,
         occlusion: OcclusionTest,
     ): Optional<NavigationHit> {
-        for (button in targets.navigation().values) {
+        for (button in targets.navigation.values) {
             val world = intersection(eye, direction, transform, button.bounds, false) ?: continue
             val front = direction.dot(transform.planeFor(button.bounds).normal) < -1e-9
             return Optional.of(
@@ -72,9 +72,7 @@ object NpcHitTest {
             return Optional.of(
                 ChoiceHit(
                     choiceId,
-                    front &&
-                        targets.choices().containsKey(choiceId) &&
-                        occlusion.visible(eye, world),
+                    front && targets.choices.containsKey(choiceId) && occlusion.visible(eye, world),
                 )
             )
         }
@@ -89,7 +87,7 @@ object NpcHitTest {
         targets: TargetSnapshot,
         occlusion: OcclusionTest,
     ): Optional<String> {
-        for ((choiceId, bounds) in targets.choices()) {
+        for ((choiceId, bounds) in targets.choices) {
             val world = intersection(eye, direction, transform, bounds)
             if (world != null && occlusion.visible(eye, world)) return Optional.of(choiceId)
         }

@@ -4,34 +4,29 @@ import gg.grounds.dialogue.core.text.TextResolver
 
 @JvmSuppressWildcards
 class HostBindings(
-    private val generation: String,
+    /** Host-supplied binding generation identity. */
+    @get:JvmName("generation") public val generation: String,
     conditions: Map<String, ConditionProvider>,
     actions: Map<String, ActionHandler>,
-    private val outcomes: OutcomeSink?,
-    private val texts: TextResolver,
-    private val renderer: DialogueRenderer,
-    private val actors: ActorPort?,
+    /** Host-owned outcome sink, or null when absent. */
+    @get:JvmName("outcomes") public val outcomes: OutcomeSink?,
+    /** Host-owned text resolver reference. */
+    @get:JvmName("texts") public val texts: TextResolver,
+    /** Host-owned renderer reference. */
+    @get:JvmName("renderer") public val renderer: DialogueRenderer,
+    /** Host-owned actor port, or null when absent. */
+    @get:JvmName("actors") public val actors: ActorPort?,
     capabilities: Set<String>,
 ) {
-    private val conditions = java.util.Map.copyOf(conditions)
-    private val actions = java.util.Map.copyOf(actions)
-    private val capabilities = java.util.Set.copyOf(capabilities)
-
-    fun generation(): String = generation
-
-    fun conditions(): Map<String, ConditionProvider> = conditions
-
-    fun actions(): Map<String, ActionHandler> = actions
-
-    fun outcomes(): OutcomeSink? = outcomes
-
-    fun texts(): TextResolver = texts
-
-    fun renderer(): DialogueRenderer = renderer
-
-    fun actors(): ActorPort? = actors
-
-    fun capabilities(): Set<String> = capabilities
+    /** Unmodifiable condition-ID map retaining the host-owned provider references. */
+    @get:JvmName("conditions")
+    public val conditions: Map<String, ConditionProvider> = java.util.Map.copyOf(conditions)
+    /** Unmodifiable action-ID map retaining the host-owned handler references. */
+    @get:JvmName("actions")
+    public val actions: Map<String, ActionHandler> = java.util.Map.copyOf(actions)
+    /** Unmodifiable snapshot of host capability IDs. */
+    @get:JvmName("capabilities")
+    public val capabilities: Set<String> = java.util.Set.copyOf(capabilities)
 
     override fun equals(other: Any?): Boolean =
         other is HostBindings &&

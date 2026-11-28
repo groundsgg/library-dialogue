@@ -56,16 +56,14 @@ class DialogueCatalogLoader {
 
     class ValidatedCatalogue(
         entries: Map<String, ValidatedDialogue>,
-        private val contentPin: ContentPin,
-        private val generation: Long,
+        /** Fingerprint of this validated catalogue. */
+        @get:JvmName("contentPin") public val contentPin: ContentPin,
+        /** Reload request sequence associated with this catalogue. */
+        @get:JvmName("generation") public val generation: Long,
     ) {
-        private val entries = java.util.Map.copyOf(entries)
-
-        fun entries(): Map<String, ValidatedDialogue> = entries
-
-        fun contentPin(): ContentPin = contentPin
-
-        fun generation(): Long = generation
+        /** Unmodifiable snapshot indexed by validated dialogue ID. */
+        @get:JvmName("entries")
+        public val entries: Map<String, ValidatedDialogue> = java.util.Map.copyOf(entries)
 
         override fun equals(other: Any?): Boolean =
             this === other ||
@@ -83,16 +81,14 @@ class DialogueCatalogLoader {
 
     class ReloadResult(
         problems: List<Problem>,
-        private val candidate: ValidatedCatalogue?,
-        private val activated: Boolean,
+        /** Validated catalogue candidate, or null when validation failed. */
+        @get:JvmName("candidate") public val candidate: ValidatedCatalogue?,
+        /** Whether this reload installed its candidate as the current catalogue. */
+        @get:JvmName("activated") public val activated: Boolean,
     ) {
-        private val problems = java.util.List.copyOf(problems)
-
-        fun problems(): List<Problem> = problems
-
-        fun candidate(): ValidatedCatalogue? = candidate
-
-        fun activated(): Boolean = activated
+        /** Unmodifiable snapshot of reported validation problems. */
+        @get:JvmName("problems")
+        public val problems: List<Problem> = java.util.List.copyOf(problems)
 
         fun isValid(): Boolean = candidate != null
 
@@ -136,12 +132,12 @@ class DialogueCatalogLoader {
             )
         }
         val context = codec.prepareContext(texts, host)
-        if (!context.isValid()) return ReloadResult(context.problems(), null, false)
+        if (!context.isValid()) return ReloadResult(context.problems, null, false)
         val problems = mutableListOf<Problem>()
         val entries = LinkedHashMap<String, ValidatedDialogue>()
         dialogues.forEach { (source, bytes) ->
-            val decoded = codec.decodeDefinition(bytes, context.context()!!)
-            decoded.problems().forEach { problem ->
+            val decoded = codec.decodeDefinition(bytes, context.context!!)
+            decoded.problems.forEach { problem ->
                 problems +=
                     Problem(
                         problem.code,
@@ -153,8 +149,8 @@ class DialogueCatalogLoader {
                     )
             }
             if (decoded.isValid()) {
-                val validated = decoded.validated()!!
-                val id = validated.definition().id()
+                val validated = decoded.validated!!
+                val id = validated.definition.id
                 if (entries.putIfAbsent(id, validated) != null) {
                     problems +=
                         Problem(
@@ -171,7 +167,7 @@ class DialogueCatalogLoader {
         if (problems.any { it.severity == Severity.ERROR })
             return ReloadResult(problems, null, false)
         val pins = LinkedHashMap<String, String>()
-        entries.forEach { (id, validated) -> pins[id] = validated.contentPin().sha256 }
+        entries.forEach { (id, validated) -> pins[id] = validated.contentPin.sha256 }
         val pin =
             ContentFingerprint.hash(
                 ContentFingerprint.canonicalBytes(
@@ -181,7 +177,7 @@ class DialogueCatalogLoader {
         val candidate = ValidatedCatalogue(entries, pin, generation)
         while (true) {
             val old = current.get()
-            if (old != null && old.generation() > generation) {
+            if (old != null && old.generation > generation) {
                 return ReloadResult(problems, candidate, false)
             }
             if (current.compareAndSet(old, candidate))

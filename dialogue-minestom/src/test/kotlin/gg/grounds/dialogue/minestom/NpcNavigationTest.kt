@@ -58,7 +58,7 @@ internal class NpcNavigationTest {
                             surface,
                             LayoutProfile.npc(),
                             DialogueTheme.neutral(),
-                            fixture.options.assets.metrics(),
+                            fixture.options.assets.metrics,
                             false,
                         )
                 ),
@@ -78,9 +78,9 @@ internal class NpcNavigationTest {
         rect: WidgetFrame.Rect,
     ) {
         val eye = fixture.player.position.add(0.0, fixture.player.eyeHeight, 0.0)
-        val height = frame.widgets().first { it.kind == WidgetFrame.Kind.TEXT }.bounds.height
+        val height = frame.widgets.first { it.kind == WidgetFrame.Kind.TEXT }.bounds.height
         val hinge =
-            frame.widgets().filter { it.kind == WidgetFrame.Kind.CHOICE }.minOf { it.bounds.x }
+            frame.widgets.filter { it.kind == WidgetFrame.Kind.CHOICE }.minOf { it.bounds.x }
         val anchor =
             MinestomSpeakerBinding.AnchorSnapshot(
                 Vec(0.0, 42.0, 0.0),
@@ -120,7 +120,7 @@ internal class NpcNavigationTest {
         frame: WidgetFrame,
         direction: WidgetFrame.NavigationDirection,
     ): WidgetFrame.NavigationButton =
-        checkNotNull(frame.scrollbar()).buttons().first { it.direction == direction }
+        checkNotNull(frame.scrollbar).buttons.first { it.direction == direction }
 
     @Test
     fun arrowsOnlyPageAndDisabledEndCannotConfirmAnAnswer(env: Env) {
@@ -139,8 +139,8 @@ internal class NpcNavigationTest {
                         }
                     }
                 )
-                val visit = handle.snapshot().nodeVisitId()
-                val state = handle.snapshot().stateRevision()
+                val visit = handle.snapshot().nodeVisitId
+                val state = handle.snapshot().stateRevision
                 for (page in 1..2) {
                     val frame = frame(fixture, handle)
                     val target = button(frame, NEXT).bounds
@@ -149,40 +149,40 @@ internal class NpcNavigationTest {
                     click(env, fixture, page)
                     assertEquals(
                         "c0",
-                        handle.snapshot().selectedChoiceId(),
+                        handle.snapshot().selectedChoiceId,
                         "Browsing must not select a different answer",
                     )
-                    assertEquals(state, handle.snapshot().stateRevision())
+                    assertEquals(state, handle.snapshot().stateRevision)
                     val visible = "Choice " + page * 3
                     assertTrue(choiceTexts(fixture).any { it.contains(visible) })
                     assertTrue(choiceTexts(fixture).none { it.contains("Choice 0") })
                     assertTrue(choiceScales(fixture).all { it <= 0.320001 })
-                    assertEquals(visit, handle.snapshot().nodeVisitId())
+                    assertEquals(visit, handle.snapshot().nodeVisitId)
                 }
                 click(env, fixture, 3)
-                assertEquals("c0", handle.snapshot().selectedChoiceId())
-                assertEquals(visit, handle.snapshot().nodeVisitId())
+                assertEquals("c0", handle.snapshot().selectedChoiceId)
+                assertEquals(visit, handle.snapshot().nodeVisitId)
                 val last = frame(fixture, handle)
                 val up = button(last, PREVIOUS)
                 aim(env, fixture, last, up.bounds)
                 click(env, fixture, 4)
-                assertEquals("c0", handle.snapshot().selectedChoiceId())
-                assertEquals(visit, handle.snapshot().nodeVisitId())
+                assertEquals("c0", handle.snapshot().selectedChoiceId)
+                assertEquals(visit, handle.snapshot().nodeVisitId)
                 assertTrue(choiceTexts(fixture).any { it.contains("Choice 3") })
                 // Confirm away from the cards while the selected choice is hidden.
                 aim(
                     env,
                     fixture,
                     last,
-                    last.widgets().first { it.kind == WidgetFrame.Kind.TEXT }.bounds,
+                    last.widgets.first { it.kind == WidgetFrame.Kind.TEXT }.bounds,
                 )
                 click(env, fixture, 5)
-                assertEquals(visit, handle.snapshot().nodeVisitId())
+                assertEquals(visit, handle.snapshot().nodeVisitId)
                 aim(env, fixture, last, up.bounds)
                 click(env, fixture, 6)
                 assertTrue(choiceTexts(fixture).any { it.contains("Choice 0") })
                 assertTrue(choiceScales(fixture).any { it > 0.33 })
-                assertEquals(state, handle.snapshot().stateRevision())
+                assertEquals(state, handle.snapshot().stateRevision)
             }
         }
     }
@@ -200,20 +200,20 @@ internal class NpcNavigationTest {
             val down = button(first, NEXT)
             aim(env, fixture, first, down.bounds)
             click(env, fixture, 1)
-            assertEquals("c0", handle.snapshot().selectedChoiceId())
+            assertEquals("c0", handle.snapshot().selectedChoiceId)
             fixture.packet(ClientHeldItemChangePacket(1))
             NativeReviewRegressionTest.ticks(env)
-            assertEquals("c1", handle.snapshot().selectedChoiceId())
+            assertEquals("c1", handle.snapshot().selectedChoiceId)
             assertTrue(choiceTexts(fixture).any { it.contains("Choice 1") })
             aim(env, fixture, first, down.bounds)
             click(env, fixture, 2)
-            assertEquals("c1", handle.snapshot().selectedChoiceId())
+            assertEquals("c1", handle.snapshot().selectedChoiceId)
             // The second visible row now represents c4.
-            val row = first.widgets().first { it.choiceId == "c1" }
+            val row = first.widgets.first { it.choiceId == "c1" }
             aim(env, fixture, first, row.bounds)
-            assertEquals("c4", handle.snapshot().selectedChoiceId())
+            assertEquals("c4", handle.snapshot().selectedChoiceId)
             click(env, fixture, 3)
-            assertEquals("reply4", handle.snapshot().nodeId())
+            assertEquals("reply4", handle.snapshot().nodeId)
         }
     }
 
@@ -277,17 +277,17 @@ internal class NpcNavigationTest {
                         as DialogueStartResult.Started)
                     .handle
             val frame = frame(fixture, handle)
-            val second = frame.widgets().first { it.choiceId == "c1" }
+            val second = frame.widgets.first { it.choiceId == "c1" }
             aim(env, fixture, frame, second.bounds)
-            assertEquals("c1", handle.snapshot().selectedChoiceId())
+            assertEquals("c1", handle.snapshot().selectedChoiceId)
             fixture.packet(ClientHeldItemChangePacket(1))
             NativeReviewRegressionTest.ticks(env)
-            assertEquals("c2", handle.snapshot().selectedChoiceId())
+            assertEquals("c2", handle.snapshot().selectedChoiceId)
             fixture.packet(ClientHeldItemChangePacket(2))
             NativeReviewRegressionTest.ticks(env)
-            assertEquals("c3", handle.snapshot().selectedChoiceId())
+            assertEquals("c3", handle.snapshot().selectedChoiceId)
             click(env, fixture, 1)
-            assertEquals("reply3", handle.snapshot().nodeId())
+            assertEquals("reply3", handle.snapshot().nodeId)
         }
     }
 

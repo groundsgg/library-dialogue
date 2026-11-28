@@ -73,8 +73,8 @@ class MinecraftAssetsTest {
             source.getRGB(x, y),
             generated.getRGB(x, y),
         )
-        assertTrue(bundle.hudMetrics().width("A") < bundle.metrics().width("A"))
-        assertEquals(10.0, bundle.hudMetrics().lineHeight())
+        assertTrue(bundle.hudMetrics.width("A") < bundle.metrics.width("A"))
+        assertEquals(10.0, bundle.hudMetrics.lineHeight())
     }
 
     @Test
@@ -317,7 +317,7 @@ void main() {
                         bundle.entries().getValue("assets/dialogue/textures/font/letters.png")
                     )
                 )
-            for ((codePoint, glyph) in bundle.glyphs()) {
+            for ((codePoint, glyph) in bundle.glyphs) {
                 val text = Character.toString(codePoint)
                 var right = -1
                 for (x in 0 until 16) {
@@ -329,11 +329,11 @@ void main() {
                 }
                 val message = "${profile.id} bitmap advance for U+${codePoint.toString(16)} ($text)"
                 assertEquals(glyph.advance, right + 2, message)
-                assertEquals((right + 2).toDouble(), bundle.metrics().width(text), message)
+                assertEquals((right + 2).toDouble(), bundle.metrics.width(text), message)
             }
-            assertEquals(4.0, bundle.metrics().width(" "))
-            assertEquals(4.0, bundle.metrics().width("\u00a0"))
-            assertThrows(IllegalArgumentException::class.java) { bundle.metrics().width("😀") }
+            assertEquals(4.0, bundle.metrics.width(" "))
+            assertEquals(4.0, bundle.metrics.width("\u00a0"))
+            assertThrows(IllegalArgumentException::class.java) { bundle.metrics.width("😀") }
         }
     }
 
@@ -341,14 +341,14 @@ void main() {
     fun deterministicBundlePinAndProfiles() {
         val first = AssetBundle.loadDefault(MinecraftPackProfile.grounds263())
         val second = AssetBundle.loadDefault(MinecraftPackProfile.grounds263())
-        assertEquals(first.pin(), second.pin())
-        assertEquals(first.pin(), first.metrics().pin())
-        assertEquals(777, first.profile().protocol)
-        assertEquals(97, first.profile().packMajor)
-        assertEquals(1, first.profile().packMinor)
+        assertEquals(first.pin, second.pin)
+        assertEquals(first.pin, first.metrics.pin())
+        assertEquals(777, first.profile.protocol)
+        assertEquals(97, first.profile.packMajor)
+        assertEquals(1, first.profile.packMinor)
         val old = AssetBundle.loadDefault(MinecraftPackProfile.public262())
-        assertEquals(776, old.profile().protocol)
-        assertFalse(old.profile().postEffects)
+        assertEquals(776, old.profile.protocol)
+        assertFalse(old.profile.postEffects)
         assertTrue(first.entries().keys.none { it.startsWith("assets/minecraft/") })
     }
 
@@ -360,7 +360,7 @@ void main() {
         copy[copy.lastIndex] = (copy.last().toInt() xor 1).toByte()
         entries["assets/dialogue/textures/font/letters.png"] = copy
         assertThrows(IllegalArgumentException::class.java) {
-            AssetBundle.load(bundle.profile(), bundle.manifestBytes(), entries)
+            AssetBundle.load(bundle.profile, bundle.manifestBytes(), entries)
         }
     }
 
@@ -370,7 +370,7 @@ void main() {
         val first = bundle.entries()
         val bytes = first.values.first()
         bytes[0] = (bytes[0].toInt() xor 1).toByte()
-        assertEquals(bundle.pin(), AssetBundle.loadDefault(MinecraftPackProfile.public262()).pin())
+        assertEquals(bundle.pin, AssetBundle.loadDefault(MinecraftPackProfile.public262()).pin)
         assertThrows(UnsupportedOperationException::class.java) {
             (first as MutableMap)["x"] = byteArrayOf()
         }
@@ -379,8 +379,8 @@ void main() {
     @Test
     fun frozenGlyphAdvanceFixtures() {
         val bundle = AssetBundle.loadDefault(MinecraftPackProfile.public262())
-        assertEquals(9.0, bundle.metrics().width("A"))
-        assertEquals(4.0, bundle.metrics().width(" "))
+        assertEquals(9.0, bundle.metrics.width("A"))
+        assertEquals(4.0, bundle.metrics.width(" "))
         assertTrue(bundle.entries().containsKey("assets/dialogue/font/spacing.json"))
     }
 }

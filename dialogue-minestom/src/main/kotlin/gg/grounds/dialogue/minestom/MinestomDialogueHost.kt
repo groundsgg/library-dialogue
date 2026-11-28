@@ -141,8 +141,8 @@ private constructor(
         val tokens = ChatInputTokens(guard, targets, clock::nanoTime)
         val controls =
             DialoguePresenter.Controls(
-                DialoguePresenter.ConfirmAction.valueOf(request.controls.primaryConfirm().name),
-                request.controls.scroll(),
+                DialoguePresenter.ConfirmAction.valueOf(request.controls.primaryConfirm.name),
+                request.controls.scroll,
             )
         val chat =
             ChatDialogueSurface(
@@ -185,8 +185,8 @@ private constructor(
                 targets,
                 clock,
                 { view ->
-                    val node = request.content.definition().nodes()[view.nodeId()]
-                    if (node is Message) lastSpeaker.set(request.speakers[node.speaker()])
+                    val node = request.content.definition.nodes[view.nodeId]
+                    if (node is Message) lastSpeaker.set(request.speakers[node.speaker])
                     lastSpeaker.get()
                 },
                 diagnostics,
@@ -199,7 +199,7 @@ private constructor(
                         hud,
                         LayoutProfile.compactHud(LayoutProfile.ChoicePlacement.BELOW),
                         DialogueTheme.hudPrototype(),
-                        options.assets.hudMetrics(),
+                        options.assets.hudMetrics,
                         false,
                         ::hudLayout,
                     ),
@@ -208,7 +208,7 @@ private constructor(
                         npc,
                         LayoutProfile.npc(),
                         npcTheme,
-                        options.assets.metrics(),
+                        options.assets.metrics,
                         false,
                         { LayoutProfile.npc(NpcPanelOptions.from(it).choiceGap) },
                     ),
@@ -361,7 +361,7 @@ private constructor(
         private var pendingLocale: LocaleIntent? = null
         private var startupDecision: DialogueStartResult? = null
         private var pendingPreferences: PresentationPreferences? = null
-        private var localeRevision = request.locale.revision()
+        private var localeRevision = request.locale.revision
         private val intentWaiters = ArrayList<CompletableFuture<Void>>()
         private val preferenceObservers = HashSet<CompletableFuture<Void>>()
         private val localeObservers = HashSet<CompletableFuture<RefreshResult>>()
@@ -435,14 +435,14 @@ private constructor(
                 synchronized(lock) {
                     if (settled || cancelled())
                         return CompletableFuture.completedFuture(RefreshResult.ENDED)
-                    if (locale.revision() <= localeRevision)
+                    if (locale.revision <= localeRevision)
                         return CompletableFuture.completedFuture(RefreshResult.STALE)
                     val previous = pendingLocale
                     if (observerCount() >= 256 && previous == null)
                         return CompletableFuture.failedFuture(IllegalStateException("INTENT_LIMIT"))
                     // Retire the old owner before completion callbacks can reenter admission.
                     previous?.let { localeObservers.remove(it.observer) }
-                    localeRevision = locale.revision()
+                    localeRevision = locale.revision
                     pendingLocale = LocaleIntent(locale, observer)
                     localeObservers.add(observer)
                     previous
@@ -647,10 +647,10 @@ private constructor(
                 mapOf(
                     "player" to request.player.uuid.toString(),
                     "hostGeneration" to request.hostGeneration,
-                    "content" to request.content.contentPin().sha256,
-                    "author" to request.content.catalog().generation(),
-                    "policy" to request.content.limits().toString(),
-                    "services" to request.services.generation(),
+                    "content" to request.content.contentPin.sha256,
+                    "author" to request.content.catalog.generation,
+                    "policy" to request.content.limits.toString(),
+                    "services" to request.services.generation,
                     "speakers" to
                         request.speakers.mapValues { (_, binding) ->
                             mapOf(
@@ -659,8 +659,8 @@ private constructor(
                             )
                         },
                     "actors" to (request.actors != null),
-                    "capabilities" to request.services.capabilities().sorted(),
-                    "locale" to listOf(locale.tag(), locale.revision(), locale.fallbackTag()),
+                    "capabilities" to request.services.capabilities.sorted(),
+                    "locale" to listOf(locale.tag, locale.revision, locale.fallbackTag),
                     "preferences" to
                         mapOf(
                             "surface" to preferences.surfaceKey,
@@ -671,11 +671,11 @@ private constructor(
                     "context" to ContentFingerprint.argumentData(request.context),
                     "controls" to
                         mapOf(
-                            "open" to controls.open().map { it.name }.sorted(),
-                            "confirm" to controls.confirm().map { it.name }.sorted(),
-                            "primary" to controls.primaryConfirm().name,
-                            "scroll" to controls.scroll(),
-                            "quiet" to controls.quietPeriod().toNanos(),
+                            "open" to controls.open.map { it.name }.sorted(),
+                            "confirm" to controls.confirm.map { it.name }.sorted(),
+                            "primary" to controls.primaryConfirm.name,
+                            "scroll" to controls.scroll,
+                            "quiet" to controls.quietPeriod.toNanos(),
                         ),
                     "openingImpulse" to request.openingImpulse,
                 )

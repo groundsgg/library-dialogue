@@ -18,7 +18,7 @@ data class MinestomDialogueOptions(
 ) {
     init {
         require(
-            assets.profile() == profile &&
+            assets.profile == profile &&
                 !distanceGrace.isNegative &&
                 distanceGrace <= Duration.ofSeconds(60)
         ) {

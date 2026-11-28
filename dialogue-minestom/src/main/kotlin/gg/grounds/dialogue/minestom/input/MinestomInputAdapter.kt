@@ -96,7 +96,7 @@ internal constructor(
             closeAsync()
         }
     private val resources = OwnedScope(queue, clock, budgets.cleanup)
-    private val burst = ClickBurstGate(profile.quietPeriod())
+    private val burst = ClickBurstGate(profile.quietPeriod)
     private val slots = SlotCursor(player.heldSlot.toInt(), generation)
     private val closed = AtomicBoolean()
     private val cleanup = CompletableFuture<Void>()
@@ -188,8 +188,8 @@ internal constructor(
         val needed =
             activated &&
                 graphical() &&
-                (InputProfile.Trigger.USE in profile.confirm() ||
-                    InputProfile.Trigger.ATTACK in profile.confirm())
+                (InputProfile.Trigger.USE in profile.confirm ||
+                    InputProfile.Trigger.ATTACK in profile.confirm)
         if (!needed) {
             val currentCatcher = catcher
             if (currentCatcher != null) {
@@ -299,9 +299,9 @@ internal constructor(
         val now = current()
         return admitted != null &&
             now != null &&
-            admitted.sessionId() == now.sessionId() &&
-            admitted.nodeVisitId() == now.nodeVisitId() &&
-            admitted.surfaceGeneration() == now.surfaceGeneration()
+            admitted.sessionId == now.sessionId &&
+            admitted.nodeVisitId == now.nodeVisitId &&
+            admitted.surfaceGeneration == now.surfaceGeneration
     }
 
     private fun route(input: PendingPacket): CompletionStage<InputResult> {
@@ -317,7 +317,7 @@ internal constructor(
             scrolled = true
             if (!target.hiddenHotbar() && !slots.awaiting() && slot != player.heldSlot.toInt())
                 fence()
-            return if (profile.scroll() && direction != 0 && sameVisit(input.admitted)) {
+            return if (profile.scroll && direction != 0 && sameVisit(input.admitted)) {
                 scroll(direction)
             } else {
                 ignored()
@@ -366,7 +366,7 @@ internal constructor(
         repair(packet)
         return if (
             trigger != null &&
-                trigger in profile.confirm() &&
+                trigger in profile.confirm &&
                 burst.accept(input.arrived) &&
                 sameVisit(input.admitted) &&
                 input.admitted === current()
@@ -379,8 +379,8 @@ internal constructor(
 
     private fun stamp(snapshot: TargetSnapshot): DialogueInput.InputStamp =
         DialogueInput.InputStamp(
-            snapshot.sessionId(),
-            snapshot.renderRevision(),
+            snapshot.sessionId,
+            snapshot.renderRevision,
             target.nextImpulse(),
         )
 
@@ -390,10 +390,10 @@ internal constructor(
         return if (
             snapshot != null &&
                 view != null &&
-                snapshot.sessionId() == view.sessionId() &&
-                snapshot.nodeVisitId() == view.nodeVisitId() &&
-                snapshot.renderRevision() == view.renderRevision() &&
-                (snapshot.stateRevision() < 0 || snapshot.stateRevision() == view.stateRevision())
+                snapshot.sessionId == view.sessionId &&
+                snapshot.nodeVisitId == view.nodeVisitId &&
+                snapshot.renderRevision == view.renderRevision &&
+                (snapshot.stateRevision < 0 || snapshot.stateRevision == view.stateRevision)
         ) {
             snapshot
         } else {
@@ -407,16 +407,15 @@ internal constructor(
         if (
             snapshot == null ||
                 view == null ||
-                view.state() == DialogueView.State.WAITING_FOR_PROVIDER
+                view.state == DialogueView.State.WAITING_FOR_PROVIDER
         ) {
             return ignored()
         }
-        val choices =
-            view.choices().filter { it.availability == DialogueView.Availability.AVAILABLE }
+        val choices = view.choices.filter { it.availability == DialogueView.Availability.AVAILABLE }
         if (choices.isEmpty()) return ignored()
         var selected = 0
         choices.forEachIndexed { index, choice ->
-            if (choice.id == view.selectedChoiceId()) selected = index
+            if (choice.id == view.selectedChoiceId) selected = index
         }
         val id = choices[Math.floorMod(selected + direction, choices.size)].id
         manualSelection(snapshot)
@@ -426,9 +425,9 @@ internal constructor(
     private fun manualSelection(snapshot: TargetSnapshot) {
         manualDirection = player.position.direction()
         manualEye = player.position.add(0.0, player.eyeHeight.toDouble(), 0.0)
-        manualSession = snapshot.sessionId()
-        manualVisit = snapshot.nodeVisitId()
-        manualSurface = snapshot.surfaceGeneration()
+        manualSession = snapshot.sessionId
+        manualVisit = snapshot.nodeVisitId
+        manualSurface = snapshot.surfaceGeneration
         lastHover = null
         observed = null
     }
@@ -437,9 +436,9 @@ internal constructor(
         val direction = manualDirection ?: return false
         val eye = player.position.add(0.0, player.eyeHeight.toDouble(), 0.0)
         val changed =
-            snapshot.sessionId() != manualSession ||
-                snapshot.nodeVisitId() != manualVisit ||
-                snapshot.surfaceGeneration() != manualSurface ||
+            snapshot.sessionId != manualSession ||
+                snapshot.nodeVisitId != manualVisit ||
+                snapshot.surfaceGeneration != manualSurface ||
                 player.position.direction().dot(direction) < Math.cos(Math.toRadians(1.5)) ||
                 eye.distanceSquared(manualEye) > .08 * .08
         if (changed) {
@@ -451,14 +450,14 @@ internal constructor(
 
     private fun hover(snapshot: TargetSnapshot): Optional<String> {
         val geometry = target.npcGeometry()
-        if (geometry == null || geometry.surfaceGeneration() != snapshot.surfaceGeneration()) {
+        if (geometry == null || geometry.surfaceGeneration != snapshot.surfaceGeneration) {
             return Optional.empty()
         }
         if (manualHoverSuppressed(snapshot)) return Optional.empty()
         return NpcHitTest.hit(
             player.position.add(0.0, player.eyeHeight.toDouble(), 0.0),
             player.position.direction(),
-            geometry.transform(),
+            geometry.transform,
             snapshot,
             occlusion,
         )
@@ -466,10 +465,10 @@ internal constructor(
 
     private fun hoverStamp(snapshot: TargetSnapshot, id: String): TargetSnapshot.Target =
         TargetSnapshot.Target(
-            snapshot.sessionId(),
-            snapshot.renderRevision(),
-            snapshot.nodeVisitId(),
-            snapshot.surfaceGeneration(),
+            snapshot.sessionId,
+            snapshot.renderRevision,
+            snapshot.nodeVisitId,
+            snapshot.surfaceGeneration,
             id,
         )
 
@@ -479,12 +478,12 @@ internal constructor(
         if (snapshot == null || view == null) return ignored()
         val geometry = target.npcGeometry()
         var pointedChoice: NpcHitTest.ChoiceHit? = null
-        if (geometry != null && geometry.surfaceGeneration() == snapshot.surfaceGeneration()) {
+        if (geometry != null && geometry.surfaceGeneration == snapshot.surfaceGeneration) {
             val button =
                 NpcHitTest.navigationHit(
                     player.position.add(0.0, player.eyeHeight.toDouble(), 0.0),
                     player.position.direction(),
-                    geometry.transform(),
+                    geometry.transform,
                     snapshot,
                     occlusion,
                 )
@@ -500,8 +499,8 @@ internal constructor(
                 NpcHitTest.choiceHit(
                         player.position.add(0.0, player.eyeHeight.toDouble(), 0.0),
                         player.position.direction(),
-                        geometry.transform(),
-                        geometry.choiceBounds(),
+                        geometry.transform,
+                        geometry.choiceBounds,
                         snapshot,
                         occlusion,
                     )
@@ -511,49 +510,47 @@ internal constructor(
         val hovered = hover(snapshot).orElse(null)
         if (
             hovered != null &&
-                (hovered != view.selectedChoiceId() || hoverStamp(snapshot, hovered) != observed)
+                (hovered != view.selectedChoiceId || hoverStamp(snapshot, hovered) != observed)
         ) {
             val selection = target.submit(DialogueInput.Select(stamp(snapshot), hovered))
             lastHover = hovered
             observed = hoverStamp(snapshot, hovered)
             return selection
         }
-        if (target.effectiveSurface() == "npc" && view.choices().isNotEmpty()) {
-            val bounds = snapshot.choices()[view.selectedChoiceId()]
+        if (target.effectiveSurface() == "npc" && view.choices.isNotEmpty()) {
+            val bounds = snapshot.choices[view.selectedChoiceId]
             if (
                 bounds == null ||
                     geometry == null ||
-                    geometry.surfaceGeneration() != snapshot.surfaceGeneration()
+                    geometry.surfaceGeneration != snapshot.surfaceGeneration
             ) {
                 return ignored()
             }
-            if (pointedChoice == null || pointedChoice.choiceId != view.selectedChoiceId()) {
+            if (pointedChoice == null || pointedChoice.choiceId != view.selectedChoiceId) {
                 val eye = player.position.add(0.0, player.eyeHeight.toDouble(), 0.0)
                 val center =
-                    geometry
-                        .transform()
-                        .widgetToWorld(
-                            bounds.x + bounds.width / 2,
-                            bounds.y + bounds.height / 2,
-                        )
+                    geometry.transform.widgetToWorld(
+                        bounds.x + bounds.width / 2,
+                        bounds.y + bounds.height / 2,
+                    )
                 val ray = center.sub(eye).asVec()
                 if (
                     ray.lengthSquared() < 1e-12 ||
                         !NpcHitTest.hit(
                                 eye,
                                 ray.normalize(),
-                                geometry.transform(),
+                                geometry.transform,
                                 snapshot,
                                 occlusion,
                             )
-                            .filter(view.selectedChoiceId()::equals)
+                            .filter(view.selectedChoiceId::equals)
                             .isPresent
                 ) {
                     return ignored()
                 }
             }
         }
-        return target.submit(DialogueInput.Confirm(stamp(snapshot), view.selectedChoiceId()))
+        return target.submit(DialogueInput.Confirm(stamp(snapshot), view.selectedChoiceId))
     }
 
     fun tick() {
@@ -577,7 +574,7 @@ internal constructor(
             val hovered = hover(snapshot).orElse(null)
             if (hovered != null) {
                 observed = hoverStamp(snapshot, hovered)
-                if (hovered != lastHover && hovered != target.view()?.selectedChoiceId()) {
+                if (hovered != lastHover && hovered != target.view()?.selectedChoiceId) {
                     dispatching = true
                     target.submit(DialogueInput.Select(stamp(snapshot), hovered)).whenComplete {
                         _,

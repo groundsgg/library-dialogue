@@ -29,7 +29,7 @@ class ControlGlyphMetadataTest {
             ContentFingerprint.hash(
                     ContentFingerprint.canonicalBytes(
                         mapOf(
-                            "profile" to bundle.profile().id,
+                            "profile" to bundle.profile.id,
                             "files" to hashes,
                             "glyphs" to
                                 Gson().fromJson(data.getAsJsonObject("glyphs"), Map::class.java),
@@ -39,7 +39,7 @@ class ControlGlyphMetadataTest {
                 .sha256,
         )
         return AssetBundle.load(
-            bundle.profile(),
+            bundle.profile,
             data.toString().toByteArray(Charsets.UTF_8),
             entries,
         )
@@ -50,18 +50,18 @@ class ControlGlyphMetadataTest {
         for (profile in
             listOf(MinecraftPackProfile.public262(), MinecraftPackProfile.grounds263())) {
             val bundle = AssetBundle.loadDefault(profile)
-            assertEquals(200, bundle.glyphs().size)
-            assertTrue(bundle.metrics().supportsControlGlyphs())
-            assertTrue(bundle.hudMetrics().supportsControlGlyphs())
+            assertEquals(200, bundle.glyphs.size)
+            assertTrue(bundle.metrics.supportsControlGlyphs())
+            assertTrue(bundle.hudMetrics.supportsControlGlyphs())
             for (cp in 0xe790..0xe793) {
-                assertTrue(bundle.metrics().width(Character.toString(cp)) > 1)
-                assertTrue(bundle.hudMetrics().inkBounds(Character.toString(cp)).bottom <= 9)
+                assertTrue(bundle.metrics.width(Character.toString(cp)) > 1)
+                assertTrue(bundle.hudMetrics.inkBounds(Character.toString(cp)).bottom <= 9)
             }
             val old = withoutControlMetadata(bundle)
-            assertFalse(old.metrics().supportsControlGlyphs())
-            assertFalse(old.hudMetrics().supportsControlGlyphs())
-            assertEquals(bundle.metrics().width("A"), old.metrics().width("A"))
-            assertThrows(IllegalArgumentException::class.java) { old.metrics().width("\ue790") }
+            assertFalse(old.metrics.supportsControlGlyphs())
+            assertFalse(old.hudMetrics.supportsControlGlyphs())
+            assertEquals(bundle.metrics.width("A"), old.metrics.width("A"))
+            assertThrows(IllegalArgumentException::class.java) { old.metrics.width("\ue790") }
         }
     }
 

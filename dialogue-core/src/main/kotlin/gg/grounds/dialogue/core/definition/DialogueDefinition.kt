@@ -5,32 +5,25 @@ import java.util.Collections
 /** Immutable author model shared by builders and the JSON codec. */
 @JvmSuppressWildcards
 class DialogueDefinition(
-    private val id: String,
-    private val contentVersion: String,
-    private val entry: String,
-    private val locales: LocaleSpec,
-    private val capabilities: Capabilities,
-    private val interaction: Interaction,
-    private val presentation: Presentation,
+    /** Author-defined dialogue identity. */
+    @get:JvmName("id") public val id: String,
+    /** Author-defined content version. */
+    @get:JvmName("contentVersion") public val contentVersion: String,
+    /** Identifier of the entry node. */
+    @get:JvmName("entry") public val entry: String,
+    /** Declared locale policy. */
+    @get:JvmName("locales") public val locales: LocaleSpec,
+    /** Required and optional host capabilities. */
+    @get:JvmName("capabilities") public val capabilities: Capabilities,
+    /** Declared interaction policy. */
+    @get:JvmName("interaction") public val interaction: Interaction,
+    /** Declared presentation policy. */
+    @get:JvmName("presentation") public val presentation: Presentation,
     nodes: Map<String, Node>,
 ) {
-    private val nodes = Collections.unmodifiableMap(LinkedHashMap(nodes))
-
-    fun id(): String = id
-
-    fun contentVersion(): String = contentVersion
-
-    fun entry(): String = entry
-
-    fun locales(): LocaleSpec = locales
-
-    fun capabilities(): Capabilities = capabilities
-
-    fun interaction(): Interaction = interaction
-
-    fun presentation(): Presentation = presentation
-
-    fun nodes(): Map<String, Node> = nodes
+    /** Unmodifiable insertion-ordered snapshot of the supplied nodes. */
+    @get:JvmName("nodes")
+    public val nodes: Map<String, Node> = Collections.unmodifiableMap(LinkedHashMap(nodes))
 
     override fun equals(other: Any?): Boolean =
         other is DialogueDefinition &&
@@ -59,14 +52,13 @@ class DialogueDefinition(
         "DialogueDefinition[id=$id, contentVersion=$contentVersion, entry=$entry, locales=$locales, capabilities=$capabilities, interaction=$interaction, presentation=$presentation, nodes=$nodes]"
 
     class LocaleSpec(
-        private val defaultTag: String,
+        /** Declared default locale tag. */
+        @get:JvmName("defaultTag") public val defaultTag: String,
         supported: List<String>,
     ) {
-        private val supported = java.util.List.copyOf(supported)
-
-        fun defaultTag(): String = defaultTag
-
-        fun supported(): List<String> = supported
+        /** Unmodifiable snapshot of supported locale tags. */
+        @get:JvmName("supported")
+        public val supported: List<String> = java.util.List.copyOf(supported)
 
         override fun equals(other: Any?): Boolean =
             other is LocaleSpec && defaultTag == other.defaultTag && supported == other.supported
@@ -84,12 +76,10 @@ class DialogueDefinition(
         required: Set<String>,
         optional: Set<String>,
     ) {
-        private val required = java.util.Set.copyOf(required)
-        private val optional = java.util.Set.copyOf(optional)
-
-        fun required(): Set<String> = required
-
-        fun optional(): Set<String> = optional
+        /** Unmodifiable snapshot of required capability keys. */
+        @get:JvmName("required") public val required: Set<String> = java.util.Set.copyOf(required)
+        /** Unmodifiable snapshot of optional capability keys. */
+        @get:JvmName("optional") public val optional: Set<String> = java.util.Set.copyOf(optional)
 
         override fun equals(other: Any?): Boolean =
             other is Capabilities && required == other.required && optional == other.optional
@@ -114,20 +104,16 @@ class DialogueDefinition(
     @JvmRecord data class Interaction(val lookAway: LookAway, val maxDistanceBlocks: Double)
 
     class Presentation(
-        private val focus: String,
-        private val nearFraming: String,
-        private val vignette: String,
+        /** Declared focus mode. */
+        @get:JvmName("focus") public val focus: String,
+        /** Declared near-framing mode. */
+        @get:JvmName("nearFraming") public val nearFraming: String,
+        /** Declared vignette mode. */
+        @get:JvmName("vignette") public val vignette: String,
         hideHud: Set<String>,
     ) {
-        private val hideHud = java.util.Set.copyOf(hideHud)
-
-        fun focus(): String = focus
-
-        fun nearFraming(): String = nearFraming
-
-        fun vignette(): String = vignette
-
-        fun hideHud(): Set<String> = hideHud
+        /** Unmodifiable snapshot of hidden HUD element keys. */
+        @get:JvmName("hideHud") public val hideHud: Set<String> = java.util.Set.copyOf(hideHud)
 
         override fun equals(other: Any?): Boolean =
             other is Presentation &&
@@ -151,27 +137,22 @@ class DialogueDefinition(
     sealed interface Node
 
     class Message(
-        private val speaker: String,
-        private val text: String,
-        private val gesture: String?,
+        /** Logical speaker ID from the host catalogue. */
+        @get:JvmName("speaker") public val speaker: String,
+        /** Catalogue key for the message text. */
+        @get:JvmName("text") public val text: String,
+        /** Optional gesture key; null means no gesture. */
+        @get:JvmName("gesture") public val gesture: String?,
         choices: List<Choice>,
-        private val next: String?,
+        /** Next node for a non-choice message; null for a choice message. */
+        @get:JvmName("next") public val next: String?,
     ) : Node {
-        private val choices = java.util.List.copyOf(choices)
+        /** Unmodifiable snapshot of the supplied choices. */
+        @get:JvmName("choices") public val choices: List<Choice> = java.util.List.copyOf(choices)
 
         init {
             require(choices.isEmpty() != (next == null)) { "MESSAGE_CONTINUATION" }
         }
-
-        fun speaker(): String = speaker
-
-        fun text(): String = text
-
-        fun gesture(): String? = gesture
-
-        fun choices(): List<Choice> = choices
-
-        fun next(): String? = next
 
         override fun equals(other: Any?): Boolean =
             other is Message &&
@@ -205,17 +186,15 @@ class DialogueDefinition(
 
     @JvmSuppressWildcards
     class Condition(
-        private val key: String,
+        /** Host handler key. */
+        @get:JvmName("key") public val key: String,
         arguments: Map<String, ArgumentValue>,
-        private val negated: Boolean,
+        /** Whether the condition result is negated. */
+        @get:JvmName("negated") public val negated: Boolean,
     ) {
-        private val arguments = java.util.Map.copyOf(arguments)
-
-        fun key(): String = key
-
-        fun arguments(): Map<String, ArgumentValue> = arguments
-
-        fun negated(): Boolean = negated
+        /** Unmodifiable snapshot of scalar handler arguments. */
+        @get:JvmName("arguments")
+        public val arguments: Map<String, ArgumentValue> = java.util.Map.copyOf(arguments)
 
         override fun equals(other: Any?): Boolean =
             other is Condition &&
@@ -238,16 +217,13 @@ class DialogueDefinition(
 
     class Branch(
         cases: List<Case>,
-        private val defaultTo: String,
-        private val unavailableTo: String,
+        /** Destination when no branch case matches. */
+        @get:JvmName("defaultTo") public val defaultTo: String,
+        /** Destination when a condition is unavailable. */
+        @get:JvmName("unavailableTo") public val unavailableTo: String,
     ) : Node {
-        private val cases = java.util.List.copyOf(cases)
-
-        fun cases(): List<Case> = cases
-
-        fun defaultTo(): String = defaultTo
-
-        fun unavailableTo(): String = unavailableTo
+        /** Unmodifiable snapshot of ordered branch cases. */
+        @get:JvmName("cases") public val cases: List<Case> = java.util.List.copyOf(cases)
 
         override fun equals(other: Any?): Boolean =
             other is Branch &&
@@ -268,26 +244,21 @@ class DialogueDefinition(
 
     @JvmSuppressWildcards
     class Action(
-        private val key: String,
+        /** Host handler key. */
+        @get:JvmName("key") public val key: String,
         arguments: Map<String, ArgumentValue>,
-        private val onSuccess: String,
-        private val onRejected: String,
-        private val onUnavailable: String,
-        private val onUncertain: String,
+        /** Destination after action success. */
+        @get:JvmName("onSuccess") public val onSuccess: String,
+        /** Destination after action rejection. */
+        @get:JvmName("onRejected") public val onRejected: String,
+        /** Destination when the action is unavailable. */
+        @get:JvmName("onUnavailable") public val onUnavailable: String,
+        /** Destination when the action result is uncertain. */
+        @get:JvmName("onUncertain") public val onUncertain: String,
     ) : Node {
-        private val arguments = java.util.Map.copyOf(arguments)
-
-        fun key(): String = key
-
-        fun arguments(): Map<String, ArgumentValue> = arguments
-
-        fun onSuccess(): String = onSuccess
-
-        fun onRejected(): String = onRejected
-
-        fun onUnavailable(): String = onUnavailable
-
-        fun onUncertain(): String = onUncertain
+        /** Unmodifiable snapshot of scalar handler arguments. */
+        @get:JvmName("arguments")
+        public val arguments: Map<String, ArgumentValue> = java.util.Map.copyOf(arguments)
 
         override fun equals(other: Any?): Boolean =
             other is Action &&

@@ -7,24 +7,19 @@ import java.util.UUID
  * be negative. Compare durations by subtraction, including across wrap.
  */
 class TypingTiming(
-    private val sessionId: UUID,
-    private val nodeVisitId: Long,
-    private val renderRevision: Long,
-    private val graphemeDelayNanos: Long,
-    private val enteredNanos: Long,
-    private val endNanos: Long,
+    /** Identity of the owning session. */
+    @get:JvmName("sessionId") public val sessionId: UUID,
+    /** Identity of this visit to the node. */
+    @get:JvmName("nodeVisitId") public val nodeVisitId: Long,
+    /** Captured render revision. */
+    @get:JvmName("renderRevision") public val renderRevision: Long,
+    /** Delay per grapheme in nanoseconds. */
+    @get:JvmName("graphemeDelayNanos") public val graphemeDelayNanos: Long,
+    /** Absolute entry timestamp in the injected monotonic clock; may be negative. */
+    @get:JvmName("enteredNanos") public val enteredNanos: Long,
+    /** Absolute end timestamp in the injected monotonic clock; may be negative or wrapped. */
+    @get:JvmName("endNanos") public val endNanos: Long,
 ) {
-    fun sessionId(): UUID = sessionId
-
-    fun nodeVisitId(): Long = nodeVisitId
-
-    fun renderRevision(): Long = renderRevision
-
-    fun graphemeDelayNanos(): Long = graphemeDelayNanos
-
-    fun enteredNanos(): Long = enteredNanos
-
-    fun endNanos(): Long = endNanos
 
     fun remainingNanos(now: Long): Long = (endNanos - now).coerceAtLeast(0)
 }

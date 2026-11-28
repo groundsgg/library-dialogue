@@ -37,18 +37,17 @@ class SurfaceInputTargets {
         valid: BooleanSupplier,
     ) {
         val old = live[generation]
-        val view = frame.semantic()
+        val view = frame.semantic
         if (old == null && generation <= highWater) return
         if (
             old != null &&
-                (view.stateRevision() < old.state ||
-                    (view.stateRevision() == old.state && view.renderRevision() < old.render))
+                (view.stateRevision < old.state ||
+                    (view.stateRevision == old.state && view.renderRevision < old.render))
         ) {
             return
         }
         val allowed = HashSet<String>()
-        view
-            .choices()
+        view.choices
             .filter { it.availability == DialogueView.Availability.AVAILABLE }
             .forEach { allowed.add(it.id) }
         if (!allowed.containsAll(choices.keys)) throw IllegalArgumentException("UNISSUED_CHOICE")
@@ -56,27 +55,27 @@ class SurfaceInputTargets {
             EnumMap<WidgetFrame.NavigationDirection, WidgetFrame.NavigationButton>(
                 WidgetFrame.NavigationDirection::class.java
             )
-        frame.scrollbar()?.buttons()?.forEach { button ->
+        frame.scrollbar?.buttons?.forEach { button ->
             if (button.choiceId != null && !allowed.contains(button.choiceId)) {
                 throw IllegalArgumentException("UNISSUED_NAVIGATION_CHOICE")
             }
             val pageStart = button.pageStart
-            if (pageStart != null && pageStart >= view.choices().size) {
+            if (pageStart != null && pageStart >= view.choices.size) {
                 throw IllegalArgumentException("UNISSUED_NAVIGATION_PAGE")
             }
             navigation[button.direction] = button
         }
         live[generation] =
             Published(
-                view.stateRevision(),
-                view.renderRevision(),
+                view.stateRevision,
+                view.renderRevision,
                 TargetSnapshot(
-                    view.sessionId(),
-                    view.renderRevision(),
-                    view.nodeVisitId(),
+                    view.sessionId,
+                    view.renderRevision,
+                    view.nodeVisitId,
                     generation,
                     choices,
-                    view.stateRevision(),
+                    view.stateRevision,
                     navigation,
                 ),
                 valid,
@@ -101,7 +100,7 @@ class SurfaceInputTargets {
         val snapshot = issued?.snapshot
         if (snapshot == null || !issued.valid.asBoolean) return null
         return synchronized(this) {
-            if (live[snapshot.surfaceGeneration()] === issued) snapshot else null
+            if (live[snapshot.surfaceGeneration] === issued) snapshot else null
         }
     }
 }

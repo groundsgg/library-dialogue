@@ -28,7 +28,7 @@ internal class LatePreparationTest {
                 emptyMap(),
                 emptyMap(),
                 null,
-                TextResolver.catalogue(fixture.content.texts(), "en"),
+                TextResolver.catalogue(fixture.content.texts, "en"),
                 renderer,
                 { pending },
                 emptySet(),
@@ -74,8 +74,8 @@ internal class LatePreparationTest {
         assertEquals(0, actions)
         assertEquals(1, closes)
         for (snapshot in renderer.snapshots()) {
-            assertTrue(snapshot.closed())
-            assertTrue(snapshot.views().isEmpty())
+            assertTrue(snapshot.closed)
+            assertTrue(snapshot.views.isEmpty())
         }
         assertTrue(started.toCompletableFuture().isDone)
     }

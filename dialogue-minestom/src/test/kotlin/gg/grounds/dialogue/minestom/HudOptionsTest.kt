@@ -52,7 +52,7 @@ internal class HudOptionsTest {
                 (NativeReviewRegressionTest.done(env, ticket.result())
                         as DialogueStartResult.Started)
                     .handle
-            val visit = handle.snapshot().nodeVisitId()
+            val visit = handle.snapshot().nodeVisitId
             val inspector = NativeWidths(fixture.options.assets)
             assertEquals(240.0, inspector.width(fixture.hudFrames.last()), 0.001)
             for (position in listOf("left", "right", "below")) {
@@ -72,7 +72,7 @@ internal class HudOptionsTest {
                     0.001,
                     "Left answers must participate in native actionbar centering",
                 )
-                assertEquals(visit, handle.snapshot().nodeVisitId())
+                assertEquals(visit, handle.snapshot().nodeVisitId)
                 assertEquals("hud", ticket.status().effectiveSurface)
             }
         }
@@ -87,8 +87,8 @@ internal class HudOptionsTest {
                     (NativeReviewRegressionTest.done(env, ticket.result())
                             as DialogueStartResult.Started)
                         .handle
-                val visit = handle.snapshot().nodeVisitId()
-                val selected = handle.snapshot().selectedChoiceId()
+                val visit = handle.snapshot().nodeVisitId
+                val selected = handle.snapshot().selectedChoiceId
                 val inspector = NativeWidths(fixture.options.assets)
                 for (style in listOf("shared", "split", "cards")) {
                     for (position in positions) {
@@ -123,14 +123,14 @@ internal class HudOptionsTest {
                             }
                         }
                         assertEquals(0.0, inspector.leftmostInk(frame), 0.001)
-                        assertEquals(visit, handle.snapshot().nodeVisitId())
-                        assertEquals(selected, handle.snapshot().selectedChoiceId())
+                        assertEquals(visit, handle.snapshot().nodeVisitId)
+                        assertEquals(selected, handle.snapshot().selectedChoiceId)
                         assertEquals("hud", ticket.status().effectiveSurface)
                     }
                 }
                 val snapshot = handle.snapshot()
                 val stamp =
-                    DialogueInput.InputStamp(snapshot.sessionId(), snapshot.renderRevision(), 100)
+                    DialogueInput.InputStamp(snapshot.sessionId, snapshot.renderRevision, 100)
                 NativeReviewRegressionTest.done(
                     env,
                     handle.submit(DialogueInput.Confirm(stamp, selected)),
@@ -172,7 +172,7 @@ internal class HudOptionsTest {
                         fixture.packet(ClientHeldItemChangePacket(slot.toShort()))
                         NativeReviewRegressionTest.ticks(env)
                     }
-                    assertEquals("c6", handle.snapshot().selectedChoiceId())
+                    assertEquals("c6", handle.snapshot().selectedChoiceId)
                     val output = fixture.hudFrames.last()
                     assertNotEquals(before, serializer.serialize(output))
                     assertEquals(

@@ -40,7 +40,7 @@ internal class DialogueLifecycleTest {
                     emptyMap(),
                     emptyMap(),
                     null,
-                    rig.bindings.texts(),
+                    rig.bindings.texts,
                     renderer,
                     actors,
                     emptySet(),
@@ -168,7 +168,7 @@ internal class DialogueLifecycleTest {
                 handle.stop(DialogueEndReason.CANCELLED)
             }
         rig.scheduler.drain()
-        assertEquals(DialogueEndReason.CANCELLED, TestRig.done(end).reason())
+        assertEquals(DialogueEndReason.CANCELLED, TestRig.done(end).reason)
         assertEquals(1, surface.closes)
     }
 }

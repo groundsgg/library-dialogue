@@ -12,7 +12,9 @@ import java.util.Locale
 /** Immutable translations, with a single bounded validation memo for shared catalogues. */
 @JvmSuppressWildcards
 class TextCatalog(source: Map<String, Map<String, String>>) {
-    private val locales: Map<String, Map<String, String>> =
+    /** Unmodifiable snapshot of locale maps, each containing copied text-key translations. */
+    @get:JvmName("locales")
+    public val locales: Map<String, Map<String, String>> =
         Collections.unmodifiableMap(
             source.mapValues { (_, translations) -> java.util.Map.copyOf(translations) }
         )
@@ -21,8 +23,6 @@ class TextCatalog(source: Map<String, Map<String, String>>) {
     @Volatile private var fingerprint: ContentPin? = null
 
     private data class Cached(val limits: ValidationLimits, val problems: List<Problem>)
-
-    fun locales(): Map<String, Map<String, String>> = locales
 
     fun contentPin(): ContentPin =
         fingerprint

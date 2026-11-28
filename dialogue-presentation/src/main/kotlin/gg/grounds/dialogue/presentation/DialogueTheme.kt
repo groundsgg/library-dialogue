@@ -3,26 +3,22 @@ package gg.grounds.dialogue.presentation
 import java.time.Duration
 
 class DialogueTheme(
-    private val id: String,
+    /** Identity of this theme. */
+    @get:JvmName("id") public val id: String,
     colours: Map<String, Int>,
-    private val selectedScale: Double,
-    private val transition: Duration,
+    /** Finite selected-widget scale, between 1.0 and 2.0 inclusive. */
+    @get:JvmName("selectedScale") public val selectedScale: Double,
+    /** Nonnegative visual transition duration. */
+    @get:JvmName("transition") public val transition: Duration,
 ) {
-    private val colours = java.util.Map.copyOf(colours)
+    /** Unmodifiable snapshot of named colour values. */
+    @get:JvmName("colours") public val colours: Map<String, Int> = java.util.Map.copyOf(colours)
 
     init {
         require(selectedScale.isFinite() && selectedScale in 1.0..2.0 && !transition.isNegative) {
             "Invalid visual transition"
         }
     }
-
-    fun id(): String = id
-
-    fun colours(): Map<String, Int> = colours
-
-    fun selectedScale(): Double = selectedScale
-
-    fun transition(): Duration = transition
 
     override fun equals(other: Any?): Boolean =
         other is DialogueTheme &&

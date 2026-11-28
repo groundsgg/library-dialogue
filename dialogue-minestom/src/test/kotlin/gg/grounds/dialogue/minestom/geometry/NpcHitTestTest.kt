@@ -158,7 +158,7 @@ class NpcHitTestTest {
         val disabled = WidgetFrame.NavigationButton(button.direction, rect, null)
         val noNext =
             TargetSnapshot(
-                targets.sessionId(),
+                targets.sessionId,
                 1,
                 1,
                 1,

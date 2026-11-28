@@ -39,8 +39,8 @@ class TypingSoundSessionTest {
             CompletableFuture.completedFuture(
                 object : DialogueRenderer.PresentationHandle {
                     override fun replace(view: DialogueView): CompletionStage<Void> =
-                        if (view.revealedGraphemes() == gateCount) gate
-                        else if (fail && view.revealedGraphemes() > 0)
+                        if (view.revealedGraphemes == gateCount) gate
+                        else if (fail && view.revealedGraphemes > 0)
                             CompletableFuture.failedFuture(
                                 IllegalStateException("presentation failed")
                             )
@@ -118,7 +118,7 @@ class TypingSoundSessionTest {
         fun finishReveal() {
             assertTrue(
                 env.tickWhile(
-                    { session.snapshot()?.state() == DialogueView.State.REVEALING },
+                    { session.snapshot()?.state == DialogueView.State.REVEALING },
                     Duration.ofSeconds(2),
                 )
             )
@@ -154,7 +154,7 @@ class TypingSoundSessionTest {
         val fixture = Fixture(env, Renderer().also { it.fail = true })
         assertTrue(
             env.tickWhile(
-                { fixture.session.snapshot()?.revealedGraphemes() == 0 },
+                { fixture.session.snapshot()?.revealedGraphemes == 0 },
                 Duration.ofSeconds(2),
             )
         )
@@ -170,7 +170,7 @@ class TypingSoundSessionTest {
         val fixture = Fixture(env)
         assertTrue(
             env.tickWhile(
-                { (fixture.session.snapshot()?.revealedGraphemes() ?: 0) < 4 },
+                { (fixture.session.snapshot()?.revealedGraphemes ?: 0) < 4 },
                 Duration.ofSeconds(2),
             )
         )
@@ -178,14 +178,14 @@ class TypingSoundSessionTest {
         fixture.sounds.collect()
         val afterSkip = fixture.connection.trackIncoming(SoundEffectPacket::class.java)
         val view = fixture.session.snapshot()!!
-        assertEquals(4, view.revealedGraphemes())
+        assertEquals(4, view.revealedGraphemes)
         MinestomDialogueHostTest.done(
             env,
             fixture.session.submit(
                 DialogueInput.Confirm(
                     DialogueInput.InputStamp(
-                        view.sessionId(),
-                        view.renderRevision(),
+                        view.sessionId,
+                        view.renderRevision,
                         fixture.session.nextImpulse(),
                     ),
                     null,
@@ -203,7 +203,7 @@ class TypingSoundSessionTest {
         val fixture = Fixture(env, renderer)
         assertTrue(
             env.tickWhile(
-                { (fixture.session.snapshot()?.revealedGraphemes() ?: 0) < 2 },
+                { (fixture.session.snapshot()?.revealedGraphemes ?: 0) < 2 },
                 Duration.ofSeconds(2),
             )
         )
@@ -218,7 +218,7 @@ class TypingSoundSessionTest {
         val closed = Fixture(env, closedRenderer)
         assertTrue(
             env.tickWhile(
-                { (closed.session.snapshot()?.revealedGraphemes() ?: 0) < 1 },
+                { (closed.session.snapshot()?.revealedGraphemes ?: 0) < 1 },
                 Duration.ofSeconds(2),
             )
         )

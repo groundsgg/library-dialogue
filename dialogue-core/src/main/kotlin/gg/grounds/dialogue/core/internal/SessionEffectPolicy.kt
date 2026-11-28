@@ -34,7 +34,7 @@ internal object SessionEffectPolicy {
                 "${identity.sessionId}:action:${identity.nodeVisitId}"
                     .toByteArray(StandardCharsets.UTF_8)
             ),
-            payloadHash(action.key(), action.arguments(), identity),
+            payloadHash(action.key, action.arguments, identity),
             identity.audienceId,
             identity.hostGeneration,
             identity.sessionId,
@@ -42,7 +42,7 @@ internal object SessionEffectPolicy {
         )
 
     fun actionRequest(action: Action, reference: ActionRef, durable: Boolean): ActionRequest =
-        ActionRequest(reference, action.key(), action.arguments(), durable)
+        ActionRequest(reference, action.key, action.arguments, durable)
 
     fun outcomeEvent(outcome: Outcome, identity: Identity): OutcomeEvent =
         OutcomeEvent(
@@ -63,10 +63,10 @@ internal object SessionEffectPolicy {
         val result = if (!failed && value != null) value else ActionResult.UNCERTAIN
         return ActionDecision(
             when (result) {
-                ActionResult.SUCCESS -> action.onSuccess()
-                ActionResult.REJECTED -> action.onRejected()
-                ActionResult.UNAVAILABLE -> action.onUnavailable()
-                ActionResult.UNCERTAIN -> action.onUncertain()
+                ActionResult.SUCCESS -> action.onSuccess
+                ActionResult.REJECTED -> action.onRejected
+                ActionResult.UNAVAILABLE -> action.onUnavailable
+                ActionResult.UNCERTAIN -> action.onUncertain
             },
             result == ActionResult.UNCERTAIN,
         )

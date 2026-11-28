@@ -72,12 +72,12 @@ class HudDialogueSurfaceTest {
         init {
             val packs = PackStateTracker()
             val id = UUID.randomUUID()
-            packs.expect(player, 1, id, RenderFixtures.ASSETS.pin())
+            packs.expect(player, 1, id, RenderFixtures.ASSETS.pin)
             packs.observe(
                 player,
                 1,
                 id,
-                RenderFixtures.ASSETS.pin(),
+                RenderFixtures.ASSETS.pin,
                 ResourcePackStatus.SUCCESSFULLY_LOADED,
             )
             surface =
@@ -152,11 +152,11 @@ class HudDialogueSurfaceTest {
         val foreign =
             WidgetFrame(
                 RenderFixtures.view("foreign", 7, UUID.randomUUID()),
-                frame.widgets(),
-                frame.fontPin(),
-                frame.theme(),
-                frame.chrome(),
-                frame.scrollbar(),
+                frame.widgets,
+                frame.fontPin,
+                frame.theme,
+                frame.chrome,
+                frame.scrollbar,
             )
         assertTrue(handle.replace(foreign).toCompletableFuture().isCompletedExceptionally)
         assertEquals(count, fixture.hud.size)
@@ -236,9 +236,9 @@ class HudDialogueSurfaceTest {
         val view = RenderFixtures.view("Hello", 5)
         val finished =
             DialogueView(
-                view.sessionId(),
-                view.contentPin(),
-                view.nodeId(),
+                view.sessionId,
+                view.contentPin,
+                view.nodeId,
                 1,
                 DialogueView.State.WAITING_FOR_INPUT,
                 2,
@@ -262,7 +262,7 @@ class HudDialogueSurfaceTest {
                             fixture.surface,
                             LayoutProfile.hud(),
                             DialogueTheme.neutral(),
-                            RenderFixtures.ASSETS.metrics(),
+                            RenderFixtures.ASSETS.metrics,
                             false,
                         )
                 ),

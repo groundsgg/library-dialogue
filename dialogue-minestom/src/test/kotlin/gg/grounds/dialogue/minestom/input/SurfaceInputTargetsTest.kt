@@ -14,28 +14,28 @@ import org.junit.jupiter.api.Test
 class SurfaceInputTargetsTest {
     private fun frame(render: Long): WidgetFrame {
         val frame = RenderFixtures.frame("hud", "Hello", 5)
-        val view = frame.semantic()
+        val view = frame.semantic
         val next =
             DialogueView(
-                view.sessionId(),
-                view.contentPin(),
-                view.nodeId(),
-                view.nodeVisitId(),
-                view.state(),
-                view.stateRevision(),
+                view.sessionId,
+                view.contentPin,
+                view.nodeId,
+                view.nodeVisitId,
+                view.state,
+                view.stateRevision,
                 render,
-                view.localeTag(),
-                view.speaker(),
-                view.text(),
-                view.choices(),
-                view.selectedChoiceId(),
-                view.totalGraphemes(),
-                view.revealedGraphemes(),
-                view.hint(),
-                view.notice(),
-                view.pendingAction(),
+                view.localeTag,
+                view.speaker,
+                view.text,
+                view.choices,
+                view.selectedChoiceId,
+                view.totalGraphemes,
+                view.revealedGraphemes,
+                view.hint,
+                view.notice,
+                view.pendingAction,
             )
-        return WidgetFrame(next, frame.widgets(), frame.fontPin(), frame.theme())
+        return WidgetFrame(next, frame.widgets, frame.fontPin, frame.theme)
     }
 
     @Test
@@ -47,9 +47,9 @@ class SurfaceInputTargetsTest {
         targets.clear(2)
         targets.publish(frame(2), 1, mapOf("ask" to rectangle))
         assertNotNull(targets.current())
-        assertEquals(1, checkNotNull(targets.current()).surfaceGeneration())
+        assertEquals(1, checkNotNull(targets.current()).surfaceGeneration)
         targets.publish(frame(3), 2, mapOf("leave" to rectangle))
-        assertEquals(1, checkNotNull(targets.current()).surfaceGeneration())
+        assertEquals(1, checkNotNull(targets.current()).surfaceGeneration)
         targets.clear(1)
         targets.publish(frame(4), 1, mapOf("ask" to rectangle))
         assertNull(targets.current())
@@ -61,8 +61,8 @@ class SurfaceInputTargetsTest {
         val rectangle = WidgetFrame.Rect(0.0, 0.0, 20.0, 10.0)
         targets.publish(frame(5), 2, mapOf("ask" to rectangle))
         targets.publish(frame(4), 2, mapOf("leave" to rectangle))
-        assertEquals(5, checkNotNull(targets.current()).renderRevision())
-        assertTrue(checkNotNull(targets.current()).choices().containsKey("ask"))
+        assertEquals(5, checkNotNull(targets.current()).renderRevision)
+        assertTrue(checkNotNull(targets.current()).choices.containsKey("ask"))
         targets.clear(1)
         assertNotNull(targets.current())
         targets.clear(2)
@@ -92,10 +92,10 @@ class SurfaceInputTargetsTest {
             )
         val bad =
             WidgetFrame(
-                frame.semantic(),
-                frame.widgets(),
-                frame.fontPin(),
-                frame.theme(),
+                frame.semantic,
+                frame.widgets,
+                frame.fontPin,
+                frame.theme,
                 null,
                 WidgetFrame.Scrollbar(
                     track,
@@ -107,10 +107,10 @@ class SurfaceInputTargetsTest {
         val down = WidgetFrame.NavigationButton(forged.direction, forged.bounds, "leave")
         val good =
             WidgetFrame(
-                frame.semantic(),
-                frame.widgets(),
-                frame.fontPin(),
-                frame.theme(),
+                frame.semantic,
+                frame.widgets,
+                frame.fontPin,
+                frame.theme,
                 null,
                 WidgetFrame.Scrollbar(
                     track,
@@ -119,16 +119,16 @@ class SurfaceInputTargetsTest {
                 ),
             )
         targets.publish(good, 1, emptyMap())
-        assertEquals(2, checkNotNull(targets.current()).navigation().size)
+        assertEquals(2, checkNotNull(targets.current()).navigation.size)
         assertFalse(
             checkNotNull(targets.current())
-                .navigation()[WidgetFrame.NavigationDirection.PREVIOUS]!!
+                .navigation[WidgetFrame.NavigationDirection.PREVIOUS]!!
                 .enabled()
         )
         assertEquals(
             "leave",
             checkNotNull(targets.current())
-                .navigation()[WidgetFrame.NavigationDirection.NEXT]!!
+                .navigation[WidgetFrame.NavigationDirection.NEXT]!!
                 .choiceId,
         )
         targets.clear(1)

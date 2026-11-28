@@ -98,27 +98,25 @@ internal constructor(
     )
 
     class Geometry(
-        private val transform: NpcPanelTransform,
+        /** World transform captured for this geometry. */
+        @get:JvmName("transform") public val transform: NpcPanelTransform,
         fronts: List<WidgetFrame.Rect>,
-        private val surfaceGeneration: Long,
+        /** Surface generation associated with this snapshot. */
+        @get:JvmName("surfaceGeneration") public val surfaceGeneration: Long,
         choiceBounds: Map<String, WidgetFrame.Rect>,
     ) {
-        private val fronts = java.util.List.copyOf(fronts)
-        private val choiceBounds = java.util.Map.copyOf(choiceBounds)
+        /** Unmodifiable snapshot of front rectangles in shared layout coordinates. */
+        @get:JvmName("fronts")
+        public val fronts: List<WidgetFrame.Rect> = java.util.List.copyOf(fronts)
+        /** Unmodifiable choice-ID map of captured hit bounds. */
+        @get:JvmName("choiceBounds")
+        public val choiceBounds: Map<String, WidgetFrame.Rect> = java.util.Map.copyOf(choiceBounds)
 
         constructor(
             transform: NpcPanelTransform,
             fronts: List<WidgetFrame.Rect>,
             surfaceGeneration: Long,
         ) : this(transform, fronts, surfaceGeneration, emptyMap())
-
-        fun transform(): NpcPanelTransform = transform
-
-        fun fronts(): List<WidgetFrame.Rect> = fronts
-
-        fun surfaceGeneration(): Long = surfaceGeneration
-
-        fun choiceBounds(): Map<String, WidgetFrame.Rect> = choiceBounds
 
         override fun equals(other: Any?): Boolean =
             other is Geometry &&
@@ -153,7 +151,7 @@ internal constructor(
     private val geometries = ConcurrentHashMap<Long, Geometry>()
     private val displayCount = synchronized(COUNTS) { COUNTS.getOrPut(player, ::AtomicInteger) }
 
-    fun geometry(): Geometry? = targets.current()?.let { geometries[it.surfaceGeneration()] }
+    fun geometry(): Geometry? = targets.current()?.let { geometries[it.surfaceGeneration] }
 
     private fun nextNativeBank(): NativeVignetteBank =
         synchronized(NATIVE_BANKS) {
@@ -163,7 +161,7 @@ internal constructor(
         }
 
     private fun available(): Boolean =
-        scope.isCurrent() && packs.isReady(player, generation, assets.pin())
+        scope.isCurrent() && packs.isReady(player, generation, assets.pin)
 
     override fun open(
         context: DialogueSurface.SurfaceContext
@@ -184,7 +182,7 @@ internal constructor(
 
     private fun panelSlots(frame: EncodedFrame): Map<PanelSlot, EncodedFrame.EncodedWidget> {
         var choice = 0
-        return frame.widgets().associateByTo(LinkedHashMap()) { widget ->
+        return frame.widgets.associateByTo(LinkedHashMap()) { widget ->
             PanelSlot(
                 widget.kind,
                 if (widget.kind == WidgetFrame.Kind.CHOICE) (choice++).toString() else widget.id,
@@ -274,7 +272,7 @@ internal constructor(
         }
 
         override fun replace(frame: WidgetFrame): CompletionStage<Void> {
-            if (frame.semantic().sessionId() != context.sessionId) {
+            if (frame.semantic.sessionId != context.sessionId) {
                 return CompletableFuture.failedFuture(
                     DialogueSurface.FrameRejected("Native frame session mismatch")
                 )
@@ -316,7 +314,7 @@ internal constructor(
             rejectBeforeCommit: () -> Unit,
         ) {
             val speaker =
-                speaker.apply(frame.semantic())
+                speaker.apply(frame.semantic)
                     ?: throw NullPointerException("Missing logical speaker binding")
             if (speaker.instance !== scope.instance) {
                 rejectBeforeCommit()
@@ -334,7 +332,7 @@ internal constructor(
             val hide = VisualOptions.enabled(preferences, "hideHud", diagnostic)
             val vignette = VisualOptions.enabled(preferences, "vignette", diagnostic)
             fadeDuration = effectFadeDuration()
-            if (encoded.widgets().size * 2 + (if (focus) 2 else 0) > 32) {
+            if (encoded.widgets.size * 2 + (if (focus) 2 else 0) > 32) {
                 throw DialogueFailure("DISPLAY_LIMIT", "NPC display budget exceeded")
             }
             val keepBackdrop = focus
@@ -343,11 +341,10 @@ internal constructor(
             follow = null
             targets.invalidateCurrent(context.generation)
             val height =
-                frame.widgets().firstOrNull { it.kind == WidgetFrame.Kind.TEXT }?.bounds?.height
+                frame.widgets.firstOrNull { it.kind == WidgetFrame.Kind.TEXT }?.bounds?.height
                     ?: 72.0
             val hinge =
-                frame
-                    .widgets()
+                frame.widgets
                     .filter {
                         it.kind == WidgetFrame.Kind.CHOICE ||
                             it.kind == WidgetFrame.Kind.HINT && it.bounds.x >= 320
@@ -602,16 +599,16 @@ internal constructor(
             val choices = LinkedHashMap<String, WidgetFrame.Rect>()
             val choiceBounds = LinkedHashMap<String, WidgetFrame.Rect>()
             val fronts = ArrayList<WidgetFrame.Rect>()
-            for (widget in frame.widgets()) {
+            for (widget in frame.widgets) {
                 if (widget.kind != WidgetFrame.Kind.HINT) fronts.add(widget.hitRect())
                 if (widget.kind == WidgetFrame.Kind.CHOICE) {
                     choiceBounds[checkNotNull(widget.choiceId)] = widget.hitRect()
                     if (widget.enabled) choices[checkNotNull(widget.choiceId)] = widget.hitRect()
                 }
             }
-            frame.scrollbar()?.let { scrollbar ->
-                fronts.add(scrollbar.track())
-                scrollbar.buttons().forEach { fronts.add(it.bounds) }
+            frame.scrollbar?.let { scrollbar ->
+                fronts.add(scrollbar.track)
+                scrollbar.buttons.forEach { fronts.add(it.bounds) }
             }
             geometries[context.generation] =
                 Geometry(pose, fronts, context.generation, choiceBounds)
@@ -726,7 +723,7 @@ internal constructor(
                                     }
                                     transform = next
                                     geometries.computeIfPresent(context.generation) { key, old ->
-                                        Geometry(next, old.fronts(), key, old.choiceBounds())
+                                        Geometry(next, old.fronts, key, old.choiceBounds)
                                     }
                                     startFollow(verticalOffset)
                                 }
@@ -931,7 +928,7 @@ internal constructor(
             if (
                 context.cancellation.reason() !in NORMAL_FADE_ENDS ||
                     !scope.hasCurrentConnection() ||
-                    !packs.isReady(player, generation, assets.pin())
+                    !packs.isReady(player, generation, assets.pin)
             )
                 return false
             return try {

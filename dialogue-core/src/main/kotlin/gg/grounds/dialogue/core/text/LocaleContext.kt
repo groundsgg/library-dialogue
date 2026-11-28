@@ -4,21 +4,18 @@ import java.util.Locale
 
 class LocaleContext(
     tag: String,
-    private val revision: Long,
+    /** Nonnegative locale context revision. */
+    @get:JvmName("revision") public val revision: Long,
     fallbackTag: String,
 ) {
-    private val tag = normalize(tag)
-    private val fallbackTag = normalize(fallbackTag)
+    /** Normalized BCP 47 context tag; catalogue support is not implied. */
+    @get:JvmName("tag") public val tag: String = normalize(tag)
+    /** Normalized BCP 47 fallback context tag; catalogue support is not implied. */
+    @get:JvmName("fallbackTag") public val fallbackTag: String = normalize(fallbackTag)
 
     init {
         require(revision >= 0) { "Negative locale revision" }
     }
-
-    fun tag(): String = tag
-
-    fun revision(): Long = revision
-
-    fun fallbackTag(): String = fallbackTag
 
     override fun equals(other: Any?): Boolean =
         other is LocaleContext &&

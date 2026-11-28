@@ -72,7 +72,7 @@ class ChatDialogueSurface(
         @Volatile private var epoch = 0L
 
         override fun replace(frame: WidgetFrame): CompletionStage<Void> {
-            if (frame.semantic().sessionId() != context.sessionId) {
+            if (frame.semantic.sessionId != context.sessionId) {
                 return CompletableFuture.failedFuture(
                     DialogueSurface.FrameRejected("Native frame session mismatch")
                 )
@@ -84,28 +84,27 @@ class ChatDialogueSurface(
             if (closed || !scope.isCurrent() || context.cancellation.isCancelled()) {
                 return CompletableFuture.failedFuture(CancellationException())
             }
-            val view = frame.semantic()
+            val view = frame.semantic
             val key =
                 listOf(
-                    view.sessionId(),
-                    view.nodeVisitId(),
-                    view.localeTag(),
-                    view.speaker(),
-                    view.text(),
-                    view.choices(),
-                    view.hint(),
-                    view.notice(),
+                    view.sessionId,
+                    view.nodeVisitId,
+                    view.localeTag,
+                    view.speaker,
+                    view.text,
+                    view.choices,
+                    view.hint,
+                    view.notice,
                 )
             val choices = linkedMapOf<String, WidgetFrame.Rect>()
-            view
-                .choices()
+            view.choices
                 .filter { it.availability == DialogueView.Availability.AVAILABLE }
                 .forEach { choices[it.id] = WidgetFrame.Rect(0.0, 0.0, 0.0, 0.0) }
             val snapshot =
                 TargetSnapshot(
-                    view.sessionId(),
-                    view.renderRevision(),
-                    view.nodeVisitId(),
+                    view.sessionId,
+                    view.renderRevision,
+                    view.nodeVisitId,
                     context.generation,
                     choices,
                 )
@@ -118,25 +117,24 @@ class ChatDialogueSurface(
             targets.invalidateCurrent(context.generation)
             val operation = ++epoch
             val reasons = linkedMapOf<String, String>()
-            view
-                .choices()
+            view.choices
                 .filter { it.availability != DialogueView.Availability.AVAILABLE }
                 .forEach { reasons[it.id] = checkNotNull(it.unavailableReason) }
             val ui =
                 labels.resolve(
                     UiLabelSource.LabelRequest(
-                        view.localeTag(),
-                        view.hint(),
+                        view.localeTag,
+                        view.hint,
                         controls,
-                        view.notice(),
+                        view.notice,
                         reasons,
                     )
                 )
             var output =
-                Component.text(view.speaker(), NamedTextColor.GOLD)
+                Component.text(view.speaker, NamedTextColor.GOLD)
                     .appendNewline()
-                    .append(Component.text(view.text(), NamedTextColor.WHITE))
-            for (choice in view.choices()) {
+                    .append(Component.text(view.text, NamedTextColor.WHITE))
+            for (choice in view.choices) {
                 var row =
                     Component.text(
                         choice.label,
@@ -146,7 +144,7 @@ class ChatDialogueSurface(
                     )
                 if (
                     choice.availability == DialogueView.Availability.AVAILABLE &&
-                        view.state() != DialogueView.State.WAITING_FOR_PROVIDER
+                        view.state != DialogueView.State.WAITING_FOR_PROVIDER
                 ) {
                     row =
                         row.clickEvent(
@@ -155,20 +153,20 @@ class ChatDialogueSurface(
                 } else if (choice.availability != DialogueView.Availability.AVAILABLE) {
                     row =
                         row.append(
-                            Component.text(" · " + ui.choiceReasons().getOrDefault(choice.id, ""))
+                            Component.text(" · " + ui.choiceReasons.getOrDefault(choice.id, ""))
                         )
                 }
                 output = output.appendNewline().append(row)
             }
-            var hint = Component.text(ui.hint(), NamedTextColor.GRAY)
-            if (view.hint() != DialogueView.HintPhase.BUSY && choices.isEmpty()) {
+            var hint = Component.text(ui.hint, NamedTextColor.GRAY)
+            if (view.hint != DialogueView.HintPhase.BUSY && choices.isEmpty()) {
                 hint =
                     hint.clickEvent(ClickEvent.runCommand("$route ${tokens.issue(null, snapshot)}"))
             }
             output = output.appendNewline().append(hint)
-            if (ui.notice().isNotEmpty())
+            if (ui.notice.isNotEmpty())
                 output =
-                    output.appendNewline().append(Component.text(ui.notice(), NamedTextColor.GRAY))
+                    output.appendNewline().append(Component.text(ui.notice, NamedTextColor.GRAY))
             if (
                 GsonComponentSerializer.gson()
                     .serialize(output)

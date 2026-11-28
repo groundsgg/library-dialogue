@@ -107,8 +107,50 @@ session lifecycle, input, sound, scheduling or presentation behavior.
 
 The historical binary consumer snapshot and all API/schema baselines remain
 unchanged. Native JVM constructor and SPI breaks are listed in the exact reviewed
-major-candidate manifest. The broader supported-signature classifier and shared
-helper opt-in remain separate work. No accepted baseline changes.
+major-candidate manifest. The supported-signature classifier, actual Dokka boundary checks and shared
+implementation opt-in are delivered. These checks distinguish supported APIs
+from JVM-visible shared helpers; they do not accept a new release baseline.
+
+## Core author and runtime value properties
+
+The final immutable values in `DialogueDefinition` (including its manually
+implemented nested values), `ArgumentValue.Number`, `DialogueStart`,
+`DialogueView`, `DialogueEnd`, `DialogueStartResult.Rejected` and `TypingTiming`
+now expose their stored values as Kotlin properties:
+
+| Previous Kotlin call    | Candidate Kotlin property | Retained Java/JVM call  |
+| ----------------------- | ------------------------- | ----------------------- |
+| `definition.nodes()`    | `definition.nodes`        | `definition.nodes()`    |
+| `message.choices()`     | `message.choices`         | `message.choices()`     |
+| `number.value()`        | `number.value`            | `number.value()`        |
+| `start.context()`       | `start.context`           | `start.context()`       |
+| `view.renderRevision()` | `view.renderRevision`     | `view.renderRevision()` |
+| `end.pendingActions()`  | `end.pendingActions`      | `end.pendingActions()`  |
+| `rejected.problems()`   | `rejected.problems`       | `rejected.problems()`   |
+| `timing.enteredNanos()` | `timing.enteredNanos`     | `timing.enteredNanos()` |
+
+This is an intentional Kotlin source change for the major candidate. Getter-level
+`@JvmName` retains each Java/JVM accessor name and descriptor. Constructor argument
+names, order, nullability and validation stay the same; no defaults or aliases
+are added. Kotlin metadata intentionally changes from functions to properties.
+Callers using Kotlin reflection or callable references should recompile and adapt
+function references to property references or property getters as appropriate.
+The retained descriptors preserve Java source calls and direct calls from
+already compiled clients; this does not promise unchanged reflective Kotlin
+behavior. Current Java and Kotlin fixture consumers exercise those direct public
+JAR calls and the new Kotlin property syntax. Existing scalar records already expose Kotlin properties and retain
+their record behavior. Runtime/SPI queries and lifecycle operations remain
+functions, including `handle.snapshot()`, `handle.completion()` and
+`timing.remainingNanos(now)`.
+
+Collections remain defensive, unmodifiable snapshots. Definition nodes retain
+insertion order; scalar arguments retain their existing copying and decimal
+normalization. Equality, hash codes and text representations are unchanged.
+For example, Kotlin can safely retain `start.context` after the caller changes
+the input map. Java continues to use `start.context()` for that same snapshot.
+No data-class `copy` method or mutable collection view is introduced. Typing
+clock timestamps and delays remain nanoseconds in the injected scheduler clock;
+absolute timestamps can be negative or wrapped.
 
 ## Native connection scope and input source
 
@@ -242,3 +284,42 @@ later by an unrelated refresh.
 Await `refreshLocale` when a caller needs confirmation of the explicit corrected publication. Its snapshot can show the accepted locale before completion. `UPDATED` now waits for that operation's bounded renderer acknowledgement; same-locale progression and renderer coalescing remain valid. Superseded/outdated requests return `STALE`, a winning stop returns `ENDED`, and current replacement errors remain exceptional. Native tickets preserve these typed outcomes, including nonfatal stale updates after startup. Locale-only startup waits for corrected output even without a following preference update.
 
 Select/Confirm constructors keep nullable stamps and choice IDs. An active session now rejects a missing stamp nonfatally as `INVALID` without consuming an impulse or changing the view. Queue admission can return `BUSY` first, and inactive owners return `ENDED`. Continue/reveal with a valid stamp and null choice ID is unchanged. No schema or public signature migration is required for these semantic corrections.
+
+## Host, catalogue and context values
+
+Stored values in `HostCatalog`, `ProviderSpec`, `ValidatedDialogue`,
+`ValidationReport`, `LocaleContext`, `TextCatalog`, `HostBindings`, and the final
+actor, condition, action and text request payloads now use Kotlin properties.
+For example, migrate `report.validated()` to `report.validated`,
+`locale.tag()` to `locale.tag`, and `request.arguments()` to `request.arguments`.
+Java retains the original accessor names and descriptors through getter-level
+`@JvmName`; Kotlin source and callable references require the property form.
+The existing Kotlin metadata/reflection source-major caveat applies.
+
+Collection snapshots, locale normalization and host-owned provider references
+retain their existing behavior. `LocaleContext.tag` and `fallbackTag` are
+normalized context tags and do not guarantee catalogue support. Host condition,
+action and speaker IDs and text catalogue keys remain distinct from resolved
+view text. The stored `ValidatedDialogue.contentPin` is a property;
+`TextCatalog.contentPin()`, `structuralProblems(...)` and
+`ValidationReport.isValid()` remain computations. All port, provider, resolver,
+lifecycle and builder operations remain methods.
+
+## Adapter and output values
+
+Final stored values in presentation layouts, themes, label payloads, widget frames,
+JSON results and prepared context, native service/input/speech/output payloads,
+verified asset metadata, and Testkit recording snapshots now use Kotlin properties.
+For example, use `decoded.validated`, `layout.lines`, `frame.widgets`,
+`profile.confirm`, and `recording.frames`. Java retains the original accessor
+names and descriptors through getter-level `@JvmName`. Kotlin source, callable
+references and metadata/reflection consumers must adopt the property form.
+
+Collection snapshots, copied trigger sets, constructor defaults, validation and
+record types retain their existing behavior. Speaker bindings and service payloads
+retain borrowed host references. Recorded snapshots remain fixed while
+`current()` and `snapshots()` continue to observe live owners. Layout, resolving,
+loading, activation, rendering, listener and lifecycle operations remain methods.
+Derived queries such as `isValid()`, `enabled()`, `canvasBounds()`, `themeId()` and
+`hitRect()` remain methods. `ContentSources.dialogues()/texts()/hostCatalog()` and
+`AssetBundle.manifestBytes()/entries()` remain explicit copying operations.

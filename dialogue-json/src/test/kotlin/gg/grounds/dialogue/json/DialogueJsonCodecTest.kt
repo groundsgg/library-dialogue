@@ -18,7 +18,7 @@ class DialogueJsonCodecTest {
     @Test
     fun javaAndJsonShareDefinitionAndPin() {
         val result = decode(SOURCE)
-        assertTrue(result.isValid(), result.problems().toString())
+        assertTrue(result.isValid(), result.problems.toString())
         val definition =
             DialogueBuilder.dialogue("demo:test")
                 .node("start", Message("npc", "line", null, emptyList(), "end"))
@@ -40,16 +40,16 @@ class DialogueJsonCodecTest {
                     ),
                     ValidationLimits.defaults(),
                 )
-        assertEquals(definition, result.validated()!!.definition())
+        assertEquals(definition, result.validated!!.definition)
         assertEquals(
-            checkNotNull(validated.validated()).contentPin(),
-            result.validated()!!.contentPin(),
+            checkNotNull(validated.validated).contentPin,
+            result.validated!!.contentPin,
         )
         assertEquals(
-            result.validated()!!.contentPin(),
+            result.validated!!.contentPin,
             decode(String(DialogueJsonCodec().encode(definition), StandardCharsets.UTF_8))
-                .validated()!!
-                .contentPin(),
+                .validated!!
+                .contentPin,
         )
     }
 
@@ -87,8 +87,8 @@ class DialogueJsonCodecTest {
     fun malformedJsonDiagnosticsKeepFileAndPath() {
         val result = decode(SOURCE.replace("\"end\":{", "\"end\":{\"reason\":\"completed\","))
         assertFalse(result.isValid())
-        assertNotNull(result.problems().first().path)
-        assertEquals("dialogue.json", result.problems().first().file)
+        assertNotNull(result.problems.first().path)
+        assertEquals("dialogue.json", result.problems.first().file)
     }
 
     companion object {

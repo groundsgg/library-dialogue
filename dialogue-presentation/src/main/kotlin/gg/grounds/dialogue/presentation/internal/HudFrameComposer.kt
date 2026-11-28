@@ -32,7 +32,7 @@ internal object HudFrameComposer {
         )
             throw FallbackRequired("UNSUPPORTED_RASTER")
         val widgets = ArrayList<Widget>()
-        val body = ResolvedText(view.text(), view.localeTag())
+        val body = ResolvedText(view.text, view.localeTag)
         val bodyLayout = layout(body, metrics, layout.width - 18, 3)
         widgets +=
             widget(
@@ -43,14 +43,14 @@ internal object HudFrameComposer {
                 bodyLayout,
                 9.0,
                 17.0,
-                view.revealedGraphemes(),
+                view.revealedGraphemes,
                 false,
                 true,
                 null,
                 input.theme,
                 input.transition,
             )
-        val name = ResolvedText(view.speaker(), view.localeTag())
+        val name = ResolvedText(view.speaker, view.localeTag)
         val nameLayout = layout(name, metrics, layout.width - 18, 1)
         widgets +=
             widget(
@@ -68,38 +68,38 @@ internal object HudFrameComposer {
                 input.theme,
                 input.transition,
             )
-        val window = ChoiceViewport().window(view.choices(), view.selectedChoiceId(), 3)
+        val window = ChoiceViewport().window(view.choices, view.selectedChoiceId, 3)
         val choiceLabels = ArrayList<ResolvedText>()
         val lines = ArrayList<TextLayout.TextLayoutResult>()
-        for (choice in window.choices()) {
+        for (choice in window.choices) {
             val reason =
                 if (choice.availability == DialogueView.Availability.AVAILABLE) ""
-                else ui.choiceReasons().getOrDefault(choice.id, "")
-            val prefix = if (choice.id == view.selectedChoiceId()) "> " else "  "
+                else ui.choiceReasons.getOrDefault(choice.id, "")
+            val prefix = if (choice.id == view.selectedChoiceId) "> " else "  "
             val text =
                 ResolvedText(
                     prefix + choice.label + if (reason.isEmpty()) "" else "\n  $reason",
-                    view.localeTag(),
+                    view.localeTag,
                 )
             choiceLabels += text
             lines += layout(text, metrics, layout.choiceWidth, 2)
         }
-        var rowHeight = lines.maxOfOrNull { it.height() } ?: 10.0
+        var rowHeight = lines.maxOfOrNull { it.height } ?: 10.0
         val below = layout.placement == LayoutProfile.ChoicePlacement.BELOW
         val shared = layout.style == LayoutProfile.Style.HUD
         val cards = layout.style == LayoutProfile.Style.HUD_CARDS
-        val count = window.choices().size
+        val count = window.choices.size
         if (cards) {
-            for (choice in view.choices()) {
+            for (choice in view.choices) {
                 val reason =
                     if (choice.availability == DialogueView.Availability.AVAILABLE) ""
-                    else ui.choiceReasons().getOrDefault(choice.id, "")
+                    else ui.choiceReasons.getOrDefault(choice.id, "")
                 val label =
                     ResolvedText(
                         "> " + choice.label + if (reason.isEmpty()) "" else "\n  $reason",
-                        view.localeTag(),
+                        view.localeTag,
                     )
-                rowHeight = max(rowHeight, layout(label, metrics, layout.choiceWidth, 2).height())
+                rowHeight = max(rowHeight, layout(label, metrics, layout.choiceWidth, 2).height)
             }
         }
         val gap =
@@ -123,7 +123,7 @@ internal object HudFrameComposer {
                 LayoutProfile.ChoicePlacement.LEFT -> left + 9
             }
         val y = if (below) if (shared) 50.0 else 61.0 else 7.0
-        window.choices().forEachIndexed { index, choice ->
+        window.choices.forEachIndexed { index, choice ->
             val text = choiceLabels[index]
             val bounds =
                 if (cards) {
@@ -139,20 +139,20 @@ internal object HudFrameComposer {
                     if (cards) 9.0 else 0.0,
                     if (cards) centeredInkInset(lines[index], metrics, bounds.height) else 0.0,
                     Graphemes.split(text.plain).size,
-                    choice.id == view.selectedChoiceId(),
+                    choice.id == view.selectedChoiceId,
                     choice.availability == DialogueView.Availability.AVAILABLE,
                     choice.id,
                     input.theme,
                     input.transition,
                 )
         }
-        val hint = ResolvedText(ui.hint(), view.localeTag())
+        val hint = ResolvedText(ui.hint, view.localeTag)
         val hintLayout = layout(hint, metrics, width - 18, 2)
         widgets +=
             widget(
                 "hint",
                 Kind.HINT,
-                Rect(left + 9, height - 1, width - 18, hintLayout.height()),
+                Rect(left + 9, height - 1, width - 18, hintLayout.height),
                 hint,
                 hintLayout,
                 0.0,
@@ -164,8 +164,8 @@ internal object HudFrameComposer {
                 input.theme,
                 input.transition,
             )
-        if (ui.notice().isNotEmpty()) {
-            val notice = ResolvedText(ui.notice(), view.localeTag())
+        if (ui.notice.isNotEmpty()) {
+            val notice = ResolvedText(ui.notice, view.localeTag)
             val noticeLayout = layout(notice, metrics, width - 18, 2)
             widgets +=
                 widget(
@@ -173,9 +173,9 @@ internal object HudFrameComposer {
                     Kind.HINT,
                     Rect(
                         left + 9,
-                        height - 1 + hintLayout.height() + 4,
+                        height - 1 + hintLayout.height + 4,
                         width - 18,
-                        noticeLayout.height(),
+                        noticeLayout.height,
                     ),
                     notice,
                     noticeLayout,
@@ -201,7 +201,7 @@ internal object HudFrameComposer {
                 height + 10,
             )
         val scroll =
-            if (window.total() > layout.choiceCapacity) {
+            if (window.total > layout.choiceCapacity) {
                 val trackHeight = if (cards) answerHeight else 3 * rowHeight
                 val top = if (cards) y - 7 else y
                 scrollbar(
@@ -226,8 +226,8 @@ internal object HudFrameComposer {
     ): Double {
         var top = Double.POSITIVE_INFINITY
         var bottom = Double.NEGATIVE_INFINITY
-        text.lines().forEachIndexed { line, value ->
-            value.graphemes().forEach { grapheme ->
+        text.lines.forEachIndexed { line, value ->
+            value.graphemes.forEach { grapheme ->
                 val ink = metrics.inkBounds(grapheme)
                 if (ink.bottom > ink.top) {
                     top = min(top, line * metrics.lineHeight() + ink.top)
@@ -236,6 +236,6 @@ internal object HudFrameComposer {
             }
         }
         return if (top.isFinite()) round(height / 2 - (top + bottom) / 2)
-        else (height - text.height()) / 2
+        else (height - text.height) / 2
     }
 }

@@ -44,7 +44,7 @@ internal class DialogueValidatorTest {
                     .node("start", Message("npc", "line", null, listOf(conditional), null))
                     .build()
             )
-        assertTrue(bad.problems().any { it.code == "CHOICE_ALWAYS_AVAILABLE_REQUIRED" })
+        assertTrue(bad.problems.any { it.code == "CHOICE_ALWAYS_AVAILABLE_REQUIRED" })
         assertFalse(bad.isValid())
         val choices = listOf(conditional, Choice("leave", "c", "end", false, null))
         assertTrue(
@@ -60,7 +60,7 @@ internal class DialogueValidatorTest {
                 .node("start", Branch(listOf(Case(condition(), "end")), "loop", "end"))
                 .node("loop", Branch(emptyList(), "start", "end"))
                 .build()
-        assertTrue(validate(cycle).problems().any { it.code == "AUTOMATIC_CYCLE" })
+        assertTrue(validate(cycle).problems.any { it.code == "AUTOMATIC_CYCLE" })
         val choices =
             listOf(
                 Choice("again", "c", "start", false, null),
@@ -81,7 +81,7 @@ internal class DialogueValidatorTest {
             )
         val definition =
             base().node("start", Message("unknown", "missing", null, choices, null)).build()
-        val problems = validate(definition).problems()
+        val problems = validate(definition).problems
         assertTrue(
             problems
                 .map { it.code }
@@ -125,7 +125,7 @@ internal class DialogueValidatorTest {
         val condition = Condition("demo:ok", mapOf("injected" to ArgumentValue.of("/op @s")), false)
         val definition =
             base().node("start", Branch(listOf(Case(condition, "end")), "end", "end")).build()
-        assertTrue(validate(definition).problems().any { it.code == "ARGUMENT_UNKNOWN" })
+        assertTrue(validate(definition).problems.any { it.code == "ARGUMENT_UNKNOWN" })
     }
 
     @Test

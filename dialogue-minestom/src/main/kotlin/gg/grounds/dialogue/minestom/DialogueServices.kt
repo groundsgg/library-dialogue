@@ -7,32 +7,29 @@ import gg.grounds.dialogue.core.text.TextResolver
 
 @JvmSuppressWildcards
 class DialogueServices(
-    private val generation: String,
+    /** Host-supplied generation identity. */
+    @get:JvmName("generation") public val generation: String,
     conditions: Map<String, ConditionProvider>,
     actions: Map<String, ActionHandler>,
-    private val outcomes: OutcomeSink?,
-    private val texts: TextResolver,
+    /** Host-owned outcome sink, or null when absent. */
+    @get:JvmName("outcomes") public val outcomes: OutcomeSink?,
+    /** Host-owned text resolver reference. */
+    @get:JvmName("texts") public val texts: TextResolver,
     capabilities: Set<String>,
 ) {
-    private val conditions = java.util.Map.copyOf(conditions)
-    private val actions = java.util.Map.copyOf(actions)
-    private val capabilities = java.util.Set.copyOf(capabilities)
+    /** Unmodifiable condition-ID map retaining host-owned providers. */
+    @get:JvmName("conditions")
+    public val conditions: Map<String, ConditionProvider> = java.util.Map.copyOf(conditions)
+    /** Unmodifiable action-ID map retaining host-owned handlers. */
+    @get:JvmName("actions")
+    public val actions: Map<String, ActionHandler> = java.util.Map.copyOf(actions)
+    /** Unmodifiable snapshot of host capability IDs. */
+    @get:JvmName("capabilities")
+    public val capabilities: Set<String> = java.util.Set.copyOf(capabilities)
 
     init {
         require(generation.isNotBlank()) { "generation" }
     }
-
-    fun generation(): String = generation
-
-    fun conditions(): Map<String, ConditionProvider> = conditions
-
-    fun actions(): Map<String, ActionHandler> = actions
-
-    fun outcomes(): OutcomeSink? = outcomes
-
-    fun texts(): TextResolver = texts
-
-    fun capabilities(): Set<String> = capabilities
 
     override fun equals(other: Any?): Boolean =
         other is DialogueServices &&

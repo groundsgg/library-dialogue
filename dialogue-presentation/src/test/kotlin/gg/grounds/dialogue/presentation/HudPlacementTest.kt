@@ -25,12 +25,12 @@ class HudPlacementTest {
                         "hud",
                         PresentationPreferences.defaults(),
                     )
-            val speech = frame.widgets().first { it.kind == WidgetFrame.Kind.TEXT }
-            val answer = frame.widgets().first { it.kind == WidgetFrame.Kind.CHOICE }
+            val speech = frame.widgets.first { it.kind == WidgetFrame.Kind.TEXT }
+            val answer = frame.widgets.first { it.kind == WidgetFrame.Kind.CHOICE }
             assertEquals(10.0, answer.bounds.height)
             assertEquals(48.0, speech.bounds.height)
-            assertNotNull(frame.chrome())
-            val speaker = frame.widgets().first { it.kind == WidgetFrame.Kind.SPEAKER }
+            assertNotNull(frame.chrome)
+            val speaker = frame.widgets.first { it.kind == WidgetFrame.Kind.SPEAKER }
             assertEquals(7.0, speaker.bounds.y)
             assertEquals(17.0, speech.textBounds.y)
             assertTrue(answer.text.plain.startsWith("> "))
@@ -53,8 +53,7 @@ class HudPlacementTest {
                         "hud",
                         PresentationPreferences.defaults(),
                     )
-            frame
-                .widgets()
+            frame.widgets
                 .filter { it.kind == WidgetFrame.Kind.CHOICE }
                 .forEach {
                     assertEquals(20.0, it.bounds.height)
@@ -93,25 +92,24 @@ class HudPlacementTest {
                 if (style == LayoutProfile.Style.HUD_CARDS) {
                     for (frame in listOf(first, last)) {
                         val right =
-                            frame
-                                .widgets()
+                            frame.widgets
                                 .filter { it.kind == WidgetFrame.Kind.CHOICE }
                                 .maxOf { it.bounds.x + it.bounds.width }
-                        assertTrue(frame.scrollbar()!!.track().x >= right + 5)
+                        assertTrue(frame.scrollbar!!.track.x >= right + 5)
                     }
-                    assertTrue(last.chrome()!!.key.endsWith("_1"))
+                    assertTrue(last.chrome!!.key.endsWith("_1"))
                 }
-                assertNotNull(first.scrollbar())
-                assertNotNull(last.scrollbar())
-                assertEquals(first.scrollbar()!!.track().y, first.scrollbar()!!.thumb().y, .001)
-                assertTrue(last.scrollbar()!!.thumb().y > first.scrollbar()!!.thumb().y)
+                assertNotNull(first.scrollbar)
+                assertNotNull(last.scrollbar)
+                assertEquals(first.scrollbar!!.track.y, first.scrollbar!!.thumb.y, .001)
+                assertTrue(last.scrollbar!!.thumb.y > first.scrollbar!!.thumb.y)
                 assertEquals(
-                    last.scrollbar()!!.track().y + last.scrollbar()!!.track().height,
-                    last.scrollbar()!!.thumb().y + last.scrollbar()!!.thumb().height,
+                    last.scrollbar!!.track.y + last.scrollbar!!.track.height,
+                    last.scrollbar!!.thumb.y + last.scrollbar!!.thumb.height,
                     .001,
                 )
-                assertTrue(first.scrollbar()!!.thumb().height < first.scrollbar()!!.track().height)
-                assertTrue(last.scrollbar()!!.thumb().height <= first.scrollbar()!!.thumb().height)
+                assertTrue(first.scrollbar!!.thumb.height < first.scrollbar!!.track.height)
+                assertTrue(last.scrollbar!!.thumb.height <= first.scrollbar!!.thumb.height)
                 assertEquals(first.canvasBounds().width, last.canvasBounds().width)
             }
         }
@@ -124,14 +122,14 @@ class HudPlacementTest {
             for (count in 0..3) {
                 val base = PresenterFixtures.view("Hello", 5, "c1", 1)
                 val view =
-                    copyView(base, base.choices().subList(0, count), if (count == 0) null else "c1")
+                    copyView(base, base.choices.subList(0, count), if (count == 0) null else "c1")
                 val frame = presenter.compose(view, "hud", PresentationPreferences.defaults())
-                assertEquals(count, frame.widgets().count { it.kind == WidgetFrame.Kind.CHOICE })
-                assertTrue(frame.chrome()!!.key.endsWith("_$count"))
-                assertNull(frame.scrollbar())
+                assertEquals(count, frame.widgets.count { it.kind == WidgetFrame.Kind.CHOICE })
+                assertTrue(frame.chrome!!.key.endsWith("_$count"))
+                assertNull(frame.scrollbar)
                 assertEquals(
                     if (position == LayoutProfile.ChoicePlacement.BELOW) 120.0 else 66.0,
-                    frame.chrome()!!.bounds.height,
+                    frame.chrome!!.bounds.height,
                 )
                 assertEquals(
                     if (position == LayoutProfile.ChoicePlacement.BELOW) 249.0
@@ -150,7 +148,7 @@ class HudPlacementTest {
             listOf("c1", "leave").map { selected ->
                 val base = PresenterFixtures.view("Hello", 5, selected, 1)
                 val choices =
-                    base.choices().map {
+                    base.choices.map {
                         DialogueView.ChoiceView(
                             it.id,
                             if (it.id == "c2") "First\nSecond" else it.label,
@@ -164,8 +162,8 @@ class HudPlacementTest {
                     PresentationPreferences.defaults(),
                 )
             }
-        assertEquals(frames[0].chrome()!!.bounds, frames[1].chrome()!!.bounds)
-        assertEquals(frames[0].chrome()!!.baseline, frames[1].chrome()!!.baseline)
+        assertEquals(frames[0].chrome!!.bounds, frames[1].chrome!!.bounds)
+        assertEquals(frames[0].chrome!!.baseline, frames[1].chrome!!.baseline)
     }
 
     @Test
@@ -261,8 +259,8 @@ class HudPlacementTest {
                     mapOf("hudChoices" to position),
                 )
             val frame = presenter.compose(view, "hud", preferences)
-            val speech = frame.widgets().first { it.kind == WidgetFrame.Kind.TEXT }
-            val choices = frame.widgets().filter { it.kind == WidgetFrame.Kind.CHOICE }
+            val speech = frame.widgets.first { it.kind == WidgetFrame.Kind.TEXT }
+            val choices = frame.widgets.filter { it.kind == WidgetFrame.Kind.CHOICE }
             assertEquals(listOf("c4", "c5", "c6"), choices.map { it.choiceId })
             assertEquals(3, choices.size)
             assertTrue(speech.bounds.width < 320)
@@ -279,7 +277,7 @@ class HudPlacementTest {
             val npc = presenter.compose(view, "npc", preferences)
             assertEquals(
                 320.0,
-                npc.widgets().first { it.kind == WidgetFrame.Kind.TEXT }.bounds.width,
+                npc.widgets.first { it.kind == WidgetFrame.Kind.TEXT }.bounds.width,
             )
         }
     }
@@ -318,23 +316,23 @@ class HudPlacementTest {
             selected: String?,
         ): DialogueView =
             DialogueView(
-                base.sessionId(),
-                base.contentPin(),
-                base.nodeId(),
-                base.nodeVisitId(),
-                base.state(),
-                base.stateRevision(),
-                base.renderRevision(),
-                base.localeTag(),
-                base.speaker(),
-                base.text(),
+                base.sessionId,
+                base.contentPin,
+                base.nodeId,
+                base.nodeVisitId,
+                base.state,
+                base.stateRevision,
+                base.renderRevision,
+                base.localeTag,
+                base.speaker,
+                base.text,
                 choices,
                 selected,
-                base.totalGraphemes(),
-                base.revealedGraphemes(),
-                base.hint(),
-                base.notice(),
-                base.pendingAction(),
+                base.totalGraphemes,
+                base.revealedGraphemes,
+                base.hint,
+                base.notice,
+                base.pendingAction,
             )
     }
 }

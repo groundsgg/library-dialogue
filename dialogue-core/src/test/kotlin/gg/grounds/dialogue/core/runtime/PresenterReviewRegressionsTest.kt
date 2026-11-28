@@ -96,7 +96,7 @@ internal class PresenterReviewRegressionsTest {
                     emptyMap(),
                     emptyMap(),
                     null,
-                    rig.bindings.texts(),
+                    rig.bindings.texts,
                     { request ->
                         presenter.prepare(request).thenApply { handle ->
                             presentation.set(handle)
@@ -129,7 +129,7 @@ internal class PresenterReviewRegressionsTest {
         fixture.rig.scheduler.drain()
         fixture.hud.openGate!!.complete(fixture.hud.handle())
         fixture.rig.scheduler.drain()
-        assertEquals("CLEANUP_FAILED", (TestRig.done(start) as DialogueStartResult.Rejected).code())
+        assertEquals("CLEANUP_FAILED", (TestRig.done(start) as DialogueStartResult.Rejected).code)
         val closed = fixture.rig.runtime.closeAsync()
         fixture.rig.scheduler.drain()
         assertTrue(closed.toCompletableFuture().isCompletedExceptionally)
@@ -164,7 +164,7 @@ internal class PresenterReviewRegressionsTest {
         assertTrue(rejected.toCompletableFuture().isCompletedExceptionally)
         fixture.npc.openGate!!.complete(fixture.npc.handle())
         fixture.rig.scheduler.drain()
-        assertNotEquals(DialogueView.State.CLOSED, handle.snapshot().state())
+        assertNotEquals(DialogueView.State.CLOSED, handle.snapshot().state)
         assertEquals(0, fixture.hud.closes)
         assertEquals(1, fixture.npc.closes)
         assertTrue(fixture.npc.frames.isEmpty())
@@ -382,10 +382,10 @@ internal class PresenterReviewRegressionsTest {
         assertFalse(change.toCompletableFuture().isDone)
         fixture.rig.scheduler.advance(Duration.ofSeconds(5))
         assertTrue(change.toCompletableFuture().isCompletedExceptionally)
-        assertNotEquals(DialogueView.State.WAITING_FOR_INPUT, handle.snapshot().state())
+        assertNotEquals(DialogueView.State.WAITING_FOR_INPUT, handle.snapshot().state)
         fixture.hud.closeGate!!.complete(null)
         fixture.rig.scheduler.drain()
-        assertEquals(DialogueView.State.CLOSED, handle.snapshot().state())
+        assertEquals(DialogueView.State.CLOSED, handle.snapshot().state)
     }
 
     @Test
@@ -417,7 +417,7 @@ internal class PresenterReviewRegressionsTest {
         fixture.hud.closeGate!!.complete(null)
         fixture.rig.scheduler.drain()
         TestRig.done(fixture.rig.runtime.closeAsync())
-        assertEquals(DialogueView.State.CLOSED, handle.snapshot().state())
+        assertEquals(DialogueView.State.CLOSED, handle.snapshot().state)
     }
 
     @Test

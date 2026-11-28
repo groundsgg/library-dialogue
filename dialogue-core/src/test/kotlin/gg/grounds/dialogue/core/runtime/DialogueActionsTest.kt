@@ -28,11 +28,11 @@ internal class DialogueActionsTest {
         override fun execute(request: ActionRequest): CompletionStage<ActionResult> {
             executes++
             this.request = request
-            registry.putIfAbsent(checkNotNull(request.reference()).requestId, ActionStatus.PENDING)
+            registry.putIfAbsent(checkNotNull(request.reference).requestId, ActionStatus.PENDING)
             response.thenAccept { result ->
                 if (result == ActionResult.SUCCESS) {
                     effects++
-                    registry[checkNotNull(request.reference()).requestId] = ActionStatus.SUCCEEDED
+                    registry[checkNotNull(request.reference).requestId] = ActionStatus.SUCCEEDED
                 }
             }
             return response
@@ -85,8 +85,8 @@ internal class DialogueActionsTest {
                 emptyMap(),
                 mapOf("demo:accept" to jobs),
                 null,
-                rig.bindings.texts(),
-                rig.bindings.renderer(),
+                rig.bindings.texts,
+                rig.bindings.renderer,
                 null,
                 emptySet(),
             )
@@ -99,7 +99,7 @@ internal class DialogueActionsTest {
         rig.scheduler.drain()
         handle.submit(DialogueInputTest.confirm(handle, 2))
         rig.scheduler.drain()
-        assertEquals(DialogueView.State.WAITING_FOR_PROVIDER, handle.snapshot().state())
+        assertEquals(DialogueView.State.WAITING_FOR_PROVIDER, handle.snapshot().state)
         return handle
     }
 
@@ -114,8 +114,8 @@ internal class DialogueActionsTest {
         assertEquals(RefreshResult.UPDATED, TestRig.done(refresh))
         jobs.response.complete(ActionResult.SUCCESS)
         rig.scheduler.drain()
-        assertEquals("success", handle.snapshot().nodeId())
-        assertEquals("Tschüss", handle.snapshot().text())
+        assertEquals("success", handle.snapshot().nodeId)
+        assertEquals("Tschüss", handle.snapshot().text)
         assertEquals(1, jobs.executes)
         assertEquals(1, jobs.effects)
     }
@@ -125,14 +125,14 @@ internal class DialogueActionsTest {
         val jobs = Jobs()
         val rig = rig(jobs)
         val handle = execute(rig)
-        val reference = handle.snapshot().pendingAction()
+        val reference = handle.snapshot().pendingAction
         assertNotNull(reference)
         rig.scheduler.advance(Duration.ofSeconds(10))
-        assertEquals("uncertain", handle.snapshot().nodeId())
-        val visit = handle.snapshot().nodeVisitId()
+        assertEquals("uncertain", handle.snapshot().nodeId)
+        val visit = handle.snapshot().nodeVisitId
         jobs.response.complete(ActionResult.SUCCESS)
         rig.scheduler.drain()
-        assertEquals(visit, handle.snapshot().nodeVisitId())
+        assertEquals(visit, handle.snapshot().nodeVisitId)
         assertEquals(1, jobs.effects)
         assertEquals(ActionStatus.SUCCEEDED, TestRig.done(jobs.reconcile(checkNotNull(reference))))
         assertEquals(1, jobs.executes)
@@ -145,10 +145,10 @@ internal class DialogueActionsTest {
         val handle = execute(rig)
         val done = handle.stop(DialogueEndReason.DISCONNECTED)
         rig.scheduler.drain()
-        assertEquals(DialogueEndReason.DISCONNECTED, TestRig.done(done).reason())
+        assertEquals(DialogueEndReason.DISCONNECTED, TestRig.done(done).reason)
         jobs.response.complete(ActionResult.SUCCESS)
         rig.scheduler.drain()
-        assertEquals(DialogueView.State.CLOSED, handle.snapshot().state())
+        assertEquals(DialogueView.State.CLOSED, handle.snapshot().state)
         assertEquals(1, jobs.executes)
     }
 
@@ -166,15 +166,15 @@ internal class DialogueActionsTest {
             val handle = execute(rig)
             jobs.response.complete(result)
             rig.scheduler.drain()
-            assertEquals(path, handle.snapshot().nodeId())
+            assertEquals(path, handle.snapshot().nodeId)
             assertEquals(1, jobs.executes)
-            val reference = checkNotNull(jobs.request.reference())
-            assertEquals("demo:accept", jobs.request.key())
-            assertEquals(emptyMap<String, Any>(), jobs.request.arguments())
-            assertTrue(jobs.request.durable())
+            val reference = checkNotNull(jobs.request.reference)
+            assertEquals("demo:accept", jobs.request.key)
+            assertEquals(emptyMap<String, Any>(), jobs.request.arguments)
+            assertTrue(jobs.request.durable)
             assertEquals("player-a", reference.audienceId)
             assertEquals(1L, reference.hostGeneration)
-            assertEquals(handle.snapshot().sessionId(), reference.sessionId)
+            assertEquals(handle.snapshot().sessionId, reference.sessionId)
             assertEquals(2L, reference.nodeVisitId)
             assertEquals(
                 UUID.nameUUIDFromBytes(
@@ -186,7 +186,7 @@ internal class DialogueActionsTest {
             rig.scheduler.drain()
             assertEquals(
                 if (result == ActionResult.UNCERTAIN) listOf(reference) else emptyList(),
-                TestRig.done(handle.completion()).pendingActions(),
+                TestRig.done(handle.completion()).pendingActions,
             )
         }
     }
@@ -221,21 +221,21 @@ internal class DialogueActionsTest {
             handle.submit(DialogueInputTest.confirm(handle, 2))
             rig.scheduler.drain()
             assertEquals(1, requests.size, mode)
-            val reference = checkNotNull(requests.single().reference())
+            val reference = checkNotNull(requests.single().reference)
             if (mode != "cancel") {
-                assertEquals("uncertain", handle.snapshot().nodeId(), mode)
-                assertEquals(reference, handle.snapshot().pendingAction(), mode)
+                assertEquals("uncertain", handle.snapshot().nodeId, mode)
+                assertEquals(reference, handle.snapshot().pendingAction, mode)
                 handle.stop(DialogueEndReason.DISCONNECTED)
                 rig.scheduler.drain()
             }
-            assertEquals(DialogueView.State.CLOSED, handle.snapshot().state(), mode)
+            assertEquals(DialogueView.State.CLOSED, handle.snapshot().state, mode)
             val terminal = handle.snapshot()
             assertEquals(
                 listOf(reference),
-                TestRig.done(handle.completion()).pendingActions(),
+                TestRig.done(handle.completion()).pendingActions,
                 mode,
             )
-            assertEquals(DialogueEndReason.DISCONNECTED, TestRig.done(handle.completion()).reason())
+            assertEquals(DialogueEndReason.DISCONNECTED, TestRig.done(handle.completion()).reason)
             val frameCount = rig.frames.size
             late.complete(ActionResult.SUCCESS)
             rig.scheduler.advance(Duration.ofSeconds(10))
@@ -250,18 +250,18 @@ internal class DialogueActionsTest {
         val jobs = Jobs()
         val rig = rig(jobs)
         val handle = execute(rig)
-        val visit = handle.snapshot().nodeVisitId()
+        val visit = handle.snapshot().nodeVisitId
         val update =
             handle.updatePreferences(
                 PresentationPreferences("npc", Duration.ofMillis(35), false, emptyMap())
             )
         rig.scheduler.drain()
         TestRig.done(update)
-        assertEquals(visit, handle.snapshot().nodeVisitId())
+        assertEquals(visit, handle.snapshot().nodeVisitId)
         assertEquals(1, jobs.executes)
         jobs.response.complete(ActionResult.SUCCESS)
         rig.scheduler.drain()
-        assertEquals("success", handle.snapshot().nodeId())
+        assertEquals("success", handle.snapshot().nodeId)
         assertEquals(1, jobs.executes)
     }
 }

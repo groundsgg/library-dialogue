@@ -6,14 +6,20 @@ import java.time.Duration
 
 /** Explicit interaction metadata; visual scaling never mutates hit rectangles. */
 class WidgetFrame(
-    private val semantic: DialogueView,
+    /** Semantic view associated with this frame. */
+    @get:JvmName("semantic") public val semantic: DialogueView,
     widgets: List<Widget>,
-    private val fontPin: String,
-    private val theme: DialogueTheme,
-    private val chrome: Chrome?,
-    private val scrollbar: Scrollbar?,
+    /** Font asset fingerprint used by this frame. */
+    @get:JvmName("fontPin") public val fontPin: String,
+    /** Visual theme associated with this frame. */
+    @get:JvmName("theme") public val theme: DialogueTheme,
+    /** Backdrop metadata, or null when absent. */
+    @get:JvmName("chrome") public val chrome: Chrome?,
+    /** Overflow metadata, or null when absent. */
+    @get:JvmName("scrollbar") public val scrollbar: Scrollbar?,
 ) {
-    private val widgets = java.util.List.copyOf(widgets)
+    /** Unmodifiable snapshot of the supplied widgets. */
+    @get:JvmName("widgets") public val widgets: List<Widget> = java.util.List.copyOf(widgets)
 
     constructor(
         semantic: DialogueView,
@@ -37,26 +43,14 @@ class WidgetFrame(
         themeId: String,
     ) : this(semantic, widgets, fontPin, DialogueTheme(themeId, emptyMap(), 1.0, Duration.ZERO))
 
-    fun semantic(): DialogueView = semantic
-
-    fun widgets(): List<Widget> = widgets
-
-    fun fontPin(): String = fontPin
-
-    fun theme(): DialogueTheme = theme
-
-    fun chrome(): Chrome? = chrome
-
-    fun scrollbar(): Scrollbar? = scrollbar
-
     /** Union includes negative coordinates, e.g. choices to the left of the speaker. */
     fun canvasBounds(): Rect {
         val rects = ArrayList<Rect>()
         widgets.forEach { rects.add(it.bounds) }
         chrome?.let { rects.add(it.bounds) }
         scrollbar?.let {
-            rects.add(it.track())
-            it.buttons().forEach { button -> rects.add(button.bounds) }
+            rects.add(it.track)
+            it.buttons.forEach { button -> rects.add(button.bounds) }
         }
         if (rects.isEmpty()) return Rect(0.0, 0.0, 0.0, 0.0)
         val left = rects.minOf { it.x }
@@ -66,7 +60,7 @@ class WidgetFrame(
         return Rect(left, top, right - left, bottom - top)
     }
 
-    fun themeId(): String = theme.id()
+    fun themeId(): String = theme.id
 
     override fun equals(other: Any?): Boolean =
         other is WidgetFrame &&
@@ -129,11 +123,15 @@ class WidgetFrame(
 
     /** Overflow indicator and optional page controls in the shared layout coordinate system. */
     class Scrollbar(
-        private val track: Rect,
-        private val thumb: Rect,
+        /** Scrollbar track in shared layout coordinates. */
+        @get:JvmName("track") public val track: Rect,
+        /** Scrollbar thumb in shared layout coordinates. */
+        @get:JvmName("thumb") public val thumb: Rect,
         buttons: List<NavigationButton>,
     ) {
-        private val buttons = java.util.List.copyOf(buttons)
+        /** Unmodifiable snapshot of the optional page navigation buttons. */
+        @get:JvmName("buttons")
+        public val buttons: List<NavigationButton> = java.util.List.copyOf(buttons)
 
         constructor(track: Rect, thumb: Rect) : this(track, thumb, emptyList())
 
@@ -155,12 +153,6 @@ class WidgetFrame(
                 "Invalid scrollbar"
             }
         }
-
-        fun track(): Rect = track
-
-        fun thumb(): Rect = thumb
-
-        fun buttons(): List<NavigationButton> = buttons
 
         override fun equals(other: Any?): Boolean =
             other is Scrollbar &&

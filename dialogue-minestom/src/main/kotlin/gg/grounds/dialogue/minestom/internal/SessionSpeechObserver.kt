@@ -57,7 +57,7 @@ internal class SessionSpeechObserver(
     fun observeCandidate(value: DialogueView, candidate: Identity?, effective: String?) {
         val reason =
             when {
-                value.state() != DialogueView.State.REVEALING ->
+                value.state != DialogueView.State.REVEALING ->
                     MinestomDialogueSpeechListener.StopReason.PAUSED
                 effective != "npc" || candidate == null ->
                     MinestomDialogueSpeechListener.StopReason.PRESENTATION_FALLBACK
@@ -93,16 +93,16 @@ internal class SessionSpeechObserver(
         if (
             timedSpeechListener != null &&
                 !suppressed &&
-                value.revealedGraphemes() > 0 &&
-                (speechBegun != candidate || speechBeginRevision != value.renderRevision()) &&
+                value.revealedGraphemes > 0 &&
+                (speechBegun != candidate || speechBeginRevision != value.renderRevision) &&
                 timing != null &&
-                timing.sessionId() == value.sessionId() &&
-                timing.nodeVisitId() == value.nodeVisitId() &&
-                timing.renderRevision() == value.renderRevision() &&
+                timing.sessionId == value.sessionId &&
+                timing.nodeVisitId == value.nodeVisitId &&
+                timing.renderRevision == value.renderRevision &&
                 timing.remainingNanos(clock.nanoTime()) > 0
         ) {
             speechBegun = candidate
-            speechBeginRevision = value.renderRevision()
+            speechBeginRevision = value.renderRevision
             speechActive = true
             try {
                 timedSpeechListener.onBegin(
@@ -121,12 +121,12 @@ internal class SessionSpeechObserver(
         }
         if (speechIdentity != candidate) {
             speechIdentity = candidate
-            speechRevealed = value.revealedGraphemes()
-            speechGraphemes = Graphemes.split(value.text())
+            speechRevealed = value.revealedGraphemes
+            speechGraphemes = Graphemes.split(value.text)
             return
         }
         val graphemes = speechGraphemes
-        val current = value.revealedGraphemes().coerceIn(0, graphemes.size)
+        val current = value.revealedGraphemes.coerceIn(0, graphemes.size)
         val from = speechRevealed.coerceIn(0, current)
         speechRevealed = current
         if (current <= from || suppressed) return

@@ -13,8 +13,8 @@ internal object CliValidation {
             version.validatorVersion,
             1,
             if (valid) CliReport.Status.VALID else CliReport.Status.INVALID,
-            if (valid) checkNotNull(result.candidate()).contentPin().sha256 else null,
-            result.problems(),
+            if (valid) checkNotNull(result.candidate).contentPin.sha256 else null,
+            result.problems,
         )
     }
 }

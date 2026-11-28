@@ -199,11 +199,11 @@ class MinestomDialogueSession(
                         val suppressed = manualReveals.get() > 0
                         observeSpeechCandidate(value, epoch, speechEpoch)
                         val selection = selectionReceipt?.takeIf {
-                            value.sessionId() == it.before.sessionId() &&
-                                value.nodeVisitId() == it.before.nodeVisitId() &&
-                                value.renderRevision() == it.before.renderRevision() &&
-                                value.stateRevision() > it.before.stateRevision() &&
-                                value.selectedChoiceId() == it.choice
+                            value.sessionId == it.before.sessionId &&
+                                value.nodeVisitId == it.before.nodeVisitId &&
+                                value.renderRevision == it.before.renderRevision &&
+                                value.stateRevision > it.before.stateRevision &&
+                                value.selectedChoiceId == it.choice
                         }
                         val replacement = surface.replace(value, timing)
                         replacement.whenComplete { _, failure ->
@@ -310,14 +310,14 @@ class MinestomDialogueSession(
         }
         val bindings =
             HostBindings(
-                services.generation(),
-                services.conditions(),
-                services.actions(),
-                services.outcomes(),
-                services.texts(),
+                services.generation,
+                services.conditions,
+                services.actions,
+                services.outcomes,
+                services.texts,
                 decorated,
                 currentRequest.actors,
-                services.capabilities(),
+                services.capabilities,
             )
         val requestedPreferences = currentRequest.preferences
         val preferences =
@@ -353,7 +353,7 @@ class MinestomDialogueSession(
                     val running = result.handle
                     handle = running
                     running.completion().whenComplete { end, failure ->
-                        finish(failure, end?.reason() ?: token.reason())
+                        finish(failure, end?.reason ?: token.reason())
                     }
                     inputs.activate().whenComplete { _, failure ->
                         if (failure != null) {
@@ -373,28 +373,28 @@ class MinestomDialogueSession(
         val currentRequest = request ?: return null
         val currentView = view
         if (currentView != null) {
-            val node = currentRequest.content.definition().nodes()[currentView.nodeId()]
+            val node = currentRequest.content.definition.nodes[currentView.nodeId]
             if (node is DialogueDefinition.Message) {
-                lastSpeaker = currentRequest.speakers[node.speaker()]
+                lastSpeaker = currentRequest.speakers[node.speaker]
             }
         }
         return lastSpeaker
     }
 
     private fun speechIdentity(value: DialogueView): SessionSpeechObserver.Identity? {
-        if (value.state() != DialogueView.State.REVEALING) return null
+        if (value.state != DialogueView.State.REVEALING) return null
         val currentRequest = request ?: return null
         val message =
-            currentRequest.content.definition().nodes()[value.nodeId()]
-                as? DialogueDefinition.Message ?: return null
-        val binding = currentRequest.speakers[message.speaker()] ?: return null
+            currentRequest.content.definition.nodes[value.nodeId] as? DialogueDefinition.Message
+                ?: return null
+        val binding = currentRequest.speakers[message.speaker] ?: return null
         return SessionSpeechObserver.Identity(
-            value.sessionId(),
-            value.nodeVisitId(),
-            value.nodeId(),
-            value.localeTag(),
-            value.text(),
-            message.speaker(),
+            value.sessionId,
+            value.nodeVisitId,
+            value.nodeId,
+            value.localeTag,
+            value.text,
+            message.speaker,
             binding,
         )
     }
@@ -462,7 +462,7 @@ class MinestomDialogueSession(
                 sampledSpeaker = binding
                 leave =
                     DialogueLeavePolicy(
-                        currentRequest.content.definition().interaction(),
+                        currentRequest.content.definition.interaction,
                         distanceGrace,
                     )
             }
@@ -490,14 +490,14 @@ class MinestomDialogueSession(
                 if (
                     geometry != null &&
                         targets != null &&
-                        geometry.surfaceGeneration() == targets.surfaceGeneration()
+                        geometry.surfaceGeneration == targets.surfaceGeneration
                 ) {
                     onFront =
                         NpcHitTest.inDialogueZone(
                             eye,
                             player.position.direction(),
-                            geometry.transform(),
-                            geometry.fronts(),
+                            geometry.transform,
+                            geometry.fronts,
                             NpcHitTest.OcclusionTest { from, to ->
                                 MinestomOcclusion.visible(player.instance, from, to)
                             },
@@ -534,9 +534,9 @@ class MinestomDialogueSession(
             target ->
             if (!matchesChat(target, current)) return@ifPresent
             if (
-                current.state() == DialogueView.State.REVEALING ||
+                current.state == DialogueView.State.REVEALING ||
                     target.choiceId == null ||
-                    target.choiceId == current.selectedChoiceId()
+                    target.choiceId == current.selectedChoiceId
             ) {
                 submit(
                     DialogueInput.Confirm(
@@ -567,7 +567,7 @@ class MinestomDialogueSession(
                             guard.isCurrent() &&
                             now != null &&
                             matchesChat(target, now) &&
-                            target.choiceId == now.selectedChoiceId()
+                            target.choiceId == now.selectedChoiceId
                     ) {
                         submit(
                             DialogueInput.Confirm(
@@ -585,9 +585,9 @@ class MinestomDialogueSession(
     }
 
     private fun matchesChat(target: TargetSnapshot.Target, current: DialogueView): Boolean =
-        target.sessionId == current.sessionId() &&
-            target.nodeVisitId == current.nodeVisitId() &&
-            target.renderRevision == current.renderRevision()
+        target.sessionId == current.sessionId &&
+            target.nodeVisitId == current.nodeVisitId &&
+            target.renderRevision == current.renderRevision
 
     fun nextImpulse(): Long = impulse.incrementAndGet()
 
@@ -646,18 +646,18 @@ class MinestomDialogueSession(
         val selection =
             (input as? DialogueInput.Select)
                 ?.takeIf {
-                    eligible && it.choiceId != null && it.choiceId != current.selectedChoiceId()
+                    eligible && it.choiceId != null && it.choiceId != current.selectedChoiceId
                 }
                 ?.let { SelectionReceipt(current!!, it.choiceId!!) }
         selectionReceipt = selection
         val confirmation =
             (input as? DialogueInput.Confirm)?.takeIf { confirm ->
                 eligible &&
-                    current.state() == DialogueView.State.WAITING_FOR_INPUT &&
-                    current.hint() == DialogueView.HintPhase.CHOOSE &&
+                    current.state == DialogueView.State.WAITING_FOR_INPUT &&
+                    current.hint == DialogueView.HintPhase.CHOOSE &&
                     confirm.choiceId != null &&
-                    current.selectedChoiceId() == confirm.choiceId &&
-                    current.choices().any {
+                    current.selectedChoiceId == confirm.choiceId &&
+                    current.choices.any {
                         it.id == confirm.choiceId &&
                             it.availability == DialogueView.Availability.AVAILABLE
                     }
@@ -665,14 +665,13 @@ class MinestomDialogueSession(
 
         val stamp = (input as? DialogueInput.Confirm)?.stamp
         val suppress =
-            current?.state() == DialogueView.State.REVEALING &&
+            current?.state == DialogueView.State.REVEALING &&
                 (stamp?.let {
-                    it.sessionId == current.sessionId() &&
-                        it.renderRevision == current.renderRevision()
+                    it.sessionId == current.sessionId && it.renderRevision == current.renderRevision
                 } == true ||
                     input is DialogueInput.RevealFinished &&
-                        input.sessionId == current.sessionId() &&
-                        input.renderRevision == current.renderRevision())
+                        input.sessionId == current.sessionId &&
+                        input.renderRevision == current.renderRevision)
         if (suppress) manualReveals.incrementAndGet()
         return try {
             (handle?.submit(input) ?: CompletableFuture.completedFuture(InputResult.BUSY))

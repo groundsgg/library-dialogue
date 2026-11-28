@@ -42,35 +42,27 @@ interface MinestomDialogueSpeechListener {
 
 /** A naturally revealed grapheme delta for one message and its resolved speaker. */
 class MinestomDialogueSpeechEvent(
-    private val view: DialogueView,
-    private val speakerRole: String,
-    private val speaker: MinestomSpeakerBinding,
-    private val revealed: String,
-) {
-    fun view(): DialogueView = view
-
-    fun speakerRole(): String = speakerRole
-
-    fun speaker(): MinestomSpeakerBinding = speaker
-
-    fun revealed(): String = revealed
-}
+    /** Semantic view associated with this speech event. */
+    @get:JvmName("view") public val view: DialogueView,
+    /** Logical speaker identifier from the active authored message. */
+    @get:JvmName("speakerRole") public val speakerRole: String,
+    /** Borrowed binding for the resolved speaker; its anchor supplier remains live. */
+    @get:JvmName("speaker") public val speaker: MinestomSpeakerBinding,
+    /** Naturally revealed grapheme delta for this event. */
+    @get:JvmName("revealed") public val revealed: String,
+) {}
 
 /** The first positive NPC frame presented before the authoritative typing deadline. */
 class MinestomDialogueSpeechBeginEvent(
-    private val view: DialogueView,
-    private val speakerRole: String,
-    private val speaker: MinestomSpeakerBinding,
-    private val timing: TypingTiming,
-) {
-    fun view(): DialogueView = view
-
-    fun speakerRole(): String = speakerRole
-
-    fun speaker(): MinestomSpeakerBinding = speaker
-
-    fun timing(): TypingTiming = timing
-}
+    /** Semantic view associated with this speech event. */
+    @get:JvmName("view") public val view: DialogueView,
+    /** Logical speaker identifier from the active authored message. */
+    @get:JvmName("speakerRole") public val speakerRole: String,
+    /** Borrowed binding for the resolved speaker; its anchor supplier remains live. */
+    @get:JvmName("speaker") public val speaker: MinestomSpeakerBinding,
+    /** Authoritative typing timing associated with this begin event. */
+    @get:JvmName("timing") public val timing: TypingTiming,
+) {}
 
 /** Opt-in hooks for authoritative typing phase deadlines, preserving legacy listener behavior. */
 interface MinestomDialogueTimedSpeechListener : MinestomDialogueSpeechListener {

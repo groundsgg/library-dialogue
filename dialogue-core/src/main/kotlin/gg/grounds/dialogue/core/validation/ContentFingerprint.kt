@@ -53,29 +53,29 @@ class ContentFingerprint private constructor() {
             when (value) {
                 is ArgumentValue.Text -> value.value
                 is ArgumentValue.Flag -> value.value
-                is ArgumentValue.Number -> value.value()
+                is ArgumentValue.Number -> value.value
                 ArgumentValue.Nil.INSTANCE -> null
             }
         }
 
         @JvmStatic
         fun definitionData(d: DialogueDefinition): Map<String, Any> {
-            val lookAway = d.interaction().lookAway
-            val presentation = d.presentation()
+            val lookAway = d.interaction.lookAway
+            val presentation = d.presentation
             return mapOf(
                 "schemaVersion" to 1,
-                "id" to d.id(),
-                "contentVersion" to d.contentVersion(),
-                "entry" to d.entry(),
+                "id" to d.id,
+                "contentVersion" to d.contentVersion,
+                "entry" to d.entry,
                 "locales" to
                     mapOf(
-                        "default" to d.locales().defaultTag(),
-                        "supported" to d.locales().supported(),
+                        "default" to d.locales.defaultTag,
+                        "supported" to d.locales.supported,
                     ),
                 "capabilities" to
                     mapOf(
-                        "required" to d.capabilities().required().sorted(),
-                        "optional" to d.capabilities().optional().sorted(),
+                        "required" to d.capabilities.required.sorted(),
+                        "optional" to d.capabilities.optional.sorted(),
                     ),
                 "interaction" to
                     mapOf(
@@ -86,24 +86,24 @@ class ContentFingerprint private constructor() {
                                 "exitDelayMs" to lookAway.exitDelayMs,
                                 "resetAngleDegrees" to lookAway.resetAngleDegrees,
                             ),
-                        "maxDistanceBlocks" to d.interaction().maxDistanceBlocks,
+                        "maxDistanceBlocks" to d.interaction.maxDistanceBlocks,
                     ),
                 "presentation" to
                     mapOf(
-                        "focus" to presentation.focus(),
-                        "nearFraming" to presentation.nearFraming(),
-                        "vignette" to presentation.vignette(),
-                        "hideHud" to presentation.hideHud().sorted(),
+                        "focus" to presentation.focus,
+                        "nearFraming" to presentation.nearFraming,
+                        "vignette" to presentation.vignette,
+                        "hideHud" to presentation.hideHud.sorted(),
                     ),
-                "nodes" to d.nodes().mapValues { (_, node) -> nodeData(node) },
+                "nodes" to d.nodes.mapValues { (_, node) -> nodeData(node) },
             )
         }
 
         private fun condition(condition: Condition) =
             mapOf(
-                "key" to condition.key(),
-                "arguments" to argumentData(condition.arguments()),
-                "negated" to condition.negated(),
+                "key" to condition.key,
+                "arguments" to argumentData(condition.arguments),
+                "negated" to condition.negated,
             )
 
         private fun nodeData(node: Node): Map<String, Any> =
@@ -111,14 +111,14 @@ class ContentFingerprint private constructor() {
                 is Message ->
                     buildMap {
                         put("type", "message")
-                        put("speaker", node.speaker())
-                        put("text", node.text())
-                        node.gesture()?.let { put("presentation", mapOf("gesture" to it)) }
-                        node.next()?.let { put("next", it) }
-                        if (node.choices().isNotEmpty()) {
+                        put("speaker", node.speaker)
+                        put("text", node.text)
+                        node.gesture?.let { put("presentation", mapOf("gesture" to it)) }
+                        node.next?.let { put("next", it) }
+                        if (node.choices.isNotEmpty()) {
                             put(
                                 "choices",
-                                node.choices().map { choice ->
+                                node.choices.map { choice ->
                                     buildMap {
                                         put("id", choice.id)
                                         put("text", choice.text)
@@ -134,21 +134,21 @@ class ContentFingerprint private constructor() {
                     mapOf(
                         "type" to "branch",
                         "cases" to
-                            node.cases().map {
+                            node.cases.map {
                                 mapOf("condition" to condition(it.condition), "to" to it.to)
                             },
-                        "defaultTo" to node.defaultTo(),
-                        "unavailableTo" to node.unavailableTo(),
+                        "defaultTo" to node.defaultTo,
+                        "unavailableTo" to node.unavailableTo,
                     )
                 is Action ->
                     mapOf(
                         "type" to "action",
-                        "action" to node.key(),
-                        "arguments" to argumentData(node.arguments()),
-                        "onSuccess" to node.onSuccess(),
-                        "onRejected" to node.onRejected(),
-                        "onUnavailable" to node.onUnavailable(),
-                        "onUncertain" to node.onUncertain(),
+                        "action" to node.key,
+                        "arguments" to argumentData(node.arguments),
+                        "onSuccess" to node.onSuccess,
+                        "onRejected" to node.onRejected,
+                        "onUnavailable" to node.onUnavailable,
+                        "onUncertain" to node.onUncertain,
                     )
                 is Outcome ->
                     mapOf(

@@ -35,7 +35,7 @@ class DemoPackHost(assets: AssetBundle, extra: Map<String, ByteArray>, port: Int
                 throw IllegalArgumentException("Invalid demo asset")
             }
         }
-        val profile = assets.profile()
+        val profile = assets.profile
         val metadata =
             """{"pack":{"pack_format":${profile.packMajor},"min_format":[${profile.packMajor},${profile.packMinor}],"max_format":[${profile.packMajor},${profile.packMinor}],"description":"Original Dialogue library demo"}}"""
         files["pack.mcmeta"] = metadata.toByteArray(StandardCharsets.UTF_8)

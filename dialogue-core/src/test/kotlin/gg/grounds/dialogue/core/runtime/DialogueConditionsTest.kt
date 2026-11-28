@@ -57,22 +57,22 @@ internal class DialogueConditionsTest {
                 ),
                 emptyMap(),
                 null,
-                rig.bindings.texts(),
-                rig.bindings.renderer(),
+                rig.bindings.texts,
+                rig.bindings.renderer,
                 null,
                 emptySet(),
             )
         val handle = rig.start()
-        assertEquals("offer", handle.snapshot().selectedChoiceId())
+        assertEquals("offer", handle.snapshot().selectedChoiceId)
         handle.submit(DialogueInputTest.confirm(handle, 1))
         rig.scheduler.drain()
         available.set(ConditionProvider.ConditionResult.FALSE)
         val result = handle.submit(DialogueInputTest.confirm(handle, 2))
         rig.scheduler.drain()
         assertEquals(InputResult.STALE, TestRig.done(result))
-        assertEquals("start", handle.snapshot().nodeId())
-        assertEquals("leave", handle.snapshot().selectedChoiceId())
-        assertEquals(listOf("leave"), handle.snapshot().choices().map { it.id })
+        assertEquals("start", handle.snapshot().nodeId)
+        assertEquals("leave", handle.snapshot().selectedChoiceId)
+        assertEquals(listOf("leave"), handle.snapshot().choices.map { it.id })
     }
 
     @Test
@@ -98,7 +98,7 @@ internal class DialogueConditionsTest {
                     false,
                 ),
             )
-        assertEquals("safe", rig.start().snapshot().nodeId())
+        assertEquals("safe", rig.start().snapshot().nodeId)
     }
 
     @Test
@@ -130,7 +130,7 @@ internal class DialogueConditionsTest {
                     false,
                 ),
             )
-        val resolver = rig.bindings.texts()
+        val resolver = rig.bindings.texts
         rig.bindings =
             HostBindings(
                 "translated",
@@ -139,11 +139,11 @@ internal class DialogueConditionsTest {
                 null,
                 { request ->
                     resolver.resolve(request).thenApply { text ->
-                        if (request.key() == "c") ResolvedText("Resolved answer", text.localeTag)
+                        if (request.key == "c") ResolvedText("Resolved answer", text.localeTag)
                         else text
                     }
                 },
-                rig.bindings.renderer(),
+                rig.bindings.renderer,
                 null,
                 emptySet(),
             )
@@ -153,7 +153,7 @@ internal class DialogueConditionsTest {
         val result = handle.submit(DialogueInputTest.confirm(handle, 2))
         rig.scheduler.drain()
         assertEquals(InputResult.ACCEPTED, TestRig.done(result))
-        assertEquals(DialogueEndReason.COMPLETED, TestRig.done(handle.completion()).reason())
+        assertEquals(DialogueEndReason.COMPLETED, TestRig.done(handle.completion()).reason)
     }
 
     @Test
@@ -208,8 +208,8 @@ internal class DialogueConditionsTest {
                     },
                     emptyMap(),
                     null,
-                    rig.bindings.texts(),
-                    rig.bindings.renderer(),
+                    rig.bindings.texts,
+                    rig.bindings.renderer,
                     null,
                     emptySet(),
                 )
@@ -218,29 +218,29 @@ internal class DialogueConditionsTest {
             rig.scheduler.drain()
             handle.submit(DialogueInputTest.confirm(handle, 2))
             rig.scheduler.drain()
-            val branchVisit = handle.snapshot().nodeVisitId()
-            assertEquals("route", handle.snapshot().nodeId())
-            assertEquals(listOf(keys[0]), calls.map { it.key() })
+            val branchVisit = handle.snapshot().nodeVisitId
+            assertEquals("route", handle.snapshot().nodeId)
+            assertEquals(listOf(keys[0]), calls.map { it.key })
             if (scenario == "stopped") {
                 rig.cancellation.cancel(DialogueEndReason.DISCONNECTED)
                 rig.scheduler.drain()
-                assertEquals(DialogueView.State.CLOSED, handle.snapshot().state())
+                assertEquals(DialogueView.State.CLOSED, handle.snapshot().state)
                 val writes = rig.frames.size
                 pending.getValue(keys[0]).complete(ConditionProvider.ConditionResult.FALSE)
                 rig.scheduler.drain()
-                assertEquals(listOf(keys[0]), calls.map { it.key() })
-                assertEquals(DialogueView.State.CLOSED, handle.snapshot().state())
-                assertEquals(branchVisit, handle.snapshot().nodeVisitId())
+                assertEquals(listOf(keys[0]), calls.map { it.key })
+                assertEquals(DialogueView.State.CLOSED, handle.snapshot().state)
+                assertEquals(branchVisit, handle.snapshot().nodeVisitId)
                 assertEquals(writes, rig.frames.size)
                 assertEquals(
                     DialogueEndReason.DISCONNECTED,
-                    TestRig.done(handle.completion()).reason(),
+                    TestRig.done(handle.completion()).reason,
                 )
             } else {
                 pending.getValue(keys[0]).complete(ConditionProvider.ConditionResult.FALSE)
                 rig.scheduler.drain()
-                assertEquals(keys.take(2), calls.map { it.key() })
-                assertEquals("route", handle.snapshot().nodeId())
+                assertEquals(keys.take(2), calls.map { it.key })
+                assertEquals("route", handle.snapshot().nodeId)
                 pending
                     .getValue(keys[1])
                     .complete(
@@ -249,19 +249,19 @@ internal class DialogueConditionsTest {
                     )
                 rig.scheduler.drain()
                 if (scenario == "positive") {
-                    assertEquals(keys.take(2), calls.map { it.key() })
-                    assertEquals("target1", handle.snapshot().nodeId())
+                    assertEquals(keys.take(2), calls.map { it.key })
+                    assertEquals("target1", handle.snapshot().nodeId)
                 } else {
-                    assertEquals(keys, calls.map { it.key() })
-                    assertEquals("route", handle.snapshot().nodeId())
+                    assertEquals(keys, calls.map { it.key })
+                    assertEquals("route", handle.snapshot().nodeId)
                     pending.getValue(keys[2]).complete(ConditionProvider.ConditionResult.FALSE)
                     rig.scheduler.drain()
-                    assertEquals("default", handle.snapshot().nodeId())
+                    assertEquals("default", handle.snapshot().nodeId)
                 }
-                assertEquals(branchVisit + 1, handle.snapshot().nodeVisitId())
+                assertEquals(branchVisit + 1, handle.snapshot().nodeVisitId)
             }
-            assertEquals(setOf(branchVisit), calls.map { it.nodeVisitId() }.toSet())
-            assertEquals(setOf(handle.snapshot().sessionId()), calls.map { it.sessionId() }.toSet())
+            assertEquals(setOf(branchVisit), calls.map { it.nodeVisitId }.toSet())
+            assertEquals(setOf(handle.snapshot().sessionId), calls.map { it.sessionId }.toSet())
         }
     }
 
@@ -332,30 +332,30 @@ internal class DialogueConditionsTest {
                 ),
                 emptyMap(),
                 null,
-                rig.bindings.texts(),
-                rig.bindings.renderer(),
+                rig.bindings.texts,
+                rig.bindings.renderer,
                 null,
                 emptySet(),
             )
         val handle = rig.start()
-        assertEquals(listOf("default", "leave"), handle.snapshot().choices().map { it.id })
+        assertEquals(listOf("default", "leave"), handle.snapshot().choices.map { it.id })
         assertEquals(
             DialogueView.Availability.UNAVAILABLE,
-            handle.snapshot().choices()[0].availability,
+            handle.snapshot().choices[0].availability,
         )
-        assertEquals("CHOICE_UNAVAILABLE", handle.snapshot().choices()[0].unavailableReason)
+        assertEquals("CHOICE_UNAVAILABLE", handle.snapshot().choices[0].unavailableReason)
         assertEquals(
             DialogueView.Availability.AVAILABLE,
-            handle.snapshot().choices()[1].availability,
+            handle.snapshot().choices[1].availability,
         )
-        assertEquals("", handle.snapshot().choices()[1].unavailableReason)
-        assertEquals("leave", handle.snapshot().selectedChoiceId())
+        assertEquals("", handle.snapshot().choices[1].unavailableReason)
+        assertEquals("leave", handle.snapshot().selectedChoiceId)
         val rejected =
             handle.submit(
                 DialogueInput.Select(
                     DialogueInput.InputStamp(
-                        handle.snapshot().sessionId(),
-                        handle.snapshot().renderRevision(),
+                        handle.snapshot().sessionId,
+                        handle.snapshot().renderRevision,
                         1,
                     ),
                     "default",
@@ -363,26 +363,26 @@ internal class DialogueConditionsTest {
             )
         rig.scheduler.drain()
         assertEquals(InputResult.INVALID, TestRig.done(rejected))
-        assertEquals("leave", handle.snapshot().selectedChoiceId())
+        assertEquals("leave", handle.snapshot().selectedChoiceId)
         handle.submit(DialogueInputTest.confirm(handle, 2))
         rig.scheduler.drain()
-        assertEquals(DialogueView.HintPhase.CHOOSE, handle.snapshot().hint())
+        assertEquals(DialogueView.HintPhase.CHOOSE, handle.snapshot().hint)
         defaultResult.set(ConditionProvider.ConditionResult.FALSE)
         val changed = handle.submit(DialogueInputTest.confirm(handle, 3))
         rig.scheduler.drain()
         assertEquals(InputResult.STALE, TestRig.done(changed))
-        assertEquals("start", handle.snapshot().nodeId())
-        assertEquals("CHOICES_CHANGED", handle.snapshot().notice())
+        assertEquals("start", handle.snapshot().nodeId)
+        assertEquals("CHOICES_CHANGED", handle.snapshot().notice)
         assertEquals(
             DialogueView.Availability.AVAILABLE,
-            handle.snapshot().choices()[0].availability,
+            handle.snapshot().choices[0].availability,
         )
-        assertEquals("leave", handle.snapshot().selectedChoiceId())
-        assertEquals(DialogueView.HintPhase.CHOOSE, handle.snapshot().hint())
+        assertEquals("leave", handle.snapshot().selectedChoiceId)
+        assertEquals(DialogueView.HintPhase.CHOOSE, handle.snapshot().hint)
         val fresh = handle.submit(DialogueInputTest.confirm(handle, 4))
         rig.scheduler.drain()
         assertEquals(InputResult.ACCEPTED, TestRig.done(fresh))
-        assertEquals("fallback", handle.snapshot().nodeId())
+        assertEquals("fallback", handle.snapshot().nodeId)
     }
 
     @Test
@@ -410,7 +410,7 @@ internal class DialogueConditionsTest {
         rig.scheduler.drain()
         assertEquals(
             "AUTOMATIC_STEP_LIMIT",
-            (TestRig.done(result) as DialogueStartResult.Rejected).code(),
+            (TestRig.done(result) as DialogueStartResult.Rejected).code,
         )
     }
 }

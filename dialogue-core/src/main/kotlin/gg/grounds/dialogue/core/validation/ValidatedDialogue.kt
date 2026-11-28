@@ -6,22 +6,18 @@ import gg.grounds.dialogue.core.text.TextCatalog
 /** Only the validator issues activation proof. */
 class ValidatedDialogue
 private constructor(
-    private val definition: DialogueDefinition,
-    private val texts: TextCatalog,
-    private val catalog: HostCatalog,
-    private val limits: ValidationLimits,
+    /** Definition snapshot that passed validation. */
+    @get:JvmName("definition") public val definition: DialogueDefinition,
+    /** Text catalogue that passed validation. */
+    @get:JvmName("texts") public val texts: TextCatalog,
+    /** Host catalogue used during validation. */
+    @get:JvmName("catalog") public val catalog: HostCatalog,
+    /** Limits used during validation. */
+    @get:JvmName("limits") public val limits: ValidationLimits,
 ) {
-    private val contentPin = ContentFingerprint.pin(definition, texts)
-
-    fun contentPin(): ContentPin = contentPin
-
-    fun definition(): DialogueDefinition = definition
-
-    fun texts(): TextCatalog = texts
-
-    fun catalog(): HostCatalog = catalog
-
-    fun limits(): ValidationLimits = limits
+    /** Cached fingerprint of the validated definition and text catalogue. */
+    @get:JvmName("contentPin")
+    public val contentPin: ContentPin = ContentFingerprint.pin(definition, texts)
 
     companion object {
         @JvmSynthetic

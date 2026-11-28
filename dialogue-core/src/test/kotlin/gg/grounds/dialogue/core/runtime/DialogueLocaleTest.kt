@@ -57,7 +57,7 @@ internal class DialogueLocaleTest {
         val select =
             handle.submit(
                 DialogueInput.Select(
-                    DialogueInput.InputStamp(old.sessionId(), old.renderRevision(), 1),
+                    DialogueInput.InputStamp(old.sessionId, old.renderRevision, 1),
                     "leave",
                 )
             )
@@ -67,17 +67,17 @@ internal class DialogueLocaleTest {
         rig.scheduler.drain()
         assertEquals(RefreshResult.UPDATED, TestRig.done(refresh))
         val after = handle.snapshot()
-        assertEquals(old.nodeVisitId(), after.nodeVisitId())
-        assertEquals("leave", after.selectedChoiceId())
-        assertEquals("Hallo Freund", after.text())
-        assertEquals("Mechaniker", after.speaker())
-        assertEquals(after.totalGraphemes(), after.revealedGraphemes())
-        assertTrue(after.renderRevision() > old.renderRevision())
+        assertEquals(old.nodeVisitId, after.nodeVisitId)
+        assertEquals("leave", after.selectedChoiceId)
+        assertEquals("Hallo Freund", after.text)
+        assertEquals("Mechaniker", after.speaker)
+        assertEquals(after.totalGraphemes, after.revealedGraphemes)
+        assertTrue(after.renderRevision > old.renderRevision)
         assertEquals(1, rig.cues.size)
         val stale =
             handle.submit(
                 DialogueInput.Confirm(
-                    DialogueInput.InputStamp(old.sessionId(), old.renderRevision(), 2),
+                    DialogueInput.InputStamp(old.sessionId, old.renderRevision, 2),
                     "leave",
                 )
             )
@@ -86,7 +86,7 @@ internal class DialogueLocaleTest {
         val older = handle.refreshLocale(LocaleContext("en", 0, "en"))
         rig.scheduler.drain()
         assertEquals(RefreshResult.STALE, TestRig.done(older))
-        assertEquals("de", handle.snapshot().localeTag())
+        assertEquals("de", handle.snapshot().localeTag)
     }
 
     @Test
@@ -96,8 +96,8 @@ internal class DialogueLocaleTest {
         val future = handle.refreshLocale(LocaleContext("en-US", 1, "en"))
         rig.scheduler.drain()
         assertEquals(RefreshResult.UPDATED, TestRig.done(future))
-        assertEquals("en", handle.snapshot().localeTag())
-        assertEquals("Hello friend", handle.snapshot().text())
+        assertEquals("en", handle.snapshot().localeTag)
+        assertEquals("Hello friend", handle.snapshot().text)
     }
 
     private class Controlled(val rig: TestRig = TestRig()) {
@@ -108,7 +108,7 @@ internal class DialogueLocaleTest {
         init {
             val b = rig.bindings
             val renderer = DialogueRenderer { request ->
-                b.renderer().prepare(request).thenApply { delegate ->
+                b.renderer.prepare(request).thenApply { delegate ->
                     object : DialogueRenderer.PresentationHandle by delegate {
                         override fun replace(
                             view: DialogueView,
@@ -124,22 +124,22 @@ internal class DialogueLocaleTest {
             }
             rig.bindings =
                 HostBindings(
-                    b.generation(),
-                    b.conditions(),
-                    b.actions(),
-                    b.outcomes(),
+                    b.generation,
+                    b.conditions,
+                    b.actions,
+                    b.outcomes,
                     TextResolver { request ->
                         if (
-                            request.locale()?.tag() == "de" &&
-                                request.key() == "hello" &&
+                            request.locale?.tag == "de" &&
+                                request.key == "hello" &&
                                 translation != null
                         )
                             translation!!
-                        else b.texts().resolve(request)
+                        else b.texts.resolve(request)
                     },
                     renderer,
-                    b.actors(),
-                    b.capabilities(),
+                    b.actors,
+                    b.capabilities,
                 )
         }
 
@@ -156,9 +156,9 @@ internal class DialogueLocaleTest {
         val before = h.snapshot()
         val gate = f.hold()
         val correction = f.refresh(h)
-        assertEquals("Hallo Freund", h.snapshot().text())
-        assertEquals(before.nodeVisitId(), h.snapshot().nodeVisitId())
-        assertEquals(h.snapshot().totalGraphemes(), h.snapshot().revealedGraphemes())
+        assertEquals("Hallo Freund", h.snapshot().text)
+        assertEquals(before.nodeVisitId, h.snapshot().nodeVisitId)
+        assertEquals(h.snapshot().totalGraphemes, h.snapshot().revealedGraphemes)
         assertEquals(1, f.rig.cues.size)
         assertFalse(correction.toCompletableFuture().isDone)
         gate.complete(null)
@@ -220,7 +220,7 @@ internal class DialogueLocaleTest {
         f.translation!!.complete(ResolvedText("Hallo Freund", "de"))
         f.rig.scheduler.drain()
         assertEquals(count, f.writes.size)
-        assertEquals("Hello friend", h.snapshot().text())
+        assertEquals("Hello friend", h.snapshot().text)
     }
 
     @Test
@@ -236,10 +236,10 @@ internal class DialogueLocaleTest {
                 f.rig.scheduler.drain()
             }
             assertTrue(correction.toCompletableFuture().isCompletedExceptionally)
-            assertEquals(DialogueEndReason.FAILED, TestRig.done(h.completion()).reason())
+            assertEquals(DialogueEndReason.FAILED, TestRig.done(h.completion()).reason)
             assertEquals(
                 if (timeout) "PROVIDER_TIMEOUT" else "RENDER_FAILED",
-                h.snapshot().notice(),
+                h.snapshot().notice,
             )
         }
     }
@@ -256,7 +256,7 @@ internal class DialogueLocaleTest {
             else gate.complete(null)
             f.rig.scheduler.drain()
             assertEquals(RefreshResult.ENDED, TestRig.done(correction))
-            assertEquals(DialogueEndReason.CANCELLED, TestRig.done(h.completion()).reason())
+            assertEquals(DialogueEndReason.CANCELLED, TestRig.done(h.completion()).reason)
         }
     }
 
@@ -312,14 +312,14 @@ internal class DialogueLocaleTest {
             }
         rig.bindings =
             HostBindings(
-                b.generation(),
-                b.conditions(),
+                b.generation,
+                b.conditions,
                 mapOf("demo:job" to action),
-                b.outcomes(),
-                b.texts(),
-                b.renderer(),
-                b.actors(),
-                b.capabilities(),
+                b.outcomes,
+                b.texts,
+                b.renderer,
+                b.actors,
+                b.capabilities,
             )
         return rig
     }
@@ -334,7 +334,7 @@ internal class DialogueLocaleTest {
         f.rig.scheduler.drain()
         h.submit(DialogueInputTest.confirm(h, 2))
         f.rig.scheduler.drain()
-        assertEquals("action", h.snapshot().nodeId())
+        assertEquals("action", h.snapshot().nodeId)
         val gate = f.hold()
         val correction = f.refresh(h)
         assertFalse(correction.toCompletableFuture().isDone)
@@ -345,7 +345,7 @@ internal class DialogueLocaleTest {
         assertEquals(1, calls.get())
         response.complete(ActionHandler.ActionResult.SUCCESS)
         f.rig.scheduler.drain()
-        assertEquals("Tschüss", h.snapshot().text())
+        assertEquals("Tschüss", h.snapshot().text)
         assertEquals(1, calls.get())
     }
 
@@ -364,7 +364,7 @@ internal class DialogueLocaleTest {
             val correction = f.refresh(h)
             response.complete(ActionHandler.ActionResult.SUCCESS)
             f.rig.scheduler.drain()
-            assertEquals("next", h.snapshot().nodeId())
+            assertEquals("next", h.snapshot().nodeId)
             if (failure) gate.completeExceptionally(IllegalStateException("obsolete busy frame"))
             else gate.complete(null)
             f.rig.scheduler.drain()
@@ -408,8 +408,8 @@ internal class DialogueLocaleTest {
                 h.submit(
                     DialogueInput.Select(
                         DialogueInput.InputStamp(
-                            h.snapshot().sessionId(),
-                            h.snapshot().renderRevision(),
+                            h.snapshot().sessionId,
+                            h.snapshot().renderRevision,
                             1,
                         ),
                         "second",
@@ -417,21 +417,21 @@ internal class DialogueLocaleTest {
                 )
             f.rig.scheduler.drain()
             assertEquals(InputResult.ACCEPTED, TestRig.done(selected))
-            val visit = h.snapshot().nodeVisitId()
+            val visit = h.snapshot().nodeVisitId
             val gate = f.hold()
             val correction = f.refresh(h)
-            val revision = h.snapshot().renderRevision()
-            assertEquals("second", h.snapshot().selectedChoiceId())
+            val revision = h.snapshot().renderRevision
+            assertEquals("second", h.snapshot().selectedChoiceId)
             val changed =
                 h.submit(
                     DialogueInput.Select(
-                        DialogueInput.InputStamp(h.snapshot().sessionId(), revision, 2),
+                        DialogueInput.InputStamp(h.snapshot().sessionId, revision, 2),
                         "first",
                     )
                 )
             f.rig.scheduler.drain()
             assertEquals(InputResult.ACCEPTED, TestRig.done(changed))
-            assertEquals(revision, h.snapshot().renderRevision())
+            assertEquals(revision, h.snapshot().renderRevision)
             if (failure) gate.completeExceptionally(IllegalStateException("old selection"))
             else gate.complete(null)
             f.rig.scheduler.drain()
@@ -439,8 +439,8 @@ internal class DialogueLocaleTest {
                 if (failure) RefreshResult.STALE else RefreshResult.UPDATED,
                 TestRig.done(correction),
             )
-            assertEquals(visit, h.snapshot().nodeVisitId())
-            assertEquals("first", h.snapshot().selectedChoiceId())
+            assertEquals(visit, h.snapshot().nodeVisitId)
+            assertEquals("first", h.snapshot().selectedChoiceId)
             assertEquals(1, f.rig.cues.size)
             assertFalse(h.completion().toCompletableFuture().isDone)
         }
@@ -495,13 +495,13 @@ internal class DialogueLocaleTest {
             f.rig.scheduler.drain()
             if (mode == "stop") {
                 assertEquals(RefreshResult.ENDED, TestRig.done(correction))
-                assertEquals(DialogueEndReason.HOST_CLOSED, TestRig.done(h.completion()).reason())
+                assertEquals(DialogueEndReason.HOST_CLOSED, TestRig.done(h.completion()).reason)
             } else {
                 assertTrue(correction.toCompletableFuture().isCompletedExceptionally)
-                assertEquals(DialogueEndReason.FAILED, TestRig.done(h.completion()).reason())
+                assertEquals(DialogueEndReason.FAILED, TestRig.done(h.completion()).reason)
                 assertEquals(
                     if (mode == "timeout") "PROVIDER_TIMEOUT" else "RENDER_FAILED",
-                    h.snapshot().notice(),
+                    h.snapshot().notice,
                 )
             }
             assertEquals(1, calls.get())
@@ -509,7 +509,7 @@ internal class DialogueLocaleTest {
             gate.completeExceptionally(IllegalStateException("late frame"))
             response.complete(ActionHandler.ActionResult.SUCCESS)
             f.rig.scheduler.drain()
-            assertEquals(DialogueView.State.CLOSED, h.snapshot().state())
+            assertEquals(DialogueView.State.CLOSED, h.snapshot().state)
         }
     }
 }

@@ -58,6 +58,56 @@ public final class Consumer {
                 bytes(host));
     if (!decoded.isValid()) throw new AssertionError(decoded.problems());
     var content = decoded.validated();
+    var localeContext = new LocaleContext("EN-us", 7, "DE-de");
+    var textRequest = new TextResolver.TextRequest("line", Map.of(), localeContext);
+    if (!localeContext.tag().equals("en-US")
+        || !localeContext.fallbackTag().equals("de-DE")
+        || localeContext.revision() != 7
+        || !textRequest.key().equals("line")
+        || !textRequest.arguments().isEmpty()
+        || textRequest.locale() != localeContext
+        || !content.catalog().generation().equals("public")
+        || content.texts().locales().isEmpty()
+        || content.limits() == null
+        || content.contentPin() != content.contentPin())
+      throw new AssertionError("Host/localeContext Java accessors changed");
+    var valueGraphemes = new ArrayList<>(List.of("A", "B"));
+    var valueAdvances = new ArrayList<>(List.of(4.0, 5.0));
+    var valueLine = new TextLayout.Line(2, valueGraphemes, valueAdvances, 9.0);
+    var valueLines = new ArrayList<>(List.of(valueLine));
+    var valueLayout = new TextLayout.TextLayoutResult(valueLines, 9.0, 16.0, null);
+    valueGraphemes.clear();
+    valueAdvances.clear();
+    valueLines.clear();
+    if (!valueLayout.visible(3).equals(List.of("A"))
+        || !valueLayout.lines().getFirst().advances().equals(List.of(4.0, 5.0))
+        || valueLine.startGrapheme() != 2
+        || valueLine.width() != 9.0
+        || valueLayout.height() != 16.0
+        || valueLayout.problem() != null)
+      throw new AssertionError("Output value Java constructors or snapshot accessors changed");
+    var author = content.definition();
+    if (!author.id().equals("consumer:hello")
+        || !author.entry().equals("hello")
+        || !new ArrayList<>(author.nodes().keySet()).equals(List.of("hello", "end")))
+      throw new AssertionError("Author properties lost their Java accessors or node order");
+    var required = new java.util.HashSet<>(Set.of("camera"));
+    var capabilities =
+        new gg.grounds.dialogue.core.definition.DialogueDefinition.Capabilities(required, Set.of());
+    required.clear();
+    if (!capabilities.required().equals(Set.of("camera")))
+      throw new AssertionError("Capability snapshot changed");
+    try {
+      capabilities.required().clear();
+      throw new AssertionError("Capability snapshot is mutable");
+    } catch (UnsupportedOperationException expected) {
+      // The Java accessor returns the defensive immutable snapshot.
+    }
+    var number =
+        new gg.grounds.dialogue.core.definition.ArgumentValue.Number(
+            new java.math.BigDecimal("12.300"));
+    if (!number.value().equals(new java.math.BigDecimal("12.3")))
+      throw new AssertionError("Number normalization changed");
     var clock =
         new DialogueScheduler() {
           public void execute(Runnable r) {
