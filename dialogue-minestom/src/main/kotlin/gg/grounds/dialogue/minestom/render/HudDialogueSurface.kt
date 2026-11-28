@@ -1,5 +1,6 @@
 package gg.grounds.dialogue.minestom.render
 
+import gg.grounds.dialogue.core.InternalDialogueApi
 import gg.grounds.dialogue.core.internal.OwnedScope
 import gg.grounds.dialogue.core.internal.SerialCommandQueue
 import gg.grounds.dialogue.core.port.DialogueScheduler
@@ -74,6 +75,7 @@ class HudDialogueSurface(
         return handle.ready.minimalCompletionStage()
     }
 
+    @OptIn(InternalDialogueApi::class)
     private inner class Handle(val context: DialogueSurface.SurfaceContext) :
         DialogueSurface.SurfaceHandle {
         val queue =

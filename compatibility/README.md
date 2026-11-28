@@ -118,6 +118,18 @@ even when their identity and flags equal a historical helper. Raw evidence retai
 every declaration.
 
 This development gate neither accepts a 2.0 release baseline nor proves full
-Kotlin source compatibility or supported SPI classification. Excluded-package
-leaks still require the later supported-SPI gate. Historical precompiled consumer
+Kotlin source compatibility or supported SPI classification. Supported-signature leaks are checked separately by the metadata-backed boundary gate. Historical precompiled consumer
 checks and current-source consumer checks remain separate and active.
+
+## Source support and older sibling checks
+
+After publishing the six review artifacts, run the independent boundary and sibling tools:
+
+    python3 tools/check_dialogue_boundary.py --repository .evidence/maven --version 0.1.0-SNAPSHOT --evidence .evidence/supported-boundary
+    python3 tools/check_dialogue_siblings.py --repository .evidence/maven --version 0.1.0-SNAPSHOT --work-dir .evidence/sibling-matrix
+
+The boundary check requires matching clean compiler outputs and strict Kotlin metadata, with a separate positive Java-origin path. It checks source visibility, aliases, annotated/generic types, constructor/accessor visibility, actual compiler interop mappings and documentation. Source-public JvmSynthetic declarations remain checked. OptIn grants use authorization rather than a signature exclusion. The conservative JVM inventory retains its independent policy.
+
+The sibling check uses the pinned development source/artifact manifest in sibling-development/anchor.json. It reproduces exact source/build, old JAR/POM and probe-class byte pins. The original JDK remains provenance; active JDK 25 patches are accepted only when all byte pins reproduce exactly. Each JVM reuses the same old-compiled driver and verifies every loaded SDK class's origin and digest. Duplicate owners and an actually missing queue helper fail. Optional anchor-repository/probe-jar arguments reuse only digest-verified bytes.
+
+This first matrix substitutes explicit development JARs. It does not accept a released 2.0 baseline or enforce Maven/Gradle alignment. Helpers remain unsupported for applications; incompatible sibling changes first require separately tested alignment/refusal. Existing current-consumer and frozen application-binary gates remain active.

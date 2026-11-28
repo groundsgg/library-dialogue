@@ -1,5 +1,6 @@
 package gg.grounds.dialogue.core.runtime
 
+import gg.grounds.dialogue.core.InternalDialogueApi
 import gg.grounds.dialogue.core.internal.OwnedScope
 import gg.grounds.dialogue.core.internal.SerialCommandQueue
 import gg.grounds.dialogue.core.port.OwnedResource
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
+@OptIn(InternalDialogueApi::class)
 class OwnedScopeTest {
     @Test
     fun deferredCloseCannotExtendItsConfiguredBudget() {

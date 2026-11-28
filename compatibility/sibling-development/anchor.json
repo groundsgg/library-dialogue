@@ -1,0 +1,73 @@
+{
+  "modules": {
+    "dialogue-core": {
+      "coordinate": "gg.grounds:dialogue-core:0.1.0-SNAPSHOT",
+      "pomSha256": "526d50ec2ca40a152600928220bdddcb46bce0af197bc88c36a4ea547c14d770",
+      "sha256": "4017034eeda00ed8774b55ff5ba78fb30cccc1204cc82368b5a2c7fe611b86a7",
+      "version": "0.1.0-SNAPSHOT"
+    },
+    "dialogue-minestom": {
+      "coordinate": "gg.grounds:dialogue-minestom:0.1.0-SNAPSHOT",
+      "pomSha256": "f79538c50b86699ff3c799b0bed839afbd00be4836a2d82403beaa4e1a37d924",
+      "sha256": "3621d9431edd3b85863716a553d4394995b27567bed7517ac6c000374c8f84e0",
+      "version": "0.1.0-SNAPSHOT"
+    },
+    "dialogue-presentation": {
+      "coordinate": "gg.grounds:dialogue-presentation:0.1.0-SNAPSHOT",
+      "pomSha256": "230e09a481d545977781e8936b5e1c501333b7b6b58698c03c985d20b11b66e9",
+      "sha256": "e33ff9dca671d98326dea55288bdf31c8464e8ecb657c9cc408ccd81d0671c3e",
+      "version": "0.1.0-SNAPSHOT"
+    }
+  },
+  "probeClasses": {
+    "example/SiblingLinkageProbe$Agent.class": "5692e1210a150018bd30e9bc7472cdc8e1d3fd49f68aca27cad29c842adbe514",
+    "example/SiblingLinkageProbe$Clock$Scheduled.class": "8bc3c94a9f26385aa899f4527f1b36892e56d3f93f7d6a0b079bdca5789c53df",
+    "example/SiblingLinkageProbe$Clock.class": "e0a651dbeed484467e478091f5d85a50cbfd06706ee288a91353011aa434dcaf",
+    "example/SiblingLinkageProbe$NativeCase.class": "1c9a6eb209800656396d4521fc1943f1f813491fa224f091d6e2e0d42988d0a7",
+    "example/SiblingLinkageProbe$Surface$1.class": "680c9ffb2e7bfa871aba739101e37437b3020db72d5e02a325adf5d8e3b840f6",
+    "example/SiblingLinkageProbe$Surface.class": "db28430c3c84722f87e3e39fadf0c1e0e40fa97ca6f0ba666c1a40f71a3420a0",
+    "example/SiblingLinkageProbe.class": "f7e3a86e8cc47e610d379c59a57061e07e9bcd0414f27db3d2794e06b5d60794",
+    "example/SiblingNativePipeline$1.class": "72edd0c0323f20f95e9dcca75e83d4a1c3485257aad3556c440710a1de9fc5bc",
+    "example/SiblingNativePipeline$Wiring.class": "c60bbaf44ca1bf336d9d467d8cc8c0f408534089cab39ff7616fdacec4f5d22a",
+    "example/SiblingNativePipeline.class": "8d04aaedbd4635360f0108e8137d5667166c9a48b04d53d6b59a5f1c73eedf5a"
+  },
+  "probeJarSha256": "cbafbe26889b7e996b2221e00175ceb42f3f3f91b717a27cd296b0b80db07331",
+  "probeSources": {
+    "fixtures/sibling-linkage/build.gradle.kts": "cdc0ca62dd232f3bf5b527b4d2b837e9c27d9c616430747049895261a1e57e43",
+    "fixtures/sibling-linkage/gradle.lockfile": "1ecf762da86ea5b5580e5aa70f39ae43ec5c4ef86a58f9ef54b9ecbf9f334af0",
+    "fixtures/sibling-linkage/settings.gradle.kts": "83b0d3b1dca27edf03f30c7de6f6edafaf1550abc21f61404c429f9877bef70b",
+    "fixtures/sibling-linkage/src/main/java/example/SiblingLinkageProbe.java": "f3845ae12c2f8ae3abdd5be647d75ae2844b2bf8f51f2dc9cffccddbbd4e65fb",
+    "fixtures/sibling-linkage/src/main/java/example/SiblingNativePipeline.java": "ecc9fce866ccbdd8c08c4a513faa2c9995c53d84c3e6ebf3a5781602a3799d69"
+  },
+  "role": "development-pre-boundary-siblings-not-accepted-release",
+  "schemaVersion": 1,
+  "source": {
+    "buildInputs": {
+      "build.gradle.kts": "a00f7d82f9863354e651f143f3bd4da6b05d1eea1c38e717e5e89708c80a657f",
+      "dialogue-cli/gradle.lockfile": "778bc656e611718ae5d5a73edd65ac41398cd905d4e397f2f7a7536aacb1f412",
+      "dialogue-core/gradle.lockfile": "7af0e3f3facc3207a71e6daa666ebb89be205274ceb5ba96b96000cbd3731a69",
+      "dialogue-json/gradle.lockfile": "d3a973cc98aada97fd75d33f15852ab9b054cf776425e2eacbbf43a38edb0a63",
+      "dialogue-minestom/gradle.lockfile": "12bd6e21b30f537fd4e8b18360b478a415a872b809e08a5b0c913a1a7103cdb6",
+      "dialogue-presentation/gradle.lockfile": "7af0e3f3facc3207a71e6daa666ebb89be205274ceb5ba96b96000cbd3731a69",
+      "dialogue-testkit/gradle.lockfile": "7af0e3f3facc3207a71e6daa666ebb89be205274ceb5ba96b96000cbd3731a69",
+      "gradle.lockfile": "36b6090f115896c07fe0ff8897a7998b39caf0f691f7e9f803d4c10b46a39afd",
+      "gradle/wrapper/gradle-wrapper.jar": "55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c",
+      "gradle/wrapper/gradle-wrapper.properties": "88ee4c863c678c77e3c9ba41e4df2af36de90d7ef3515625d8c0659df4cd05f0",
+      "gradlew": "aed171fb114f82e6eaea4970a245a200e0582a7dcc8ec0891ca41b6e4a62b754",
+      "gradlew.bat": "fedad02c18e266ec094995a5751b7fe1eb6e74f66bf75db64fae2e50eb22c234",
+      "settings.gradle.kts": "dfc83f2a511396e1804fa910e0162e00db6b0c7831618904a69e3d3002bc42db"
+    },
+    "canonicalGitBuildInputs": {
+      "gradlew.bat": "9ca26d733ada3a45f27b2151288f54e75c9f95b287d1f82ef942ec5cc2d4f006"
+    },
+    "commit": "1cfb44f27733fbe107081e34603e78f7d4c390ae",
+    "gitArchivePrefix": "library-dialogue/",
+    "gitArchiveTarSha256": "19184ec49e4c668e1de3d68b637ad0f00c8349fb51359ccb94175779a2060185",
+    "gradleVersion": "9.5.1",
+    "gzipArchiveSha256": "c16b6b48edc946cf3ba3cf8f0f4acbd7db4e02b5a9e28e1276020d629644cfe7",
+    "jdkRuntime": "Temurin-25.0.2+10",
+    "kotlinCompiler": "2.4.0",
+    "tree": "5b71bbeda63ea3f91e4954689d68ec27f9fcae4c"
+  },
+  "targetMajor": 2
+}

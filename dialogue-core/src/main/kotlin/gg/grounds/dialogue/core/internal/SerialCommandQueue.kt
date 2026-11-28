@@ -1,11 +1,13 @@
 package gg.grounds.dialogue.core.internal
 
+import gg.grounds.dialogue.core.InternalDialogueApi
 import gg.grounds.dialogue.core.port.DialogueScheduler
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.function.Consumer
 
 /** Queue coordination never calls user code while holding a monitor. */
+@InternalDialogueApi
 class SerialCommandQueue(
     private val scheduler: DialogueScheduler,
     private val errors: Consumer<Throwable>,

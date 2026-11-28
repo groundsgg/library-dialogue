@@ -1,5 +1,6 @@
 package gg.grounds.dialogue.minestom.input
 
+import gg.grounds.dialogue.core.InternalDialogueApi
 import gg.grounds.dialogue.core.internal.OwnedScope
 import gg.grounds.dialogue.core.internal.PendingOperation
 import gg.grounds.dialogue.core.internal.SerialCommandQueue
@@ -48,6 +49,7 @@ import net.minestom.server.network.packet.server.play.HeldItemChangePacket
  * until close settles: a late catcher is still owned and must be released. After invalidation,
  * restoration is allowed only for the same online connection and owning instance.
  */
+@OptIn(InternalDialogueApi::class)
 class MinestomInputAdapter
 internal constructor(
     private val scope: MinestomConnectionScope,

@@ -1,5 +1,6 @@
 package gg.grounds.dialogue.minestom.render
 
+import gg.grounds.dialogue.core.InternalDialogueApi
 import gg.grounds.dialogue.core.internal.OwnedScope
 import gg.grounds.dialogue.core.internal.SerialCommandQueue
 import gg.grounds.dialogue.core.port.DialogueScheduler
@@ -232,6 +233,7 @@ internal constructor(
         }
     }
 
+    @OptIn(InternalDialogueApi::class)
     private inner class Handle(private val context: DialogueSurface.SurfaceContext) :
         DialogueSurface.SurfaceHandle {
         private val writes = ArrayList<CompletableFuture<Void>>()

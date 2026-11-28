@@ -1,5 +1,6 @@
 package gg.grounds.dialogue.presentation
 
+import gg.grounds.dialogue.core.InternalDialogueApi
 import gg.grounds.dialogue.core.internal.OwnedScope
 import gg.grounds.dialogue.core.internal.PendingOperation
 import gg.grounds.dialogue.core.internal.SerialCommandQueue
@@ -216,6 +217,7 @@ class DialoguePresenter : DialogueRenderer {
         return session.ready.minimalCompletionStage()
     }
 
+    @OptIn(InternalDialogueApi::class)
     private inner class SurfaceSession(private val request: DialogueRenderer.PresentationRequest) :
         DialogueRenderer.PresentationHandle, ChoiceViewport.Controller {
         var choiceCursor = ChoiceViewport.Cursor()

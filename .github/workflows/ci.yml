@@ -20,6 +20,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew check publishAllPublicationsToReviewRepository :dialogue-cli:distZip
       - run: python3 tools/verify_public_artifacts.py
+      - name: Check supported signatures and documentation
+        run: python3 tools/check_dialogue_boundary.py --repository .evidence/maven --version 0.1.0-SNAPSHOT --evidence .evidence/supported-boundary
+      - name: Verify compiled older siblings with newer Core and Presentation
+        run: python3 tools/check_dialogue_siblings.py --repository .evidence/maven --version 0.1.0-SNAPSHOT --work-dir .evidence/sibling-matrix
       - run: python3 tools/check_dialogue_major_candidate.py --check --repository .evidence/maven --version 0.1.0-SNAPSHOT
       - run: python3 -m unittest discover -s tools -p '*_test.py'
       - name: Verify fresh local Maven and ZIP consumers
