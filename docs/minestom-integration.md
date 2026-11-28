@@ -444,3 +444,11 @@ The ordinary `/dialogue` still opens the unchanged seven-answer content.
 Use the target variant to check unavailable-card clicks, blocked selected
 answers and panel backs, then verify normal front-side wheel confirmation.
 These are test fixtures, not a new library condition or content format.
+
+### Locale intent outcomes and startup decision
+
+The built-in native ticket retains the latest undispatched locale. A replaced locale observer receives `STALE`; dispatched locale observers retain Core's `UPDATED`, `STALE` or `ENDED` outcome. A locale observer completes at its own Core operation decision, independently of a later preference result. Preferences keep their latest-value reconciliation and cannot turn a stale locale into an update or erase an already-decided locale outcome. Startup still requires the whole requested correction/preferences batch to succeed. Pending and in-flight observers share the existing limit of 256 until settlement is decided, with capacity released before callbacks run.
+
+Requested locale correction gates native startup on its explicit corrected publication acknowledgement. A stale correction drains a newer queued locale; without one, startup follows rejection and cleanup. A stopped or failed correction cannot publish `Started`. After startup, a stale locale is an ordinary nonfatal caller result. Native output cancellation may win before Core processes a renderer error, so that ordering can return `ENDED`.
+
+The startup publication decision and intent/cancellation admission use the same ticket lock. Futures and callbacks are delivered outside it. An intent admitted after that decision is an active update even when public `Started` callback delivery has not run yet. Locale completion confirms an operation; same-locale selection and node progression may advance the snapshot before acknowledgement, and coalescing renderers may acknowledge a later corrected view.
