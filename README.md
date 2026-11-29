@@ -35,6 +35,21 @@ dependencies {
 
 Anonymous Maven access is unavailable at this endpoint (HTTP 401 in the 2026-11-26 onboarding check). The [source quickstart](docs/quickstart.md#run-from-source-without-credentials) needs no Grounds or GitHub credentials and publishes a separate local review snapshot.
 
+### Planned anonymous retained releases
+
+The retained Maven destination is planned at
+`https://groundsgg.github.io/library-dialogue/maven/`. It remains **unqualified**:
+this source change does not establish a deployed site or an anonymously available
+release. The authenticated `1.8.0` instructions above remain the current released
+setup; local `0.1.0-SNAPSHOT` outputs are separate review artifacts.
+
+After activation is actually verified, select a release matching its exact tag
+and source checkout. The same Pages tree will retain all six Maven artifacts,
+source and documentation JARs, and the matching CLI ZIP and filename-bearing
+checksum. The [contributor verification instructions](CONTRIBUTING.md#planned-pages-publication)
+explain the final anonymous gate. JDK 25 and an explicitly matched public
+Minestom runtime remain prerequisites for the corresponding consumers.
+
 ## Minimal Kotlin authoring
 
 ```kotlin

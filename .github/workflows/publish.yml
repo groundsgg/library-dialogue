@@ -1,16 +1,27 @@
+---
 name: Publish Release Packages
 on:
   push:
-    tags: ['v*']
+    tags: ["v*"]
 permissions:
   contents: read
+# GitHub supports queue=max; Actionlint v1.7.12 lacks only this key.
+# tools/publish_dialogue_pages.py check-workflow gates this exact block before
+# the local Actionlint compatibility copy removes only queue=max.
+# https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency
+concurrency:
+  group: dialogue-public-release-pipeline
+  cancel-in-progress: false
+  queue: max
 jobs:
   publish:
+    if: github.repository == 'groundsgg/library-dialogue'
     uses: groundsgg/.github/.github/workflows/gradle-publish.yml@main
     permissions:
       contents: read
       packages: write
   cli-assets:
+    if: github.repository == 'groundsgg/library-dialogue'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -21,22 +32,35 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: "25"
       - uses: gradle/actions/setup-gradle@v6
       - name: Build the tagged CLI version and upload release assets
         shell: bash
         run: |
           version="${GITHUB_REF_NAME#v}"
           ./gradlew :dialogue-cli:distZip -PversionOverride="$version"
-          python3 tools/check_cli_distribution.py --zip "dialogue-cli/build/distributions/dialogue-cli-${version}.zip" --version "$version" --author-root examples/headless-dialogue/src/main/resources
+          cli_zip="dialogue-cli-${version}.zip"
+          distribution="dialogue-cli/build/distributions"
+          python3 tools/check_cli_distribution.py \
+            --zip "$distribution/$cli_zip" \
+            --version "$version" \
+            --author-root examples/headless-dialogue/src/main/resources
           cd dialogue-cli/build/distributions
-          sha256sum "dialogue-cli-${version}.zip" > "dialogue-cli-${version}.zip.sha256"
+          sha256sum "$cli_zip" > "$cli_zip.sha256"
           for attempt in 1 2 3 4 5 6; do
-            if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then break; fi
+            if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+              break
+            fi
             if [ "$attempt" = 6 ]; then exit 1; fi
             sleep 5
           done
-          gh release upload "$GITHUB_REF_NAME" "dialogue-cli-${version}.zip" "dialogue-cli-${version}.zip.sha256" --clobber
+          cd "$GITHUB_WORKSPACE"
+          python3 tools/publish_dialogue_pages.py cli-assets \
+            --version "$version" --tag "$GITHUB_REF_NAME" \
+            --cli-zip \
+            "dialogue-cli/build/distributions/dialogue-cli-${version}.zip" \
+            --cli-checksum \
+            "dialogue-cli/build/distributions/dialogue-cli-${version}.zip.sha256"
   verify-published-consumers:
     needs: [publish, cli-assets]
     runs-on: ubuntu-24.04
@@ -52,16 +76,25 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: "25"
       - uses: gradle/actions/setup-gradle@v6
       - name: Download and verify the actual release through fresh consumers
         shell: bash
         run: |
           version="${GITHUB_REF_NAME#v}"
           mkdir -p .evidence/release
-          gh release download "$GITHUB_REF_NAME" --pattern "dialogue-cli-${version}.zip" --pattern "dialogue-cli-${version}.zip.sha256" --dir .evidence/release
-          (cd .evidence/release && sha256sum -c "dialogue-cli-${version}.zip.sha256")
-          python3 tools/verify_dialogue_release.py --repository https://maven.pkg.github.com/groundsgg/library-dialogue --version "$version" --cli-zip ".evidence/release/dialogue-cli-${version}.zip" --work-dir .evidence/remote-consumers
+          gh release download "$GITHUB_REF_NAME" \
+            --pattern "dialogue-cli-${version}.zip" \
+            --pattern "dialogue-cli-${version}.zip.sha256" \
+            --dir .evidence/release
+          (cd .evidence/release && \
+            sha256sum -c "dialogue-cli-${version}.zip.sha256")
+          python3 tools/verify_dialogue_release.py \
+            --repository \
+            https://maven.pkg.github.com/groundsgg/library-dialogue \
+            --version "$version" \
+            --cli-zip ".evidence/release/dialogue-cli-${version}.zip" \
+            --work-dir .evidence/remote-consumers
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -69,3 +102,157 @@ jobs:
           path: |
             .evidence/remote-consumers/*.log
             .evidence/remote-consumers/*.json
+
+  prepare-pages:
+    needs: [publish, cli-assets]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: read
+    outputs:
+      site-path: ${{ steps.persistence.outputs.site-path }}
+      source-commit: ${{ steps.persistence.outputs.source-commit }}
+      persistence-commit: ${{ steps.persistence.outputs.persistence-commit }}
+      tree-sha256: ${{ steps.persistence.outputs.tree-sha256 }}
+      artifact-id: ${{ steps.pages-artifact.outputs.artifact_id }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ github.token }}
+      GITHUB_ACTOR: ${{ github.actor }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: Import exact publications and append the latest public tree
+        id: persistence
+        shell: bash
+        run: |
+          python3 tools/publish_dialogue_pages.py prepare \
+            --version "${GITHUB_REF_NAME#v}" --tag "$GITHUB_REF_NAME" \
+            --source-commit "$(git rev-parse HEAD)" \
+            --source-repository "$GITHUB_WORKSPACE" \
+            --publisher "$GITHUB_ACTOR" --run-id "$GITHUB_RUN_ID" \
+            --run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --work-dir "$RUNNER_TEMP/dialogue-publisher"
+      - name: Upload the complete validated retained site
+        id: pages-artifact
+        # actions/upload-pages-artifact v5.0.0; official immutable commit.
+        uses: >-
+          actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
+        with:
+          path: ${{ steps.persistence.outputs.site-path }}
+          include-hidden-files: true
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: dialogue-publisher-evidence
+          path: |
+            ${{ runner.temp }}/dialogue-publisher/**/*.json
+            ${{ runner.temp }}/dialogue-publisher/**/*.log
+
+  deploy-pages:
+    needs: prepare-pages
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page-url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure the existing Pages site without enabling it
+        # actions/configure-pages v6.0.0; administrative enablement is separate.
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d
+        with:
+          enablement: false
+      - name: Deploy the exact retained artifact
+        id: deployment
+        # actions/deploy-pages v5.0.1; deployment_id is not an action output.
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+      - name: Record the completed deployment step and exact input identity
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          SOURCE_COMMIT: ${{ needs.prepare-pages.outputs.source-commit }}
+          PERSISTENCE_COMMIT: >-
+            ${{ needs.prepare-pages.outputs.persistence-commit }}
+          TREE_SHA256: ${{ needs.prepare-pages.outputs.tree-sha256 }}
+          PAGES_ARTIFACT_ID: ${{ needs.prepare-pages.outputs.artifact-id }}
+        shell: bash
+        run: |
+          python3 - <<'PYTHON'
+          import json, os
+          from pathlib import Path
+          names = ('PAGE_URL', 'SOURCE_COMMIT', 'PERSISTENCE_COMMIT',
+                   'TREE_SHA256', 'PAGES_ARTIFACT_ID', 'GITHUB_RUN_ID',
+                   'GITHUB_RUN_ATTEMPT', 'GITHUB_JOB', 'GITHUB_REPOSITORY')
+          receipt = {name: os.environ[name] for name in names}
+          receipt.update(environment='github-pages', deploymentStep='success')
+          Path('deployment-step.json').write_text(
+              json.dumps(receipt, indent=2) + '\n')
+          PYTHON
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: dialogue-deployment-step-evidence
+          path: deployment-step.json
+
+  verify-anonymous-consumers:
+    needs: [prepare-pages, deploy-pages]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare-pages.outputs.source-commit }}
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: Verify the deployment through credential-absent cold consumers
+        env:
+          SOURCE_COMMIT: ${{ needs.prepare-pages.outputs.source-commit }}
+          PERSISTENCE_COMMIT: >-
+            ${{ needs.prepare-pages.outputs.persistence-commit }}
+          TREE_SHA256: ${{ needs.prepare-pages.outputs.tree-sha256 }}
+          PAGES_ARTIFACT_ID: ${{ needs.prepare-pages.outputs.artifact-id }}
+          PAGE_URL: ${{ needs.deploy-pages.outputs.page-url }}
+        shell: bash
+        run: |
+          python3 - <<'PYTHON'
+          import json, os
+          from pathlib import Path
+          names = ('PAGE_URL', 'SOURCE_COMMIT', 'PERSISTENCE_COMMIT',
+                   'TREE_SHA256', 'PAGES_ARTIFACT_ID', 'GITHUB_RUN_ID',
+                   'GITHUB_RUN_ATTEMPT', 'GITHUB_JOB', 'GITHUB_REPOSITORY')
+          Path(os.environ['RUNNER_TEMP'], 'anonymous-deployment-inputs.json') \
+              .write_text(json.dumps({n: os.environ[n] for n in names},
+                                     indent=2) + '\n')
+          PYTHON
+          python3 tools/publish_dialogue_pages.py await-pages \
+            --version "${GITHUB_REF_NAME#v}" \
+            --source-commit "$SOURCE_COMMIT" \
+            --work-dir "$RUNNER_TEMP/dialogue-propagation"
+          python3 tools/verify_dialogue_release.py \
+            --repository https://groundsgg.github.io/library-dialogue/maven/ \
+            --version "${GITHUB_REF_NAME#v}" --fetch-cli \
+            --source-commit "$SOURCE_COMMIT" \
+            --work-dir "$RUNNER_TEMP/dialogue-anonymous"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: dialogue-anonymous-consumer-evidence
+          path: |
+            ${{ runner.temp }}/dialogue-anonymous/**/*.log
+            ${{ runner.temp }}/dialogue-anonymous/**/*.json
+            ${{ runner.temp }}/dialogue-propagation/**/*.json
+            ${{ runner.temp }}/anonymous-deployment-inputs.json

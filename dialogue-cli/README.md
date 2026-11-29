@@ -9,3 +9,28 @@ Exit0 means valid (warnings allowed), 1 invalid content, 2 usage/input/execution
 Limits: 1MiB/definition, 4MiB/language, 1024 definitions,64 languages,16MiB overall,10,000 discovered entries and depth32. It rejects symlinks, special files and recognized concurrent file changes. Its bounded snapshot is not an atomic map-publication proof on a hostile filesystem.
 
 For maintainers, `tools/check_cli_distribution.py --zip <zip> --version <version> --author-root examples/headless-dialogue/src/main/resources` extracts and launches the actual Unix/Windows distribution in a temporary directory. It checks version, valid/invalid process exits and JAR CodeSource origins. Add `--work-dir <empty-directory>` to retain the extracted evidence for subsequent origin hashing.
+
+## Planned anonymous release download
+
+The retained repository at
+`https://groundsgg.github.io/library-dialogue/maven/` is planned and **unqualified**.
+This source change does not establish a deployed ZIP or a released 2.0 version.
+Select an actual version matching the released source only after activation has
+been verified. Existing GitHub release ZIPs and their original checksums remain
+the authenticated publisher's authoritative inputs.
+
+After activation, the same verified release will provide these anonymous paths:
+
+```text
+maven/gg/grounds/dialogue-cli/<version>/dialogue-cli-<version>.zip
+maven/gg/grounds/dialogue-cli/<version>/dialogue-cli-<version>.zip.sha256
+```
+
+The checksum retains its filename-bearing `sha256sum` bytes. Download both files
+into one directory and run `sha256sum -c dialogue-cli-<version>.zip.sha256` before
+unpacking. The ZIP's Core, JSON and CLI JARs must match the same-version Maven
+publication. The [complete anonymous verifier](../CONTRIBUTING.md#planned-pages-publication)
+fetches both from the fixed Pages destination and checks exact source/tag/version
+identity, all six Maven modules, cold consumers and the actual launchers. A local
+CLI smoke marker alone does not qualify public release availability. JDK 25
+remains required to run the unpacked CLI.

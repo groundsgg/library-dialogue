@@ -31,7 +31,25 @@ dependencies {
 }
 ```
 
-Independent fixtures in this checkout follow the local candidate's Kotlin property and native source contracts. To test released `1.8.0`, use the fixtures from its matching released source checkout and select that version and the authenticated repository. Both fixtures accept `github.user` / `github.token` Gradle properties or `GITHUB_ACTOR` / `GITHUB_TOKEN` environment variables. Do not commit secrets. Authenticated remote-release qualification is separate from the credential-free local commands above; anonymous requests cannot verify publication contents.
+Independent fixtures in this checkout follow the local candidate's Kotlin property and native source contracts. To test released `1.8.0`, use the fixtures from its matching released source checkout and select that version and the authenticated repository. Both fixtures accept `github.user` / `github.token` Gradle properties or `GITHUB_ACTOR` / `GITHUB_TOKEN` environment variables. Do not commit secrets. Authenticated remote-release qualification is separate from the credential-free local commands above; anonymous requests to the GitHub Packages endpoint cannot verify publication contents.
+
+### Planned anonymous release setup
+
+`https://groundsgg.github.io/library-dialogue/maven/` is the planned retained
+repository. It is **unqualified** until real activation and cold anonymous
+verification succeed; this source branch does not establish an available 2.0
+release. Continue using the authenticated released setup or the explicit local
+review flow above according to the selected source/version.
+
+After activation, configure this fixed repository without a credentials block,
+keep Maven Central for public dependencies, and select only an actually verified
+release matching your checkout. The repository retains all six same-version
+modules and their source/documentation JARs. Use the exact
+[anonymous verification command](../CONTRIBUTING.md#planned-pages-publication)
+with `--fetch-cli` and the verified release source SHA. Its CLI ZIP and raw
+filename-bearing checksum belong to the same release; local snapshots cannot
+substitute for them. JDK 25 and the explicitly matched public Minestom runtime
+remain required.
 
 ## Java authoring
 

@@ -19,6 +19,10 @@ jobs:
           distribution: temurin
           java-version: "25"
       - uses: gradle/actions/setup-gradle@v6
+      - name: Check retained-release publisher contracts without publication
+        run: >-
+          python3 -m unittest discover -s tools
+          -p publish_dialogue_pages_test.py
       - run: >-
           ./gradlew check publishAllPublicationsToReviewRepository
           :dialogue-cli:distZip
