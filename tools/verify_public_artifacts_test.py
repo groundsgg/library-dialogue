@@ -1,14 +1,41 @@
 import pathlib
+import hashlib
+import json
 import shutil
 import subprocess
 import sys
 import tempfile
+import struct
+import zipfile
 import unittest
 import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 TOOL = ROOT / 'tools/verify_public_artifacts.py'
 REPO = ROOT / '.evidence/maven'
+
+
+def copy_current_publications(target):
+    # Capture Gradle's real publication, including timestamped Review snapshots.
+    # Keep one selected set rather than every historical Review build.
+    for directory in (REPO / 'gg/grounds').iterdir():
+        source = directory / '0.1.0-SNAPSHOT'
+        if not source.is_dir():
+            continue
+        destination = target / source.relative_to(REPO)
+        destination.mkdir(parents=True)
+        shutil.copy2(source / 'maven-metadata.xml', destination)
+        metadata = ET.parse(source / 'maven-metadata.xml').getroot()
+        for entry in metadata.findall('./versioning/snapshotVersions/snapshotVersion'):
+            extension = entry.findtext('extension')
+            classifier = entry.findtext('classifier', '')
+            if extension not in ('pom', 'jar', 'module'):
+                continue
+            name = directory.name + '-' + entry.findtext('value')
+            if classifier:
+                name += '-' + classifier
+            name += '.' + extension
+            shutil.copy2(source / name, destination)
 
 class PublicationGateTest(unittest.TestCase):
     def test_real_public_artifacts_pass(self):
@@ -19,7 +46,7 @@ class PublicationGateTest(unittest.TestCase):
     def test_forbidden_dependency_in_an_actual_pom_fails(self):
         with tempfile.TemporaryDirectory() as directory:
             target = pathlib.Path(directory) / 'maven'
-            shutil.copytree(REPO, target)
+            copy_current_publications(target)
             for pom in (target / 'gg/grounds/dialogue-core/0.1.0-SNAPSHOT').glob('*.pom'):
                 tree = ET.parse(pom)
                 ns = '{http://maven.apache.org/POM/4.0.0}'
@@ -42,7 +69,7 @@ class PublicationGateTest(unittest.TestCase):
         for group, module in [('gg.grounds','scene-minestom'),('gg.grounds','npc-minestom'),('gg.grounds','grounds-runtime'),('local','system-path')]:
             with self.subTest(module=module), tempfile.TemporaryDirectory() as directory:
                 target = pathlib.Path(directory) / 'maven'
-                shutil.copytree(REPO, target)
+                copy_current_publications(target)
                 for pom in (target / 'gg/grounds/dialogue-minestom/0.1.0-SNAPSHOT').glob('*.pom'):
                     tree = ET.parse(pom)
                     ns = '{http://maven.apache.org/POM/4.0.0}'
@@ -60,9 +87,6 @@ class PublicationGateTest(unittest.TestCase):
                 self.assertNotEqual(0, result.returncode, 'Adapter publication was ignored: '+module)
                 self.assertRegex(result.stdout+result.stderr, 'POM_DEPENDENCIES|NONPORTABLE_PUBLICATION')
 
-if __name__ == '__main__':
-    unittest.main()
-
 class ToolingPublicationGateTest(unittest.TestCase):
     def test_allSixPublicationsAreChecked(self):
         result=subprocess.run([sys.executable,str(TOOL)],cwd=ROOT,capture_output=True,text=True)
@@ -72,7 +96,7 @@ class ToolingPublicationGateTest(unittest.TestCase):
     def test_forbiddenPlatformDependencyRejectsNewModules(self):
         for module in ('dialogue-testkit','dialogue-cli'):
             with self.subTest(module=module),tempfile.TemporaryDirectory() as directory:
-                target=pathlib.Path(directory)/'maven';shutil.copytree(REPO,target)
+                target=pathlib.Path(directory)/'maven';copy_current_publications(target)
                 for pom in (target/'gg/grounds'/module/'0.1.0-SNAPSHOT').glob('*.pom'):
                     tree=ET.parse(pom);ns='{http://maven.apache.org/POM/4.0.0}'
                     dep=ET.SubElement(tree.getroot().find(ns+'dependencies'),ns+'dependency')
@@ -84,8 +108,178 @@ class ToolingPublicationGateTest(unittest.TestCase):
     def test_missingToolingSourcesOrJavadocsRejects(self):
         for module,classifier in [('dialogue-cli','sources'),('dialogue-testkit','javadoc')]:
             with self.subTest(module=module),tempfile.TemporaryDirectory() as directory:
-                target=pathlib.Path(directory)/'maven';shutil.copytree(REPO,target)
+                target=pathlib.Path(directory)/'maven';copy_current_publications(target)
                 for jar in (target/'gg/grounds'/module/'0.1.0-SNAPSHOT').glob('*-'+classifier+'.jar'):jar.unlink()
                 result=subprocess.run([sys.executable,str(TOOL),'--repository',str(target)],cwd=ROOT,capture_output=True,text=True)
                 self.assertNotEqual(0,result.returncode)
                 self.assertIn('ARTIFACT_MISSING',result.stdout+result.stderr)
+
+
+class CompletePublicationContractTest(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.repository = pathlib.Path(self.temporary.name) / 'maven'
+        copy_current_publications(self.repository)
+
+    def selected(self, module, suffix):
+        candidates = (self.repository / 'gg/grounds' / module / '0.1.0-SNAPSHOT').glob('*' + suffix)
+        return next(p for p in candidates if suffix != '.jar'
+                    or not p.name.endswith(('-sources.jar', '-javadoc.jar')))
+
+    def run_gate(self):
+        return subprocess.run([sys.executable, str(TOOL), '--repository', str(self.repository)],
+                              cwd=ROOT, capture_output=True, text=True)
+
+    def reject(self, code):
+        result = self.run_gate()
+        self.assertNotEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn(code, result.stdout + result.stderr)
+        self.assertNotIn('Traceback', result.stderr)
+
+    def mutate_metadata(self, change, module='dialogue-core'):
+        path = self.selected(module, '.module')
+        metadata = json.loads(path.read_text())
+        change(metadata)
+        path.write_text(json.dumps(metadata))
+
+    def test_manifest_hashes_all_thirty_primary_files_with_portable_paths(self):
+        result = self.run_gate()
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        manifest = json.loads((self.repository.parent / 'public-artifacts.json').read_text())
+        self.assertEqual(30, len(manifest['files']))
+        for relative, record in manifest['files'].items():
+            self.assertFalse(pathlib.PurePosixPath(relative).is_absolute())
+            self.assertNotIn('..', pathlib.PurePosixPath(relative).parts)
+            payload = (self.repository / relative).read_bytes()
+            self.assertEqual(len(payload), record['size'])
+            self.assertEqual(hashlib.sha256(payload).hexdigest(), record['sha256'])
+            self.assertEqual(hashlib.sha512(payload).hexdigest(), record['sha512'])
+        for module, record in manifest['modules'].items():
+            self.assertEqual(record['sha256'], manifest['files'][record['jar']]['sha256'])
+        self.assertNotIn(str(self.repository), json.dumps(manifest))
+
+    def test_every_primary_file_is_required_for_each_module(self):
+        for module in ('dialogue-core', 'dialogue-json', 'dialogue-presentation',
+                       'dialogue-minestom', 'dialogue-testkit', 'dialogue-cli'):
+            for suffix in ('.pom', '.jar', '-sources.jar', '-javadoc.jar', '.module'):
+                with self.subTest(module=module, suffix=suffix):
+                    path = self.selected(module, suffix)
+                    original = path.read_bytes()
+                    path.unlink()
+                    try:
+                        self.reject('ARTIFACT_MISSING')
+                    finally:
+                        path.write_bytes(original)
+
+    def test_pom_coordinates_and_internal_versions_must_match(self):
+        path = self.selected('dialogue-json', '.pom')
+        original = path.read_bytes()
+        ns = '{http://maven.apache.org/POM/4.0.0}'
+        for xpath, value, code in ((ns+'groupId', 'foreign.group', 'POM_COORDINATES'),
+                                   (ns+'artifactId', 'dialogue-core', 'POM_COORDINATES'),
+                                   (ns+'version', '9.9.9', 'POM_VERSION'),
+                                   (ns+'dependencies/'+ns+'dependency/'+ns+'version', '9.9.9', 'DEPENDENCY_VERSION')):
+            with self.subTest(xpath=xpath):
+                tree = ET.fromstring(original)
+                if 'dependencies' in xpath:
+                    dependency = next(d for d in tree.findall(ns+'dependencies/'+ns+'dependency')
+                                      if d.findtext(ns+'groupId') == 'gg.grounds')
+                    dependency.find(ns+'version').text = value
+                else:
+                    tree.find(xpath).text = value
+                path.write_bytes(ET.tostring(tree))
+                self.reject(code)
+        path.write_bytes(original)
+
+    def test_metadata_component_must_match_pom(self):
+        for key, value in (('group', 'foreign.group'), ('module', 'dialogue-json'), ('version', '9.9.9')):
+            with self.subTest(key=key):
+                self.mutate_metadata(lambda m: m['component'].__setitem__(key, value))
+                self.reject('MODULE_COORDINATES')
+                self.mutate_metadata(lambda m: m['component'].__setitem__(key, {'group':'gg.grounds', 'module':'dialogue-core', 'version':'0.1.0-SNAPSHOT'}[key]))
+
+    def test_metadata_internal_dependency_version_must_match(self):
+        def change(metadata):
+            dependency = next(d for d in metadata['variants'][0]['dependencies'] if d['group'] == 'gg.grounds')
+            dependency['version']['requires'] = '9.9.9'
+        self.mutate_metadata(change, 'dialogue-json')
+        self.reject('DEPENDENCY_VERSION')
+
+    def test_jar_modified_after_metadata_generation_is_rejected(self):
+        jar = next(p for p in self.selected('dialogue-core', '.module').parent.glob('*.jar')
+                   if not p.name.endswith(('-sources.jar', '-javadoc.jar')))
+        payload = bytearray(jar.read_bytes()); payload[-1] ^= 1; jar.write_bytes(payload)
+        self.reject('MODULE_FILE_HASH')
+
+    def test_metadata_rejects_nonportable_references(self):
+        for reference in ('https://foreign.invalid/a.jar', '/tmp/a.jar', '../a.jar',
+                          'nested/../../a.jar', 'file:a.jar', 'C:\\a.jar',
+                          '%2e%2e/a.jar', 'a.jar?download=1', 'a.jar#part', '//foreign/a.jar',
+                          './a.jar', 'a\\b.jar', 'a\x00.jar'):
+            with self.subTest(reference=repr(reference)):
+                self.mutate_metadata(lambda m: m['variants'][0]['files'][0].__setitem__('url', reference))
+                self.reject('MODULE_FILE_PATH')
+
+    def test_metadata_requires_all_variants_and_their_files(self):
+        original = self.selected('dialogue-core', '.module').read_bytes()
+        mutations = (lambda m: m.__setitem__('variants', []),
+                     lambda m: m['variants'].pop(),
+                     lambda m: m['variants'][0].__setitem__('files', []),
+                     lambda m: m['variants'][0].__setitem__('available-at', {'url': 'https://foreign.invalid/m.module'}))
+        for change in mutations:
+            self.selected('dialogue-core', '.module').write_bytes(original)
+            self.mutate_metadata(change)
+            self.reject('MODULE_VARIANTS')
+
+    def test_metadata_sizes_and_each_recorded_hash_are_checked(self):
+        original = self.selected('dialogue-core', '.module').read_bytes()
+        for key, value, code in (('size', -1, 'MODULE_FILE_SIZE'), ('size', True, 'MODULE_FILE_SIZE'),
+                                 ('sha256', '0'*64, 'MODULE_FILE_HASH'), ('sha512', '0'*128, 'MODULE_FILE_HASH'),
+                                 ('sha1', '0'*40, 'MODULE_FILE_HASH'), ('md5', '0'*32, 'MODULE_FILE_HASH')):
+            with self.subTest(key=key, value=value):
+                self.selected('dialogue-core', '.module').write_bytes(original)
+                self.mutate_metadata(lambda m: m['variants'][0]['files'][0].__setitem__(key, value))
+                self.reject(code)
+
+    def test_malformed_metadata_is_a_clean_gate_failure(self):
+        path = self.selected('dialogue-core', '.module')
+        for payload in ('{', '[]', '{"formatVersion":"1.1","component":null}', '{"formatVersion":"1.1","component":{}}'):
+            with self.subTest(payload=payload):
+                path.write_text(payload)
+                result = self.run_gate()
+                self.assertNotEqual(0, result.returncode)
+                self.assertNotIn('Traceback', result.stderr)
+
+    def test_source_and_dokka_archive_integrity_is_checked_beyond_metadata_hashes(self):
+        for suffix, variant_index in (('-sources.jar', 2), ('-javadoc.jar', 3)):
+            path = self.selected('dialogue-core', suffix)
+            original = path.read_bytes()
+            original_metadata = self.selected('dialogue-core', '.module').read_bytes()
+            # Keep ZIP structure and the publication hashes valid, but invalidate
+            # one member's CRC in the central directory of the real archive.
+            damaged = bytearray(original)
+            offset = damaged.index(b'PK\x01\x02')
+            damaged[offset + 16] ^= 1
+            deflate_damaged = bytearray(original)
+            with zipfile.ZipFile(path) as archive:
+                member = next(info for info in archive.infolist() if info.compress_type == zipfile.ZIP_DEFLATED and info.file_size > 0)
+                name_length, extra_length = struct.unpack_from('<HH', original, member.header_offset + 26)
+                data_start = member.header_offset + 30 + name_length + extra_length
+                deflate_damaged[data_start] = 7  # Reserved DEFLATE block type.
+            for payload in (b'not a zip archive', bytes(damaged), bytes(deflate_damaged)):
+                with self.subTest(suffix=suffix, valid_zip_header=payload.startswith(b'PK')):
+                    path.write_bytes(payload)
+                    def change(metadata):
+                        file = metadata['variants'][variant_index]['files'][0]
+                        file['size'] = len(payload)
+                        for algorithm in ('md5', 'sha1', 'sha256', 'sha512'):
+                            file[algorithm] = hashlib.new(algorithm, payload).hexdigest()
+                    self.mutate_metadata(change)
+                    self.reject('ARCHIVE_INVALID')
+            path.write_bytes(original)
+            self.selected('dialogue-core', '.module').write_bytes(original_metadata)
+
+
+if __name__ == '__main__':
+    unittest.main()

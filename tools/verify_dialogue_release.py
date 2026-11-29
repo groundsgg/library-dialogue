@@ -49,7 +49,7 @@ def download_artifacts(version,mirror):
     opener=build_opener(OriginScopedRedirectHandler())
     for module in MODULES:
         folder=mirror/'gg/grounds'/module/version;folder.mkdir(parents=True)
-        for suffix in ('.pom','.jar','-sources.jar','-javadoc.jar'):
+        for suffix in ('.pom','.jar','-sources.jar','-javadoc.jar','.module'):
             filename=module+'-'+version+suffix;url=REGISTRY+'/gg/grounds/'+module+'/'+version+'/'+filename
             for attempt in range(3):
                 try:

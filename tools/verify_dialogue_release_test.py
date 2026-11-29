@@ -81,10 +81,11 @@ class RedirectCredentialRegressions(unittest.TestCase):
   try:
    with tempfile.TemporaryDirectory() as temporary,patch.object(verifier,'REGISTRY','http://127.0.0.1:'+str(source.server_port)),patch.dict(os.environ,{'GITHUB_ACTOR':'dummy-user','GITHUB_TOKEN':'DUMMY-ONLY'}):
     verifier.download_artifacts('1.0.0',Path(temporary)/'cross')
-    self.assertEqual([None]*24,received)
+    self.assertEqual(6,len(list((Path(temporary)/'cross').rglob('*.module'))))
+    self.assertEqual([None]*30,received)
     received.clear();mode[0]='relative';verifier.download_artifacts('1.0.0',Path(temporary)/'same')
     expected='Basic '+base64.b64encode(b'dummy-user:DUMMY-ONLY').decode()
-    self.assertEqual([expected]*24,received);self.assertEqual([expected]*48,source_auth)
+    self.assertEqual([expected]*30,received);self.assertEqual([expected]*60,source_auth)
   finally:
    for server in (source,target):server.shutdown();server.server_close()
    for thread in threads:thread.join(timeout=5)
