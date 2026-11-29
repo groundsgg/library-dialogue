@@ -182,14 +182,16 @@ def check_module_metadata(path, module, version, files, pom_versions, compile_de
 
 def public_api_lines(output):
     # Verbose javap exposes JVM member flags so synthetic compiler bridges do not
-    # count as Java-callable API. Keep checking every visible non-synthetic type.
-    declaration = re.compile(r'^(?:public|protected) (?:[\w-]+ )*(?:class|interface|enum|record) ')
+    # count as Java-callable API. Reserved implementation packages are not supported API.
+    declaration = re.compile(r'^(?:public|protected) (?:[\w-]+ )*(?:class|interface|enum|record) ([\w.$]+)')
     member = re.compile(r'(?m)^  (?:public|protected) [^\n]+;\n'
                         r'    descriptor: [^\n]+\n    flags: [^\n]+')
     enum_entries = re.compile(r'  public static kotlin\.enums\.EnumEntries<[\w.$]+> getEntries\(\);')
     for block in output.split('Classfile '):
         header = next((line for line in block.splitlines() if declaration.match(line)), None)
         if header is None:
+            continue
+        if 'internal' in declaration.match(header).group(1).split('.')[:-1]:
             continue
         yield header
         for entry in member.finditer(block):
