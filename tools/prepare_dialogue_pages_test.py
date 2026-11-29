@@ -858,6 +858,62 @@ class ReviewedProductionBoundaryTest(unittest.TestCase):
         result, _, error, _ = self.run_command(self.arguments())
         self.assertEqual(0, result, error)
 
+    def test_retained_receipt_does_not_skip_site_rollback(self):
+        original_cleanup = tempfile.TemporaryDirectory.cleanup
+        original_rename = pages.commit_site_no_replace
+        for cleanup, retain_site in (('evidence', False), ('prepare', False), ('prepare', True)):
+            with self.subTest(cleanup=cleanup, retain_site=retain_site):
+                product_root = self.root / f'{cleanup}-{retain_site}'
+                output, evidence = product_root / 'out', product_root / 'receipt.json'
+                args = self.arguments(output, evidence)
+                receipt_bytes = b'OFFLINE foreign receipt'
+                site_bytes = b'OFFLINE foreign site'
+                injected = False
+
+                def replace_products_and_fail_cleanup(directory):
+                    nonlocal injected
+                    if not injected and Path(directory.name).name.startswith(f'.dialogue-pages-{cleanup}-'):
+                        self.assertTrue(output.is_dir())
+                        self.assertTrue(evidence.is_file())
+                        evidence.rename(product_root / 'original-receipt')
+                        evidence.write_bytes(receipt_bytes)
+                        if retain_site:
+                            output.rename(product_root / 'original-site')
+                            output.mkdir()
+                            (output / 'foreign.txt').write_bytes(site_bytes)
+                        original_cleanup(directory)
+                        injected = True
+                        raise OSError('OFFLINE injected temporary cleanup failure')
+                    return original_cleanup(directory)
+
+                def fail_restoration(source, destination):
+                    if source.name == 'claimed' and destination in (evidence, output):
+                        raise OSError('OFFLINE injected restoration failure')
+                    return original_rename(source, destination)
+
+                with patch.object(tempfile.TemporaryDirectory, 'cleanup', replace_products_and_fail_cleanup), \
+                        patch.object(pages, 'commit_site_no_replace', side_effect=fail_restoration):
+                    result, _, error, _ = self.run_command(args)
+
+                self.assertTrue(injected)
+                self.assertEqual(1, result)
+                self.assertFalse(evidence.exists())
+                site_removed = not output.exists()
+                retained = list(product_root.glob('.dialogue-pages-rollback-*/claimed'))
+                self.assertEqual(2 if retain_site else 1, len(retained), (retained, error))
+                self.assertEqual(len(retained), error.count('ROLLBACK_RETAINED:'), error)
+                for claim in retained:
+                    self.assertIn(f'ROLLBACK_RETAINED: {claim}', error)
+                    if claim.is_dir():
+                        self.assertEqual(site_bytes, (claim / 'foreign.txt').read_bytes())
+                    else:
+                        self.assertEqual(receipt_bytes, claim.read_bytes())
+
+                retry_result, _, retry_error, _ = self.run_command(args)
+                self.assertEqual((True, 0), (site_removed, retry_result), retry_error)
+                self.assertTrue(output.is_dir())
+                self.assertTrue(evidence.is_file())
+
     def test_foreign_claim_is_restored_without_replacing_a_new_public_occupant(self):
         for directory in (False, True):
             with self.subTest(directory=directory):

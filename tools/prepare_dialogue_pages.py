@@ -674,6 +674,24 @@ def discard_owned_product(path, identity, directory=False):
             pass
 
 
+def rollback_products(output, site_identity, evidence, evidence_identity):
+    failures = []
+    for path, identity, directory in ((evidence, evidence_identity, False), (output, site_identity, True)):
+        if identity is None:
+            continue
+        try:
+            discard_owned_product(path, identity, directory=directory)
+        except BaseException as error:
+            failures.append((path, error))
+
+    if len(failures) == 1:
+        raise failures[0][1]
+    if failures:
+        reasons = ' | '.join(str(error) if isinstance(error, ValueError) else f'{type(error).__name__}: {path}'
+                             for path, error in failures)
+        raise ValueError('ROLLBACK_FAILED: ' + reasons) from failures[0][1]
+
+
 def finalize_products(staged_site, output, evidence, receipt, before_persist):
     """Finalize without replacement; cleanup touches private claimed entries only."""
     site_identity = product_identity(staged_site)
@@ -699,10 +717,8 @@ def finalize_products(staged_site, output, evidence, receipt, before_persist):
             evidence_stage.unlink()  # Private namespace, never the public receipt.
         return site_identity, evidence_identity
     except BaseException:
-        if evidence_owned:
-            discard_owned_product(evidence, evidence_identity)
-        if site_owned:
-            discard_owned_product(output, site_identity, directory=True)
+        rollback_products(output, site_identity if site_owned else None,
+                          evidence, evidence_identity if evidence_owned else None)
         raise
 
 def report_prepared(receipt, version):
@@ -756,8 +772,8 @@ def prepare_site(args):
         return receipt
     except BaseException:
         if finalized:
-            discard_owned_product(evidence_path, finalized[1])
-            discard_owned_product(output, finalized[0], directory=True)
+            site_identity, evidence_identity = finalized
+            rollback_products(output, site_identity, evidence_path, evidence_identity)
         raise
 
 
