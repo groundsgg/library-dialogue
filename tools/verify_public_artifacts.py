@@ -71,23 +71,24 @@ def publication_files(directory, module, version):
                 ('.module', 'module', ''))}
 
 
-def check_archive(path, module, source=False):
+def check_archive(path, module, source=False, javadoc=False):
     try:
         with zipfile.ZipFile(path) as archive:
-            require(archive.testzip() is None, 'ARCHIVE_INVALID', path.name)
             names = archive.namelist()
+            require(len(names) == len(set(names)), 'ARCHIVE_INVALID', path.name)
+            require(archive.testzip() is None, 'ARCHIVE_INVALID', path.name)
             require(all(not name.startswith('/') and '\\' not in name
                         and '..' not in pathlib.PurePosixPath(name).parts for name in names),
                     'ARCHIVE_INVALID', path.name)
             if source:
                 require(any(name.endswith(('.kt', '.java')) for name in names), 'SOURCE_CONTENT', module)
-            else:
+            elif javadoc:
                 require('index.html' in names, 'JAVADOC_CONTENT', module)
     except (zipfile.BadZipFile, zlib.error, RuntimeError, EOFError) as error:
         raise ValueError(f'ARCHIVE_INVALID: {path.name}') from error
 
 
-def check_module_metadata(path, module, version, files, pom_versions):
+def check_module_metadata(path, module, version, files, pom_versions, compile_dependencies, managed_versions):
     try:
         metadata = json.loads(path.read_text())
     except (ValueError, UnicodeError) as error:
@@ -107,6 +108,26 @@ def check_module_metadata(path, module, version, files, pom_versions):
             and {v['name'] for v in variants} == set(required), 'MODULE_VARIANTS', module)
     for variant in variants:
         require('available-at' not in variant, 'MODULE_VARIANTS', module)
+        attributes = variant.get('attributes')
+        library = variant['name'] in ('apiElements', 'runtimeElements')
+        expected_attributes = {
+            'org.gradle.category': 'library' if library else 'documentation',
+            'org.gradle.dependency.bundling': 'external',
+            'org.gradle.usage': 'java-api' if variant['name'] == 'apiElements' else 'java-runtime',
+        }
+        if library:
+            expected_attributes.update({'org.gradle.jvm.environment': 'standard-jvm',
+                                        'org.gradle.jvm.version': 25,
+                                        'org.gradle.libraryelements': 'jar',
+                                        'org.jetbrains.kotlin.platform.type': 'jvm'})
+        else:
+            expected_attributes['org.gradle.docstype'] = (
+                'sources' if variant['name'] == 'sourcesElements' else 'javadoc')
+        require(isinstance(attributes, dict)
+                and all(isinstance(key, str) and type(value) in (str, int, bool)
+                        for key, value in attributes.items())
+                and all(attributes.get(key) == value for key, value in expected_attributes.items()),
+                'MODULE_VARIANT_ATTRIBUTES', f'{module}: {variant["name"]}')
         entries = variant.get('files')
         require(isinstance(entries, list) and len(entries) == 1 and isinstance(entries[0], dict),
                 'MODULE_VARIANTS', module)
@@ -131,24 +152,29 @@ def check_module_metadata(path, module, version, files, pom_versions):
         require(isinstance(constraints, list) and isinstance(dependencies, list),
                 'MODULE_DEPENDENCIES', module)
         pinned = {}
-        for dependency in constraints + dependencies:
-            require(isinstance(dependency, dict) and isinstance(dependency.get('group'), str)
-                    and isinstance(dependency.get('module'), str), 'MODULE_DEPENDENCIES', module)
-            coordinate = dependency['group'] + ':' + dependency['module']
-            require(coordinate in pom_versions, 'MODULE_DEPENDENCIES', f'{module}: {coordinate}')
-            if 'version' in dependency:
-                pin = dependency['version']
-                require(isinstance(pin, dict) and set(pin) == {'requires'}
-                        and pin['requires'] == pom_versions[coordinate],
-                        'DEPENDENCY_VERSION', f'{module}: {coordinate}')
-                pinned[coordinate] = pin['requires']
-        seen = set()
-        for dependency in dependencies:
-            coordinate = dependency['group'] + ':' + dependency['module']
-            require(coordinate not in seen and coordinate in pinned, 'DEPENDENCY_VERSION', coordinate)
-            seen.add(coordinate)
-        if variant['name'] == 'runtimeElements':
-            require(seen == set(pom_versions), 'MODULE_DEPENDENCIES', module)
+        for entries, constraint in ((constraints, True), (dependencies, False)):
+            seen = set()
+            for dependency in entries:
+                require(isinstance(dependency, dict) and isinstance(dependency.get('group'), str)
+                        and isinstance(dependency.get('module'), str), 'MODULE_DEPENDENCIES', module)
+                coordinate = dependency['group'] + ':' + dependency['module']
+                require(coordinate in pom_versions, 'MODULE_DEPENDENCIES', f'{module}: {coordinate}')
+                require(coordinate not in seen, 'DEPENDENCY_VERSION', f'{module}: {coordinate}')
+                seen.add(coordinate)
+                if constraint or 'version' in dependency:
+                    pin = dependency.get('version')
+                    expected_version = managed_versions.get(coordinate) if constraint else pom_versions[coordinate]
+                    require(expected_version is not None and isinstance(pin, dict) and set(pin) == {'requires'}
+                            and pin['requires'] == expected_version,
+                            'DEPENDENCY_VERSION', f'{module}: {coordinate}')
+                    if constraint:
+                        pinned[coordinate] = pin['requires']
+                else:
+                    require(coordinate in pinned, 'DEPENDENCY_VERSION', f'{module}: {coordinate}')
+        if variant['name'] == 'apiElements':
+            require(seen == compile_dependencies, 'MODULE_DEPENDENCIES', f'{module}: apiElements')
+        elif variant['name'] == 'runtimeElements':
+            require(seen == set(pom_versions), 'MODULE_DEPENDENCIES', f'{module}: runtimeElements')
 
 
 def public_api_lines(output):
@@ -206,6 +232,7 @@ def main():
                     'DEPENDENCY_VERSION', f'{module}: {coordinate}')
             managed_versions[coordinate] = version
         pom_versions = {}
+        compile_dependencies = set()
         for dependency in root.findall('m:dependencies/m:dependency', NS):
             group = dependency.findtext('m:groupId', namespaces=NS)
             coordinate = group + ':' + dependency.findtext('m:artifactId', namespaces=NS)
@@ -215,11 +242,15 @@ def main():
             require(group != 'gg.grounds' or version == args.version,
                     'DEPENDENCY_VERSION', f'{module}: {coordinate}')
             pom_versions[coordinate] = version
-        check_module_metadata(files['.module'], module, args.version, files, pom_versions)
+            if dependency.findtext('m:scope', 'compile', namespaces=NS) == 'compile':
+                compile_dependencies.add(coordinate)
+        check_module_metadata(files['.module'], module, args.version, files, pom_versions,
+                              compile_dependencies, managed_versions)
         require(root.findtext('m:licenses/m:license/m:name', namespaces=NS) == 'MIT License', 'LICENSE_METADATA', module)
         jar = files['.jar']
         check_archive(files['-sources.jar'], module, source=True)
-        check_archive(files['-javadoc.jar'], module)
+        check_archive(files['-javadoc.jar'], module, javadoc=True)
+        check_archive(jar, module)
         with zipfile.ZipFile(jar) as archive:
             require('META-INF/LICENSE' in archive.namelist() and 'META-INF/NOTICE' in archive.namelist(), 'LICENSE_FILES', module)
             classes = []

@@ -8,6 +8,7 @@ import tempfile
 import struct
 import zipfile
 import unittest
+import warnings
 import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -251,8 +252,8 @@ class CompletePublicationContractTest(unittest.TestCase):
                 self.assertNotEqual(0, result.returncode)
                 self.assertNotIn('Traceback', result.stderr)
 
-    def test_source_and_dokka_archive_integrity_is_checked_beyond_metadata_hashes(self):
-        for suffix, variant_index in (('-sources.jar', 2), ('-javadoc.jar', 3)):
+    def test_all_three_jar_kinds_check_archive_integrity_beyond_metadata_hashes(self):
+        for suffix in ('.jar', '-sources.jar', '-javadoc.jar'):
             path = self.selected('dialogue-core', suffix)
             original = path.read_bytes()
             original_metadata = self.selected('dialogue-core', '.module').read_bytes()
@@ -271,14 +272,117 @@ class CompletePublicationContractTest(unittest.TestCase):
                 with self.subTest(suffix=suffix, valid_zip_header=payload.startswith(b'PK')):
                     path.write_bytes(payload)
                     def change(metadata):
-                        file = metadata['variants'][variant_index]['files'][0]
-                        file['size'] = len(payload)
-                        for algorithm in ('md5', 'sha1', 'sha256', 'sha512'):
-                            file[algorithm] = hashlib.new(algorithm, payload).hexdigest()
+                        for variant in metadata['variants']:
+                            file = variant['files'][0]
+                            if file['name'] != 'dialogue-core-0.1.0-SNAPSHOT' + suffix:
+                                continue
+                            file['size'] = len(payload)
+                            for algorithm in ('md5', 'sha1', 'sha256', 'sha512'):
+                                file[algorithm] = hashlib.new(algorithm, payload).hexdigest()
                     self.mutate_metadata(change)
                     self.reject('ARCHIVE_INVALID')
             path.write_bytes(original)
             self.selected('dialogue-core', '.module').write_bytes(original_metadata)
+
+
+    def refresh_archive_metadata(self, path, suffix):
+        payload = path.read_bytes()
+        def change(metadata):
+            for variant in metadata['variants']:
+                record = variant['files'][0]
+                if record['name'] != 'dialogue-core-0.1.0-SNAPSHOT' + suffix:
+                    continue
+                record['size'] = len(payload)
+                for algorithm in ('md5', 'sha1', 'sha256', 'sha512'):
+                    record[algorithm] = hashlib.new(algorithm, payload).hexdigest()
+        self.mutate_metadata(change)
+
+    def test_variant_attributes_must_describe_resolvable_variant_kinds(self):
+        path = self.selected('dialogue-core', '.module')
+        original = path.read_bytes()
+        mutations = (
+            lambda m: m['variants'][0].__setitem__('attributes', []),
+            lambda m: m['variants'][0].pop('attributes'),
+            lambda m: m['variants'][0]['attributes'].__setitem__('org.gradle.usage', 'java-runtime'),
+            lambda m: m['variants'][1]['attributes'].__setitem__('org.gradle.usage', 'java-api'),
+            lambda m: m['variants'][2]['attributes'].__setitem__('org.gradle.docstype', 'javadoc'),
+            lambda m: m['variants'][3]['attributes'].__setitem__('org.gradle.docstype', 'sources'),
+            lambda m: m['variants'][0]['attributes'].__setitem__('org.gradle.category', 'documentation'),
+            lambda m: m['variants'][0]['attributes'].__setitem__('org.gradle.libraryelements', 'classes'),
+            lambda m: m['variants'][0]['attributes'].__setitem__('org.gradle.jvm.version', 17),
+            lambda m: m['variants'][0]['attributes'].__setitem__('org.jetbrains.kotlin.platform.type', 'js'),
+        )
+        for index, change in enumerate(mutations):
+            with self.subTest(mutation=index):
+                path.write_bytes(original)
+                self.mutate_metadata(change)
+                self.reject('MODULE_VARIANT_ATTRIBUTES')
+
+    def test_api_variant_requires_compile_scoped_pom_edges(self):
+        def change(metadata):
+            dependencies = metadata['variants'][0]['dependencies']
+            dependencies[:] = [d for d in dependencies if d['module'] != 'dialogue-core']
+        self.mutate_metadata(change, 'dialogue-json')
+        self.reject('MODULE_DEPENDENCIES')
+
+    def test_constraint_requires_its_own_version_even_when_dependency_is_pinned(self):
+        def change(metadata):
+            variant = metadata['variants'][0]
+            kotlin = next(d for d in variant['dependencies'] if d['module'] == 'kotlin-stdlib')
+            self.assertNotIn('version', kotlin)  # Genuine Gradle output is versionless here.
+            constraint = next(d for d in variant['dependencyConstraints'] if d['module'] == 'kotlin-stdlib')
+            kotlin['version'] = constraint.pop('version')
+        self.mutate_metadata(change)
+        self.reject('DEPENDENCY_VERSION')
+
+    def test_duplicate_members_cannot_hide_bad_crc_in_any_jar_kind(self):
+        for suffix in ('.jar', '-sources.jar', '-javadoc.jar'):
+            with self.subTest(suffix=suffix):
+                path = self.selected('dialogue-core', suffix)
+                original = path.read_bytes()
+                metadata = self.selected('dialogue-core', '.module')
+                original_metadata = metadata.read_bytes()
+                with zipfile.ZipFile(path) as archive:
+                    manifest = archive.read('META-INF/MANIFEST.MF')
+                with warnings.catch_warnings():
+                    warnings.simplefilter('ignore', UserWarning)
+                    with zipfile.ZipFile(path, 'a') as archive:
+                        archive.writestr('META-INF/MANIFEST.MF', manifest)
+                payload = bytearray(path.read_bytes())
+                offset = 0
+                while True:
+                    offset = payload.index(b'PK\x01\x02', offset)
+                    name_length = struct.unpack_from('<H', payload, offset + 28)[0]
+                    if payload[offset + 46:offset + 46 + name_length] == b'META-INF/MANIFEST.MF':
+                        payload[offset + 16] ^= 1
+                        break
+                    offset += 4
+                path.write_bytes(payload)
+                # Prove the known Python testzip-by-name trap independently.
+                with zipfile.ZipFile(path) as archive:
+                    self.assertIsNone(archive.testzip())
+                    first = next(info for info in archive.infolist() if info.filename == 'META-INF/MANIFEST.MF')
+                    with self.assertRaises(zipfile.BadZipFile):
+                        archive.read(first)
+                self.refresh_archive_metadata(path, suffix)
+                self.reject('ARCHIVE_INVALID')
+                path.write_bytes(original)
+                metadata.write_bytes(original_metadata)
+
+    def test_binary_license_crc_is_checked_even_with_matching_metadata_hashes(self):
+        path = self.selected('dialogue-core', '.jar')
+        payload = bytearray(path.read_bytes())
+        offset = 0
+        while True:
+            offset = payload.index(b'PK\x01\x02', offset)
+            name_length = struct.unpack_from('<H', payload, offset + 28)[0]
+            if payload[offset + 46:offset + 46 + name_length] == b'META-INF/LICENSE':
+                payload[offset + 16] ^= 1
+                break
+            offset += 4
+        path.write_bytes(payload)
+        self.refresh_archive_metadata(path, '.jar')
+        self.reject('ARCHIVE_INVALID')
 
 
 if __name__ == '__main__':
