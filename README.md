@@ -1,25 +1,19 @@
 # Grounds Dialogue
 
-Kotlin dialogue graphs, live language changes and shared HUD, NPC-panel and chat presentation for Kotlin and Java applications. The published release is **1.8.0**; this branch assembles the local **2.0 candidate**, which has not been released. See [release history](CHANGELOG.md) and [candidate migration](docs/migration-2.0-candidate.md).
+Kotlin dialogue graphs, live language changes and shared HUD, NPC-panel and chat presentation for Kotlin and Java applications. This documentation targets **2.0**; published versions are listed in [Releases](https://github.com/groundsgg/library-dialogue/releases). Local qualification does not establish remote publication. See [release history](CHANGELOG.md) and [2.0 migration](docs/migration-2.0-candidate.md).
 
 The headless SDK needs JDK 25 and no Grounds services, Scene, NPC engine, database or client extension. The optional Minestom adapter uses an application-supplied, explicitly matched server runtime. Library production code is Kotlin; Java consumers are supported by independent Maven fixtures.
 
 ## Install
 
-Use Maven Central for public dependencies and the repository-specific GitHub Packages endpoint for Dialogue. Package consumption requires a GitHub username and a token with package-read access, including access to the selected package. Keep credentials in your user Gradle properties or CI secret store.
+After publication, all six public SDK modules are available anonymously from the fixed Maven repository below; no credentials or alternate repository are needed. The [public site](https://groundsgg.github.io/library-dialogue/) and [Releases](https://github.com/groundsgg/library-dialogue/releases) identify the release to use. The example targets `2.0.0`; confirm that version is published before resolving it.
 
 ```kotlin
 repositories {
     mavenCentral()
     exclusiveContent {
         forRepository {
-            maven {
-                url = uri("https://maven.pkg.github.com/groundsgg/library-dialogue")
-                credentials {
-                    username = providers.gradleProperty("github.user").orNull
-                    password = providers.gradleProperty("github.token").orNull
-                }
-            }
+            maven { url = uri("https://groundsgg.github.io/library-dialogue/maven/") }
         }
         filter {
             listOf("core", "json", "presentation", "minestom", "testkit", "cli")
@@ -29,26 +23,13 @@ repositories {
 }
 
 dependencies {
-    implementation("gg.grounds:dialogue-core:1.8.0")
+    implementation("gg.grounds:dialogue-core:2.0.0")
 }
 ```
 
-Anonymous Maven access is unavailable at this endpoint (HTTP 401 in the 2026-11-26 onboarding check). The [source quickstart](docs/quickstart.md#run-from-source-without-credentials) needs no Grounds or GitHub credentials and publishes a separate local review snapshot.
+<a id="planned-anonymous-retained-releases"></a>
 
-### Planned anonymous retained releases
-
-The retained Maven destination is planned at
-`https://groundsgg.github.io/library-dialogue/maven/`. It remains **unqualified**:
-this source change does not establish a deployed site or an anonymously available
-release. The authenticated `1.8.0` instructions above remain the current released
-setup; local `0.1.0-SNAPSHOT` outputs are separate review artifacts.
-
-After activation is actually verified, select a release matching its exact tag
-and source checkout. The same Pages tree will retain all six Maven artifacts,
-source and documentation JARs, and the matching CLI ZIP and filename-bearing
-checksum. The [contributor verification instructions](CONTRIBUTING.md#planned-pages-publication)
-explain the final anonymous gate. JDK 25 and an explicitly matched public
-Minestom runtime remain prerequisites for the corresponding consumers.
+Select modules below and use the matching source checkout for examples. The [source quickstart](docs/quickstart.md#run-from-source-without-credentials) publishes a separate local review snapshot without Grounds or GitHub credentials. Its success does not prove anonymous remote availability; the [anonymous release gate](CONTRIBUTING.md#planned-pages-publication) verifies the actual retained Maven publications and CLI ZIP. Private Lobby/NPC dependencies and the optional Grounds fork runtime have separate access requirements; they are not needed by the six public SDK modules.
 
 ## Minimal Kotlin authoring
 
@@ -67,10 +48,10 @@ val definition = DialogueBuilder.dialogue("demo:hello")
 val texts = TextCatalog(mapOf("en" to mapOf("hello" to "Welcome!")))
 val host = HostCatalog("v1", setOf("guide"), emptyMap(), emptyMap(), emptySet(), emptySet(), false)
 val report = DialogueValidator().validate(definition, texts, host, ValidationLimits.defaults())
-val content = requireNotNull(report.validated()) { report.problems().toString() }
+val content = requireNotNull(report.validated) { report.problems.toString() }
 ```
 
-Only validation produces executable `ValidatedDialogue`. For a running session and Java usage, follow the [quickstart](docs/quickstart.md). The released 1.x API includes record-style accessors such as `report.validated()` in both languages. The local candidate migrates selected preferences and native requests to Kotlin properties while preserving their JVM getter names; follow the [candidate migration](docs/migration-2.0-candidate.md).
+Only validation produces executable `ValidatedDialogue`. For a running session and Java usage, follow the [quickstart](docs/quickstart.md). Immutable authoring, runtime, host/context and adapter values use Kotlin properties; Java retains the original accessor names. Follow the [2.0 migration](docs/migration-2.0-candidate.md) for the complete source changes, the [API and ownership map](docs/architecture.md#api-and-ownership-map) for module responsibilities, and the source KDoc for [runtime ownership](dialogue-core/src/main/kotlin/gg/grounds/dialogue/core/port/DialogueRenderer.kt) and [native connection scope](dialogue-minestom/src/main/kotlin/gg/grounds/dialogue/minestom/MinestomConnectionScope.kt).
 
 ## Choose modules
 

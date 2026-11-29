@@ -1,6 +1,6 @@
 # Dialogue validation CLI
 
-With JDK25, unpack the versioned release ZIP and run `bin/dialogue validate --root <project> --format json` (Windows: `bin\dialogue.bat`). It needs no server or Gradle. `--help` and `--version` are standalone commands.
+This guide targets 2.0; [Releases](https://github.com/groundsgg/library-dialogue/releases) lists published versions. With JDK25, unpack the matching versioned release ZIP and run `bin/dialogue validate --root <project> --format json` (Windows: `bin\dialogue.bat`). It needs no server or Gradle. `--help` and `--version` are standalone commands.
 
 The project uses `dialogues/**/*.json`, flat canonical language files `texts/en.json`, `texts/de.json`, and `context/host-catalog.json`. All definitions are checked, including unused ones. The CLI reads files only; it does not repair, activate or publish content. The existing shared catalogue loader is the validator. Start with `examples/headless-dialogue/src/main/resources` in this repository.
 
@@ -12,14 +12,9 @@ For maintainers, `tools/check_cli_distribution.py --zip <zip> --version <version
 
 ## Planned anonymous release download
 
-The retained repository at
-`https://groundsgg.github.io/library-dialogue/maven/` is planned and **unqualified**.
-This source change does not establish a deployed ZIP or a released 2.0 version.
-Select an actual version matching the released source only after activation has
-been verified. Existing GitHub release ZIPs and their original checksums remain
-the authenticated publisher's authoritative inputs.
+The [public site](https://groundsgg.github.io/library-dialogue/) is the destination for retained CLI releases under the fixed Maven repository `https://groundsgg.github.io/library-dialogue/maven/`. After publication, downloads require no credentials. Select an actually published version matching the released source; this documentation and local CLI checks do not establish remote availability. Existing release ZIPs and their original checksums remain immutable.
 
-After activation, the same verified release will provide these anonymous paths:
+After publication, the matching release provides these paths relative to the public site:
 
 ```text
 maven/gg/grounds/dialogue-cli/<version>/dialogue-cli-<version>.zip

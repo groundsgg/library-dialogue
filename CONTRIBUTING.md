@@ -4,7 +4,7 @@
 
 Use JDK 25 (`JAVA_HOME`), the checked-in Gradle wrapper, Python 3 for verification tools and network access to Maven Central/Gradle distribution and plugin repositories. Production library sources are Kotlin; Java files in fixtures verify interoperability. No Grounds credentials, purchased models or desktop fonts are needed for the normal SDK build. The optional personal-NPC fixture and Grounds fork profile have additional access/runtime requirements.
 
-Start with the [quickstart](docs/quickstart.md) and [architecture](docs/architecture.md). The six existing modules and host ports are the current architecture. This source branch is a local 2.0 candidate, not a published release; see the [candidate migration](docs/migration-2.0-candidate.md).
+Start with the [quickstart](docs/quickstart.md) and [architecture](docs/architecture.md). The six existing modules and host ports are the current architecture. This documentation targets 2.0; [Releases](https://github.com/groundsgg/library-dialogue/releases) lists published versions. See the [2.0 migration](docs/migration-2.0-candidate.md). Local qualification does not establish remote publication.
 
 ## Build, test and format
 
@@ -41,15 +41,11 @@ python3 tools/verify_dialogue_release.py \
   --work-dir .evidence/fresh-local-review --allow-local-review
 ```
 
-Local qualification emits `DIALOGUE_LOCAL_CONSUMERS_OK`, not remote publication proof. Remote qualification omits `--allow-local-review`, uses the exact HTTPS registry/release version and downloaded release ZIP, and requires package-read credentials. `DIALOGUE_REMOTE_CONSUMERS_OK` additionally checks all six remote publications and consumer origins; `CLI_DISTRIBUTION_OK` alone proves only standalone launcher checks. There is no MavenLocal/composite fallback. See [CI](.github/workflows/ci.yml) and [release verifier](tools/verify_dialogue_release.py) for the complete gates, including the separate binary-consumer check.
+Local qualification emits `DIALOGUE_LOCAL_CONSUMERS_OK`, not remote publication proof. The legacy authenticated publisher qualification omits `--allow-local-review`, uses the exact GitHub Packages registry/release version and downloaded release ZIP, and requires package-read credentials. Public anonymous qualification uses the fixed Pages repository and the separate command below, without credentials. `DIALOGUE_REMOTE_CONSUMERS_OK` additionally checks all six remote publications and consumer origins; `CLI_DISTRIBUTION_OK` alone proves only standalone launcher checks. There is no MavenLocal/composite fallback. See [CI](.github/workflows/ci.yml) and [release verifier](tools/verify_dialogue_release.py) for the complete gates, including the separate binary-consumer check.
 
 ## Planned Pages publication
 
-The fixed destination `https://groundsgg.github.io/library-dialogue/maven/` is
-planned and unqualified until a real release, retained tree, deployment and cold
-anonymous consumer run have passed together. No local fixture or local review
-snapshot qualifies that destination, and this branch is still the local 2.0
-candidate.
+The [public site](https://groundsgg.github.io/library-dialogue/) is the destination for retained release documentation and artifacts. The fixed Maven repository is `https://groundsgg.github.io/library-dialogue/maven/`; all six public SDK modules require no credentials there after publication. Select published versions from [Releases](https://github.com/groundsgg/library-dialogue/releases). A real release, retained tree, deployment and cold anonymous consumer run must pass together before remote availability is qualified. No local fixture or local review snapshot establishes that result.
 
 The tag-only [publisher](.github/workflows/publish.yml) preserves Release Please,
 GitHub Packages publication and authenticated remote verification. It imports the
@@ -130,11 +126,54 @@ URLs/hashes, actual resolver downloads, loaded-JAR origins and CLI/protocol/
 lifecycle evidence. The existing authenticated marker remains distinct. PRs and
 forks run checks; they do not publish or change Pages settings.
 
+## Release API reference selection
+
+The compatibility, boundary and sibling tools support explicit `--baseline` selection. Their omitted defaults remain the historical/development checks; `--baseline compatibility` selects each tool's existing default. The development-major inventory and frozen 1.x evidence do not establish a trusted 2.x reference or released artifact access.
+
+The production trust map is currently empty: no accepted 2.0 archive is available in this checkout. After separate archive review and acceptance, use the exact trusted archive directory explicitly, for example:
+
+```sh
+: "${ACCEPTED_BASELINE:?Select the separately accepted and pinned archive directory}"
+: "${SDK_REPOSITORY:?Set the local candidate Maven repository directory}"
+: "${SDK_VERSION:?Set the candidate version to compare}"
+python3 tools/check_dialogue_compatibility.py --check \
+  --baseline "$ACCEPTED_BASELINE" --repository "$SDK_REPOSITORY" --version "$SDK_VERSION"
+python3 tools/check_dialogue_compatibility.py --binary-consumers \
+  --baseline "$ACCEPTED_BASELINE" --repository "$SDK_REPOSITORY" --version "$SDK_VERSION"
+python3 tools/check_dialogue_boundary.py \
+  --baseline "$ACCEPTED_BASELINE" --repository "$SDK_REPOSITORY" --version "$SDK_VERSION" \
+  --evidence .evidence/accepted-boundary
+python3 tools/check_dialogue_siblings.py \
+  --baseline "$ACCEPTED_BASELINE" --repository "$SDK_REPOSITORY" --version "$SDK_VERSION" \
+  --work-dir .evidence/accepted-siblings
+```
+
+Every nondefault baseline must pass the trusted archive loader. A loose inventory, raw source-contract file or review capture cannot bypass acceptance. The accepted route checks six modules without the development gate's breaking-event waivers; its frozen consumers and sibling probes are distinct from current source consumers.
+
+### Review-only archive collection
+
+Maintainers can collect a review reference from an immutable clean source commit after isolated final-source qualification:
+
+```sh
+: "${SDK_SOURCE_COMMIT:?Set the exact clean committed qualification source SHA}"
+: "${SDK_REPOSITORY:?Set the isolated qualified Maven repository directory}"
+: "${QUALIFICATION_RECEIPT:?Set the reviewed qualification JSON receipt}"
+: "${REVIEW_OUTPUT:?Set an empty nonoverlapping review staging directory}"
+python3 tools/check_dialogue_compatibility.py \
+  --capture-release-reference "$SDK_SOURCE_COMMIT" \
+  --repository "$SDK_REPOSITORY" --version 2.0.0 \
+  --qualification "$QUALIFICATION_RECEIPT" --output "$REVIEW_OUTPUT"
+```
+
+The matching CLI ZIP must already exist at `dialogue-cli/build/distributions/dialogue-cli-2.0.0.zip`. The qualification receipt uses role `isolated-final-source-qualification-not-downloaded-release`; its closed fields are `format`, `role`, `sourceCommit`, `version`, `checks`, `artifacts`. It binds successful `tests`, `format`, `build`, `artifacts`, `boundary`, `source-consumers`, `major`, `binary-consumers`, `siblings` and `cli` evidence by file/hash. Its artifact cohort binds all six modules' JAR, POM, Gradle module metadata, sources JAR and documentation JAR bytes (30 files), plus the CLI ZIP. The collector checks those exact bytes before collection work, freezes consumers and sibling probes, and records its actual review runs.
+
+Output has role `release-api-reference-review-only` and reports `trusted=false`. Collection cannot promote a role, add a trust pin or select CI. Separately reviewed archive acceptance, the exact manifest/source trust anchor, final 2.x CI selection, publication and downloaded-release qualification remain subsequent gates. This local-source receipt does not prove anonymous remote access.
+
 ## Boundaries to preserve
 
 Read [host contracts](docs/host-contracts.md) before changing lifecycle, scheduler or effect dispatch. Keep Core free of platform/service dependencies, one session state owner, idempotent cleanup, stale-generation fencing and ownership of late acquisitions. Test actual observable contracts with the existing testkit and consumer seams.
 
-The [original compatibility baseline](compatibility/baseline.json) captures the original four APIs and JSON-v1 schemas from accepted Package C; the [tooling baseline](compatibility/tooling-baseline.json) adds CLI and Testkit, covering all six artifacts. The checker requires baseline types and members, compares type declarations and sealed permitted-subclass lists, and permits additive types and members. It compares schema hashes for exact equality; this is not a general SemVer checker. The local candidate uses the development-major gate shown above: immutable 1.8 reference evidence and original floors remain pinned, reviewed native break events remain explicit, and the evolving candidate inventory is not an accepted release baseline.
+The [original compatibility baseline](compatibility/baseline.json) captures the original four APIs and JSON-v1 schemas from accepted Package C; the [tooling baseline](compatibility/tooling-baseline.json) adds CLI and Testkit, covering all six artifacts. The checker requires baseline types and members, compares type declarations and sealed permitted-subclass lists, and permits additive types and members. It compares schema hashes for exact equality; this is not a general SemVer checker. The development-major gate shown above retains immutable 1.8 reference evidence and original floors, with reviewed native break events explicit. Its evolving inventory is not an accepted release baseline; the explicit trusted 2.x route above is separate.
 
 Kotlin value types that need defensive copies or normalization use manual classes retaining Java constructors/accessors, with explicit record-header allowances in the checker. They are not Java records; record reflection/pattern users need to account for that distinction. Other value types remain actual `@JvmRecord` records, including `RuntimeOptions` and `RuntimeOptions.Budgets`. Public declarations in `.internal` are implementation details even where JVM visibility permits access; do not add dependencies on them.
 
