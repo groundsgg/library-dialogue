@@ -637,39 +637,66 @@ def product_identity(path):
 
 
 def discard_owned_product(path, identity, directory=False):
+    # Public names are replaceable. Claim first, then inspect/delete exclusively
+    # inside this private directory; never check a public name and then delete it.
+    quarantine = Path(tempfile.mkdtemp(prefix='.dialogue-pages-rollback-', dir=path.parent))
+    claimed = quarantine / 'claimed'
+    def restore_or_retain():
+        try:
+            commit_site_no_replace(claimed, path)
+        except BaseException as error:
+            # This directory must survive enclosing cleanup: it can hold another
+            # writer's data when that writer has already occupied the public name.
+            raise ValueError('ROLLBACK_RETAINED: ' + str(claimed)) from error
     try:
-        if product_identity(path) == identity:
-            if directory:
-                shutil.rmtree(path)
-            else:
-                path.unlink()
-    except FileNotFoundError:
-        pass
+        try:
+            commit_site_no_replace(path, claimed)
+        except FileNotFoundError:
+            return
+        try:
+            owned = product_identity(claimed) == identity
+        except BaseException:
+            restore_or_retain()
+            raise
+        if not owned:
+            restore_or_retain()
+            return
+        if directory:
+            shutil.rmtree(claimed)
+        else:
+            claimed.unlink()
+    finally:
+        # Empty-only removal cannot erase retained/unclassified data. Never use
+        # recursive automatic cleanup for a quarantine containing a claimed entry.
+        try:
+            quarantine.rmdir()
+        except OSError:
+            pass
 
 
 def finalize_products(staged_site, output, evidence, receipt, before_persist):
-    """Finalize without replacement; rollback only paths still holding owned inodes."""
-    evidence_stage = None
+    """Finalize without replacement; cleanup touches private claimed entries only."""
     site_identity = product_identity(staged_site)
     evidence_identity = None
     site_owned = evidence_owned = False
     try:
-        descriptor, name = tempfile.mkstemp(prefix='.dialogue-pages-evidence-', dir=evidence.parent)
-        evidence_stage = Path(name)
-        evidence_identity = product_identity(evidence_stage)
-        with os.fdopen(descriptor, 'wb') as stream:
-            stream.write(canonical_json(receipt))
-            stream.flush()
-            os.fsync(stream.fileno())
-        before_persist()
-        require(not output.exists() and not output.is_symlink(), 'OUTPUT_EXISTS', str(output))
-        require(not evidence.exists() and not evidence.is_symlink(), 'EVIDENCE_EXISTS', str(evidence))
-        commit_site_no_replace(staged_site, output)
-        site_owned = True
-        os.link(evidence_stage, evidence)
-        evidence_owned = True
-        evidence_stage.unlink()
-        evidence_stage = None
+        # Unlike final public paths, this unpredictable mode-0700 namespace is
+        # exclusively controlled by the importer throughout evidence staging.
+        with tempfile.TemporaryDirectory(prefix='.dialogue-pages-evidence-', dir=evidence.parent) as private:
+            evidence_stage = Path(private) / 'receipt.json'
+            with evidence_stage.open('xb') as stream:
+                stream.write(canonical_json(receipt))
+                stream.flush()
+                os.fsync(stream.fileno())
+            evidence_identity = product_identity(evidence_stage)
+            before_persist()
+            require(not output.exists() and not output.is_symlink(), 'OUTPUT_EXISTS', str(output))
+            require(not evidence.exists() and not evidence.is_symlink(), 'EVIDENCE_EXISTS', str(evidence))
+            commit_site_no_replace(staged_site, output)
+            site_owned = True
+            os.link(evidence_stage, evidence)
+            evidence_owned = True
+            evidence_stage.unlink()  # Private namespace, never the public receipt.
         return site_identity, evidence_identity
     except BaseException:
         if evidence_owned:
@@ -677,10 +704,6 @@ def finalize_products(staged_site, output, evidence, receipt, before_persist):
         if site_owned:
             discard_owned_product(output, site_identity, directory=True)
         raise
-    finally:
-        if evidence_stage is not None:
-            discard_owned_product(evidence_stage, evidence_identity)
-
 
 def report_prepared(receipt, version):
     # Product commit success does not depend on the caller's diagnostic sink.
@@ -715,7 +738,6 @@ def prepare_site(args):
     previous = {} if args.initial_site else read_committed_site(args.previous_site, args.previous_commit)
     publisher = {'actor': args.publisher, 'repository': 'groundsgg/library-dialogue',
                  'runId': args.run_id, 'runAttempt': args.run_attempt}
-    missing_parents = {parent for product in (output, evidence_path) for parent in product.parents if not parent.exists()}
     finalized = None
     try:
         output.parent.mkdir(parents=True, exist_ok=True)
@@ -736,11 +758,6 @@ def prepare_site(args):
         if finalized:
             discard_owned_product(evidence_path, finalized[1])
             discard_owned_product(output, finalized[0], directory=True)
-        for parent in sorted(missing_parents, key=lambda p: len(p.parts), reverse=True):
-            try:
-                parent.rmdir()
-            except OSError:
-                pass
         raise
 
 

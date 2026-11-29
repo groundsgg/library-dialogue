@@ -636,7 +636,7 @@ class ReviewedProductionBoundaryTest(unittest.TestCase):
         failed = False
         def unlink(path, *arguments, **kwargs):
             nonlocal failed
-            if path.name.startswith('.dialogue-pages-evidence-') and not failed:
+            if path.parent.name.startswith('.dialogue-pages-evidence-') and path.name == 'receipt.json' and not failed:
                 failed = True
                 raise OSError('OFFLINE injected staged receipt cleanup failure')
             return original(path, *arguments, **kwargs)
@@ -785,6 +785,170 @@ class ReviewedProductionBoundaryTest(unittest.TestCase):
         self.assertEqual(0, result)
         self.assertTrue((self.root / 'out').is_dir())
         self.assertTrue((self.root / 'receipt.json').is_file())
+
+
+    def test_directory_rollback_never_destructively_resolves_the_public_name(self):
+        target = self.root / 'rollback-site'
+        target.mkdir()
+        (target / 'owned.txt').write_bytes(b'OFFLINE owned site')
+        expected = pages.product_identity(target)
+        original = pages.shutil.rmtree
+        public_deletes = []
+        def swap_at_destructive_use(path, *args, **kwargs):
+            if Path(path) == target:
+                public_deletes.append(str(path))
+                target.rename(self.root / 'moved-owned-site')
+                target.mkdir()
+                (target / 'foreign.txt').write_bytes(b'OFFLINE unrelated site')
+            return original(path, *args, **kwargs)
+        with patch.object(pages.shutil, 'rmtree', side_effect=swap_at_destructive_use):
+            pages.discard_owned_product(target, expected, directory=True)
+        self.assertEqual([], public_deletes, 'rollback must delete only an atomically claimed private entry')
+        self.assertFalse(target.exists())
+
+    def test_receipt_rollback_never_destructively_resolves_the_public_name(self):
+        target = self.root / 'rollback-receipt.json'
+        target.write_bytes(b'OFFLINE owned receipt')
+        expected = pages.product_identity(target)
+        original = Path.unlink
+        public_deletes = []
+        def swap_at_destructive_use(path, *args, **kwargs):
+            if path == target:
+                public_deletes.append(str(path))
+                target.rename(self.root / 'moved-owned-receipt')
+                target.write_bytes(b'OFFLINE unrelated receipt')
+            return original(path, *args, **kwargs)
+        with patch.object(Path, 'unlink', swap_at_destructive_use):
+            pages.discard_owned_product(target, expected)
+        self.assertEqual([], public_deletes, 'rollback must never unlink a publicly replaceable receipt')
+        self.assertFalse(target.exists())
+
+    def test_enclosing_cleanup_uses_private_claims_for_both_final_products(self):
+        original_cleanup = tempfile.TemporaryDirectory.cleanup
+        original_rmtree, original_unlink = pages.shutil.rmtree, Path.unlink
+        failed, public_deletes = False, []
+        output, evidence = self.root / 'out', self.root / 'receipt.json'
+        def fail_outer_cleanup(directory):
+            nonlocal failed
+            if Path(directory.name).name.startswith('.dialogue-pages-prepare-') and not failed:
+                failed = True
+                raise OSError('OFFLINE injected enclosing temporary cleanup failure')
+            return original_cleanup(directory)
+        def rmtree(path, *args, **kwargs):
+            if Path(path) == output:
+                public_deletes.append('site')
+                output.rename(self.root / 'outer-moved-site')
+                output.mkdir()
+                (output / 'foreign.txt').write_bytes(b'OFFLINE foreign site')
+            return original_rmtree(path, *args, **kwargs)
+        def unlink(path, *args, **kwargs):
+            if path == evidence:
+                public_deletes.append('receipt')
+                evidence.rename(self.root / 'outer-moved-receipt')
+                evidence.write_bytes(b'OFFLINE foreign receipt')
+            return original_unlink(path, *args, **kwargs)
+        with patch.object(tempfile.TemporaryDirectory, 'cleanup', fail_outer_cleanup), \
+                patch.object(pages.shutil, 'rmtree', side_effect=rmtree), patch.object(Path, 'unlink', unlink):
+            result, _, _, _ = self.run_command(self.arguments())
+        self.assertTrue(failed)
+        self.assertEqual(1, result)
+        self.assertEqual([], public_deletes)
+        self.assertFalse(output.exists())
+        self.assertFalse(evidence.exists())
+        result, _, error, _ = self.run_command(self.arguments())
+        self.assertEqual(0, result, error)
+
+    def test_foreign_claim_is_restored_without_replacing_a_new_public_occupant(self):
+        for directory in (False, True):
+            with self.subTest(directory=directory):
+                name = 'foreign-site' if directory else 'foreign-receipt'
+                target = self.root / name
+                if directory:
+                    target.mkdir()
+                    (target / 'foreign.txt').write_bytes(b'OFFLINE claimed foreign data')
+                else:
+                    target.write_bytes(b'OFFLINE claimed foreign data')
+                expected = (0, 0, 0)  # Explicitly not this product's identity.
+                original = pages.commit_site_no_replace
+                restore_attempted = False
+                def occupy_during_restore(source, destination):
+                    nonlocal restore_attempted
+                    if Path(destination) == target:
+                        restore_attempted = True
+                        if directory:
+                            target.mkdir()
+                            (target / 'new.txt').write_bytes(b'OFFLINE new public data')
+                        else:
+                            target.write_bytes(b'OFFLINE new public data')
+                    return original(source, destination)
+                with patch.object(pages, 'commit_site_no_replace', side_effect=occupy_during_restore):
+                    with self.assertRaisesRegex(ValueError, 'ROLLBACK_RETAINED') as caught:
+                        pages.discard_owned_product(target, expected, directory=directory)
+                self.assertTrue(restore_attempted)
+                retained = Path(str(caught.exception).split('ROLLBACK_RETAINED: ', 1)[1])
+                self.assertTrue(retained.exists())
+                self.assertEqual(b'OFFLINE claimed foreign data',
+                                 (retained / 'foreign.txt').read_bytes() if directory else retained.read_bytes())
+                self.assertEqual(b'OFFLINE new public data',
+                                 (target / 'new.txt').read_bytes() if directory else target.read_bytes())
+
+    def test_writer_arriving_after_private_claim_survives_owned_cleanup(self):
+        for directory in (False, True):
+            with self.subTest(directory=directory):
+                target = self.root / ('late-site' if directory else 'late-receipt')
+                if directory:
+                    target.mkdir()
+                    (target / 'owned.txt').write_bytes(b'OFFLINE owned site')
+                else:
+                    target.write_bytes(b'OFFLINE owned receipt')
+                original = pages.product_identity
+                expected = original(target)
+                arrived = False
+                def create_new_public_occupant(path):
+                    nonlocal arrived
+                    result = original(path)
+                    if path.name == 'claimed' and not arrived:
+                        self.assertFalse(target.exists())
+                        if directory:
+                            target.mkdir()
+                            (target / 'foreign.txt').write_bytes(b'OFFLINE late foreign site')
+                        else:
+                            target.write_bytes(b'OFFLINE late foreign receipt')
+                        arrived = True
+                    return result
+                with patch.object(pages, 'product_identity', side_effect=create_new_public_occupant):
+                    pages.discard_owned_product(target, expected, directory=directory)
+                self.assertTrue(arrived)
+                self.assertEqual(b'OFFLINE late foreign site' if directory else b'OFFLINE late foreign receipt',
+                                 (target / 'foreign.txt').read_bytes() if directory else target.read_bytes())
+
+    def test_failed_restore_keeps_foreign_data_in_retained_private_quarantine(self):
+        target = self.root / 'restore-io-failure'
+        target.write_bytes(b'OFFLINE retained foreign receipt')
+        original = pages.commit_site_no_replace
+        def fail_restore(source, destination):
+            if Path(destination) == target:
+                raise OSError('OFFLINE injected restoration failure')
+            return original(source, destination)
+        with patch.object(pages, 'commit_site_no_replace', side_effect=fail_restore):
+            with self.assertRaisesRegex(ValueError, 'ROLLBACK_RETAINED') as caught:
+                pages.discard_owned_product(target, (0, 0, 0))
+        retained = Path(str(caught.exception).split('ROLLBACK_RETAINED: ', 1)[1])
+        self.assertEqual(b'OFFLINE retained foreign receipt', retained.read_bytes())
+        self.assertFalse(target.exists())
+
+    def test_failed_private_identity_check_restores_unclassified_data(self):
+        target = self.root / 'unclassified-receipt'
+        target.write_bytes(b'OFFLINE unclassified data')
+        identity = pages.product_identity
+        def fail_claimed_identity(path):
+            if path.name == 'claimed':
+                raise OSError('OFFLINE cannot classify claimed entry')
+            return identity(path)
+        with patch.object(pages, 'product_identity', side_effect=fail_claimed_identity):
+            with self.assertRaises(OSError):
+                pages.discard_owned_product(target, (0, 0, 0))
+        self.assertEqual(b'OFFLINE unclassified data', target.read_bytes())
 
 
 class SyntheticSigningRegressionTest(unittest.TestCase):
