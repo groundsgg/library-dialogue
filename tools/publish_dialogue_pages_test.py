@@ -1,5 +1,8 @@
 """Offline publisher behavior; no release, tag or Pages activation is performed."""
+import glob
 import hashlib
+import os
+import re
 import json
 from pathlib import Path
 import shutil
@@ -261,6 +264,71 @@ class PersistenceTests(unittest.TestCase):
         self.assertNotEqual(first['persistenceCommit'], receipt['persistenceCommit'])
         self.assertEqual(b'latest concurrent documentation', Path(receipt['sitePath']).joinpath('guide.html').read_bytes())
 
+    def test_quoted_public_filenames_match_persisted_git_inventory_byte_for_byte(self):
+        from prepare_dialogue_pages import canonical_json, file_record
+        original = self.importer
+        def quoted(command, **kwargs):
+            result = original(command, **kwargs)
+            site = Path(command[command.index('--output') + 1])
+            (site / '"guide.html"').write_bytes(b'quoted public filename\n')
+            files = {p.relative_to(site).as_posix(): file_record(p.read_bytes())
+                     for p in site.rglob('*') if p.is_file()}
+            Path(command[command.index('--evidence') + 1]).write_text(json.dumps(
+                {'files': files, 'treeSha256': hashlib.sha256(canonical_json(files)).hexdigest()}))
+            return result
+        with patch.object(self, 'importer', side_effect=quoted):
+            receipt = self.publish()
+        site = Path(receipt['sitePath'])
+        expected = {p.relative_to(site).as_posix(): p.read_bytes()
+                    for p in site.rglob('*') if p.is_file()}
+        names = subprocess.check_output(['git', '-C', str(self.remote), 'ls-tree',
+                                         '-r', '-z', '--name-only', receipt['persistenceCommit']])
+        persisted = {name.decode(): subprocess.check_output(
+                     ['git', '-C', str(self.remote), 'show', receipt['persistenceCommit'] + ':' + name.decode()])
+                     for name in names.split(b'\0') if name}
+        self.assertEqual(expected, persisted)
+        self.assertIn('"guide.html"', persisted)
+
+    def test_failed_A_then_deployed_B_refuses_A_artifact_until_all_jobs_reprepare(self):
+        import publish_dialogue_pages as tool
+        prepared_a = self.publish()
+        # A's deployment failed. B appends and is successfully selected for deploy.
+        clone = self.root / 'release-B'
+        subprocess.run(['git', 'clone', '--branch', 'gh-pages', str(self.remote), str(clone)], check=True, capture_output=True)
+        git(clone, 'config', 'user.name', 'Publisher test')
+        git(clone, 'config', 'user.email', 'publisher@example.invalid')
+        (clone / 'release-B.html').write_bytes(b'B is already live')
+        git(clone, 'add', '.')
+        git(clone, 'commit', '-m', 'test: append release B before retry A')
+        git(clone, 'push', 'origin', 'gh-pages')
+        commit_b = git(clone, 'rev-parse', 'HEAD')
+        tool.check_deployment(commit_b, 'dialogue-pages-124-1', '501', '124', '1', remote=str(self.remote))
+        # Rerunning only A's deploy must reject its cached artifact explicitly.
+        with self.assertRaisesRegex(ValueError, 'rerun all jobs'):
+            tool.check_deployment(prepared_a['persistenceCommit'],
+                                  prepared_a['artifactName'], '500', '123', '1', remote=str(self.remote))
+        self.assertEqual(commit_b, git(self.remote, 'rev-parse', 'refs/heads/gh-pages'))
+        # Rerun all A jobs: current persistence plus B is prepared under a new
+        # attempt artifact name, without rolling the public tree back.
+        self.work = self.root / 'all-jobs-retry-A'
+        original_run = tool.run
+        def dispatch(command, **kwargs):
+            if len(command) > 1 and command[1].endswith('prepare_dialogue_pages.py'):
+                return self.importer(command, **kwargs)
+            return original_run(command, **kwargs)
+        with patch.object(tool, 'run', side_effect=dispatch), patch.object(tool, 'download_cli_assets'):
+            retried_a = tool.prepare_pages(self.source, '2.0.0', 'v2.0.0', self.sha,
+                                           self.work, 'publisher', '123', '2', remote=str(self.remote))
+        self.assertEqual(commit_b, retried_a['persistenceCommit'])
+        self.assertEqual(b'B is already live', Path(retried_a['sitePath']).joinpath('release-B.html').read_bytes())
+        self.assertEqual('dialogue-pages-123-2', retried_a['artifactName'])
+        self.assertNotEqual(prepared_a['artifactName'], retried_a['artifactName'])
+        tool.check_deployment(retried_a['persistenceCommit'], retried_a['artifactName'],
+                              '502', '123', '2', remote=str(self.remote))
+        with self.assertRaisesRegex(ValueError, 'DEPLOYMENT_ARTIFACT_IDENTITY'):
+            tool.check_deployment(retried_a['persistenceCommit'], prepared_a['artifactName'],
+                                  '502', '123', '2', remote=str(self.remote))
+
 
 class PropagationTests(unittest.TestCase):
     def test_only_propagation_http_codes_retry_with_separate_attempt_paths(self):
@@ -347,6 +415,102 @@ class WorkflowContractTests(unittest.TestCase):
             path.write_text(text.replace(guard, '', 1))
             with self.assertRaises(ValueError):
                 tool.check_workflow(path)
+
+
+class WorkflowBoundaryFixTests(unittest.TestCase):
+    def artifact_paths(self, name, temporary):
+        text = (ROOT / '.github/workflows/publish.yml').read_text()
+        section = text.split('name: ' + name + '\n', 1)[1]
+        block = section.split('          path: |\n', 1)[1]
+        lines = []
+        for line in block.splitlines():
+            if not line.startswith('            '):
+                break
+            lines.append(line.strip().replace('${{ runner.temp }}', str(temporary)).replace('${{runner.temp}}', str(temporary)))
+        return {str(Path(path).relative_to(temporary))
+                for pattern in lines for path in glob.glob(pattern, recursive=True)
+                if Path(path).is_file()}
+
+    def test_evidence_paths_include_owned_receipts_but_exclude_caches_and_retained_docs(self):
+        included = [
+            'dialogue-publisher/publisher.json',
+            'dialogue-publisher/attempt-1/full-tree.json',
+            'dialogue-publisher/attempt-1/importer.log',
+            'dialogue-publisher/attempt-1/push.log',
+            'dialogue-anonymous/verification.json',
+            'dialogue-anonymous/java-resolver.log',
+            'dialogue-anonymous/artifacts/http-receipts.json',
+            'dialogue-anonymous/protocol/smoke-public-26.2.json',
+            'dialogue-anonymous/protocol/smoke-public-26.2.log',
+            'dialogue-anonymous/consumers/java/build/test-origins/java.log',
+            'dialogue-anonymous/consumers/kotlin/build/test-origins/kotlin.log',
+            'dialogue-propagation/propagation-1.json',
+            'dialogue-propagation/attempt-2/http-receipts.json',
+            'anonymous-deployment-inputs.json',
+        ]
+        excluded = [
+            'dialogue-publisher/attempt-1/site/guide.json',
+            'dialogue-publisher/attempt-1/site/guide.log',
+            'dialogue-anonymous/homes/java/gradle/daemon/daemon-123.out.log',
+            'dialogue-anonymous/homes/kotlin/gradle/caches/sentinel.json',
+            'dialogue-anonymous/consumers/java/build/other/sentinel.json',
+            'dialogue-propagation/attempt-2/maven/_releases/2.0.0/manifest.json',
+        ]
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for name in included + excluded:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b'offline sentinel')
+            selected = self.artifact_paths('dialogue-publisher-evidence', root)
+            selected |= self.artifact_paths('dialogue-anonymous-consumer-evidence', root)
+            self.assertEqual(set(included), selected)
+            self.assertTrue(set(excluded).isdisjoint(selected))
+
+    def test_actual_anonymous_shell_strips_default_runner_actor_and_token_environment(self):
+        text = (ROOT / '.github/workflows/publish.yml').read_text()
+        step = text.split('      - name: Verify the deployment through credential-absent cold consumers\n', 1)[1]
+        block = step.split('        run: |\n', 1)[1]
+        lines = []
+        for line in block.splitlines():
+            if line and not line.startswith('          '):
+                break
+            lines.append(line[10:] if line else '')
+        script = '\n'.join(lines) + '\n'
+        with tempfile.TemporaryDirectory() as temporary:
+            work = Path(temporary)
+            recorder = work / 'record.py'
+            recorder.write_text("import json,os,sys\nfrom pathlib import Path\n"
+                                "with Path(os.environ['BOUNDARY_LOG']).open('a') as out:\n"
+                                " out.write(json.dumps({'args':sys.argv[1:],'present':"
+                                "[n for n in ('GITHUB_ACTOR','GITHUB_TOKEN','GH_TOKEN') if n in os.environ]})+'\\n')\n")
+            fake = work / 'bin/python3'
+            fake.parent.mkdir()
+            fake.write_text('#!/bin/sh\nexec /usr/bin/python3 "' + str(recorder) + '" "$@"\n')
+            fake.chmod(0o755)
+            environment = os.environ.copy()
+            environment.update(PATH=str(fake.parent) + os.pathsep + environment['PATH'],
+                               BOUNDARY_LOG=str(work / 'boundary.jsonl'),
+                               RUNNER_TEMP=str(work), GITHUB_REF_NAME='v2.0.0',
+                               SOURCE_COMMIT='a' * 40, GITHUB_ACTOR='synthetic-runner',
+                               GITHUB_TOKEN='DUMMY-test-token', GH_TOKEN='DUMMY-test-token')
+            subprocess.run(['bash', '-e', '-c', script], cwd=ROOT, env=environment, check=True)
+            records = [json.loads(line) for line in (work / 'boundary.jsonl').read_text().splitlines()]
+            entries = [entry for entry in records if entry['args'] and entry['args'][0] in
+                       ('tools/publish_dialogue_pages.py', 'tools/verify_dialogue_release.py')]
+            self.assertEqual(2, len(entries))
+            for entry in entries:
+                self.assertEqual([], entry['present'], entry['args'])
+
+    def test_deployment_step_checks_freshness_immediately_before_bound_artifact(self):
+        text = (ROOT / '.github/workflows/publish.yml').read_text()
+        deploy = text.split('  deploy-pages:\n', 1)[1].split('  verify-anonymous-consumers:\n', 1)[0]
+        steps = re.split(r'^      - ', deploy, flags=re.M)[1:]
+        action = next(index for index, step in enumerate(steps)
+                      if 'actions/deploy-pages@' in step)
+        self.assertIn('tools/publish_dialogue_pages.py check-deployment', steps[action - 1])
+        self.assertIn('--artifact-name "$PAGES_ARTIFACT_NAME"', steps[action - 1])
+        self.assertIn('artifact_name: ${{ needs.prepare-pages.outputs.artifact-name }}', steps[action])
 
 
 if __name__ == '__main__':

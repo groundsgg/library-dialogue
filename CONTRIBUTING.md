@@ -58,7 +58,12 @@ history without force, retains prior documentation and releases, and deploys the
 complete validated snapshot including valid hidden files. Public-site and full
 Git-history capacity are independent gates. A differing existing CLI release
 asset fails; identical bytes skip upload, and partial uploads add only validated
-missing members. A deployment retry reuses identical already persisted bytes.
+missing members. A deployment retry may reuse its prepared artifact only while that exact
+persistence commit is still the current upstream `gh-pages` head. The workflow
+checks immediately before deployment and selects the preparation's unique
+run/attempt artifact name. If a later tag has appended, a deploy-only retry fails
+with an explicit instruction to **rerun all jobs**, so preparation includes the
+latest retained tree; an older cached artifact is never silently redeployed.
 
 One fixed workflow concurrency group covers all tags, preparation, persistence,
 deployment and anonymous verification. `queue: max` and
@@ -93,7 +98,12 @@ python3 tools/verify_dialogue_release.py \
 
 The separate hosted job uses JDK 25, no Packages credential environment, no
 persisted checkout credentials or restored Gradle/Maven cache, and cold distinct
-consumer homes. Only bounded anonymous HTTP propagation failures are retried;
+consumer homes. The anonymous process boundary explicitly clears the runner's
+`GITHUB_ACTOR`, `GITHUB_TOKEN` and `GH_TOKEN` before both transport preflight and
+the exact verifier CLI. Evidence selects owned root receipts/logs, HTTP/protocol
+outputs and explicit Java/Kotlin test-origin logs; consumer caches/homes and
+retained public documentation are excluded. Only bounded anonymous HTTP
+propagation failures are retried;
 authentication, alternate repositories and rebuilding are never retry routes.
 Success requires `DIALOGUE_ANONYMOUS_REMOTE_CONSUMERS_OK` together with final HTTP
 URLs/hashes, actual resolver downloads, loaded-JAR origins and CLI/protocol/

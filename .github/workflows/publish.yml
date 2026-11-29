@@ -115,6 +115,8 @@ jobs:
       persistence-commit: ${{ steps.persistence.outputs.persistence-commit }}
       tree-sha256: ${{ steps.persistence.outputs.tree-sha256 }}
       artifact-id: ${{ steps.pages-artifact.outputs.artifact_id }}
+      artifact-name: ${{ steps.persistence.outputs.artifact-name }}
+      prepared-attempt: ${{ steps.persistence.outputs.prepared-attempt }}
     env:
       GH_TOKEN: ${{ github.token }}
       GITHUB_TOKEN: ${{ github.token }}
@@ -145,6 +147,7 @@ jobs:
         uses: >-
           actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
         with:
+          name: ${{ steps.persistence.outputs.artifact-name }}
           path: ${{ steps.persistence.outputs.site-path }}
           include-hidden-files: true
       - uses: actions/upload-artifact@v6
@@ -152,8 +155,10 @@ jobs:
         with:
           name: dialogue-publisher-evidence
           path: |
-            ${{ runner.temp }}/dialogue-publisher/**/*.json
-            ${{ runner.temp }}/dialogue-publisher/**/*.log
+            ${{runner.temp}}/dialogue-publisher/publisher.json
+            ${{runner.temp}}/dialogue-publisher/attempt-*/full-tree.json
+            ${{runner.temp}}/dialogue-publisher/attempt-*/importer.log
+            ${{runner.temp}}/dialogue-publisher/attempt-*/push.log
 
   deploy-pages:
     needs: prepare-pages
@@ -168,15 +173,35 @@ jobs:
     outputs:
       page-url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare-pages.outputs.source-commit }}
+          persist-credentials: false
       - name: Configure the existing Pages site without enabling it
         # actions/configure-pages v6.0.0; administrative enablement is separate.
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d
         with:
           enablement: false
+      - name: Refuse a stale cached artifact before deployment
+        env:
+          PERSISTENCE_COMMIT: >-
+            ${{ needs.prepare-pages.outputs.persistence-commit }}
+          PAGES_ARTIFACT_NAME: ${{ needs.prepare-pages.outputs.artifact-name }}
+          PAGES_ARTIFACT_ID: ${{ needs.prepare-pages.outputs.artifact-id }}
+          PREPARED_ATTEMPT: ${{ needs.prepare-pages.outputs.prepared-attempt }}
+        shell: bash
+        run: |
+          python3 tools/publish_dialogue_pages.py check-deployment \
+            --persistence-commit "$PERSISTENCE_COMMIT" \
+            --artifact-name "$PAGES_ARTIFACT_NAME" \
+            --artifact-id "$PAGES_ARTIFACT_ID" \
+            --run-id "$GITHUB_RUN_ID" --run-attempt "$PREPARED_ATTEMPT"
       - name: Deploy the exact retained artifact
         id: deployment
         # actions/deploy-pages v5.0.1; deployment_id is not an action output.
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+        with:
+          artifact_name: ${{ needs.prepare-pages.outputs.artifact-name }}
       - name: Record the completed deployment step and exact input identity
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
@@ -185,13 +210,15 @@ jobs:
             ${{ needs.prepare-pages.outputs.persistence-commit }}
           TREE_SHA256: ${{ needs.prepare-pages.outputs.tree-sha256 }}
           PAGES_ARTIFACT_ID: ${{ needs.prepare-pages.outputs.artifact-id }}
+          PAGES_ARTIFACT_NAME: ${{ needs.prepare-pages.outputs.artifact-name }}
         shell: bash
         run: |
           python3 - <<'PYTHON'
           import json, os
           from pathlib import Path
           names = ('PAGE_URL', 'SOURCE_COMMIT', 'PERSISTENCE_COMMIT',
-                   'TREE_SHA256', 'PAGES_ARTIFACT_ID', 'GITHUB_RUN_ID',
+                   'TREE_SHA256', 'PAGES_ARTIFACT_ID', 'PAGES_ARTIFACT_NAME',
+                   'GITHUB_RUN_ID',
                    'GITHUB_RUN_ATTEMPT', 'GITHUB_JOB', 'GITHUB_REPOSITORY')
           receipt = {name: os.environ[name] for name in names}
           receipt.update(environment='github-pages', deploymentStep='success')
@@ -228,6 +255,7 @@ jobs:
           PAGE_URL: ${{ needs.deploy-pages.outputs.page-url }}
         shell: bash
         run: |
+          unset GITHUB_ACTOR GITHUB_TOKEN GH_TOKEN
           python3 - <<'PYTHON'
           import json, os
           from pathlib import Path
@@ -252,7 +280,14 @@ jobs:
         with:
           name: dialogue-anonymous-consumer-evidence
           path: |
-            ${{ runner.temp }}/dialogue-anonymous/**/*.log
-            ${{ runner.temp }}/dialogue-anonymous/**/*.json
-            ${{ runner.temp }}/dialogue-propagation/**/*.json
-            ${{ runner.temp }}/anonymous-deployment-inputs.json
+            ${{runner.temp}}/dialogue-anonymous/*.log
+            ${{runner.temp}}/dialogue-anonymous/*.json
+            ${{runner.temp}}/dialogue-anonymous/artifacts/http-receipts.json
+            ${{runner.temp}}/dialogue-anonymous/artifacts/public-artifacts.json
+            ${{runner.temp}}/dialogue-anonymous/protocol/*.log
+            ${{runner.temp}}/dialogue-anonymous/protocol/*.json
+            ${{runner.temp}}/dialogue-anonymous/consumers/java/build/test-origins/java.log
+            ${{runner.temp}}/dialogue-anonymous/consumers/kotlin/build/test-origins/kotlin.log
+            ${{runner.temp}}/dialogue-propagation/propagation-*.json
+            ${{runner.temp}}/dialogue-propagation/attempt-*/http-receipts.json
+            ${{runner.temp}}/anonymous-deployment-inputs.json

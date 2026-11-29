@@ -158,8 +158,8 @@ def prepare_pages(source, version, tag, source_commit, work, publisher, run_id,
             blob = subprocess.check_output(
                 ['git', '-C', str(persistence), 'hash-object', '-w', '--stdin'],
                 input=payload, timeout=60).decode().strip()
-            index_entries.append('100644 ' + blob + '\t' + name + '\n')
-        git(persistence, 'update-index', '--index-info', input=''.join(index_entries))
+            index_entries.append('100644 ' + blob + '\t' + name + '\0')
+        git(persistence, 'update-index', '-z', '--index-info', input=''.join(index_entries))
         tree = git(persistence, 'write-tree').stdout.strip()
         if previous and tree == git(persistence, 'rev-parse', previous + '^{tree}').stdout.strip():
             commit = previous  # Deployment-only retry: identical persisted bytes.
@@ -184,6 +184,7 @@ def prepare_pages(source, version, tag, source_commit, work, publisher, run_id,
             raise ValueError('PERSISTENCE_RACE_LIMIT')
         receipt = {'version': version, 'tag': tag, 'sourceCommit': source_commit,
                    'persistenceCommit': commit, 'previousCommit': previous,
+                   'artifactName': 'dialogue-pages-' + run_id + '-' + run_attempt,
                    'treeSha256': full_tree['treeSha256'], 'gitTree': tree,
                    'sitePath': str(site), 'fullTreeEvidence': str(evidence),
                    'publisher': {'actor': publisher, 'runId': run_id,
@@ -191,6 +192,37 @@ def prepare_pages(source, version, tag, source_commit, work, publisher, run_id,
         (work / 'publisher.json').write_text(json.dumps(receipt, indent=2) + '\n')
         return receipt
     raise ValueError('PERSISTENCE_RACE_LIMIT')
+
+
+def check_deployment(persistence_commit, artifact_name, artifact_id, run_id,
+                     prepared_attempt, *, remote=REMOTE):
+    """Refuse cached artifacts whose prepared tree is no longer current.
+
+    Run immediately before deploy-pages under the same workflow lock. A stale
+    deploy-only rerun must rerun all jobs to prepare the current retained tree.
+    The prepared artifact name, rather than the deploy rerun's attempt number,
+    selects exactly the artifact produced by that successful preparation.
+    """
+    identifiers = (artifact_id, run_id, prepared_attempt)
+    if (not all(isinstance(value, str) and re.fullmatch('[1-9][0-9]*', value)
+                for value in identifiers)
+            or artifact_name != 'dialogue-pages-' + run_id + '-' + prepared_attempt
+            or not isinstance(persistence_commit, str)
+            or not re.fullmatch('[0-9a-f]{40}', persistence_commit)):
+        raise ValueError('DEPLOYMENT_ARTIFACT_IDENTITY')
+    result = run(['git', 'ls-remote', '--exit-code', '--heads', remote,
+                  'refs/heads/gh-pages'])
+    lines = result.stdout.strip().splitlines()
+    if len(lines) != 1 or not re.fullmatch('[0-9a-f]{40}\trefs/heads/gh-pages', lines[0]):
+        raise ValueError('DEPLOYMENT_PERSISTENCE_HEAD')
+    current = lines[0].split('\t')[0]
+    if current != persistence_commit:
+        raise ValueError('DEPLOYMENT_STALE_PREPARATION: rerun all jobs to reprepare '
+                         'the current retained tree; expected=' + persistence_commit
+                         + ', current=' + current)
+    return {'persistenceCommit': current, 'artifactName': artifact_name,
+            'artifactId': artifact_id, 'runId': run_id,
+            'preparedAttempt': prepared_attempt}
 
 
 def await_pages(version, source_commit, work):
@@ -260,6 +292,7 @@ def check_workflow(path):
                                  ('prepare-pages', 'deploy-pages', 'verify-anonymous-consumers'))
     for expected in ('fetch-depth: 0', 'persist-credentials: false',
                      'include-hidden-files: true',
+                     'name: ${{ steps.persistence.outputs.artifact-name }}',
                      'actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9'):
         if expected not in prepare:
             raise ValueError('WORKFLOW_PREPARATION')
@@ -268,13 +301,22 @@ def check_workflow(path):
                      'actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346'):
         if expected not in deploy:
             raise ValueError('WORKFLOW_DEPLOYMENT')
+    deploy_steps = re.split(r'^      - ', deploy, flags=re.M)[1:]
+    deployment = next((index for index, step in enumerate(deploy_steps)
+                       if 'actions/deploy-pages@' in step), 0)
+    if (not deployment or 'tools/publish_dialogue_pages.py check-deployment'
+            not in deploy_steps[deployment - 1]
+            or 'artifact_name: ${{ needs.prepare-pages.outputs.artifact-name }}'
+            not in deploy_steps[deployment]):
+        raise ValueError('WORKFLOW_DEPLOYMENT_FRESHNESS')
     if '--clobber' in text:
         raise ValueError('WORKFLOW_ASSET_REPLACEMENT')
     if (any(word in anonymous for word in ('packages:', 'GITHUB_TOKEN:', 'GH_TOKEN:',
                                           'GITHUB_ACTOR:', 'setup-gradle', 'cache:'))
             or 'persist-credentials: false' not in anonymous):
         raise ValueError('WORKFLOW_ANONYMOUS_CREDENTIALS')
-    for expected in ('tools/verify_dialogue_release.py', '--fetch-cli',
+    for expected in ('unset GITHUB_ACTOR GITHUB_TOKEN GH_TOKEN',
+                     'tools/verify_dialogue_release.py', '--fetch-cli',
                      '--source-commit "$SOURCE_COMMIT"', '--version "${GITHUB_REF_NAME#v}"',
                      '--repository https://groundsgg.github.io/library-dialogue/maven/',
                      'ref: ${{ needs.prepare-pages.outputs.source-commit }}',
@@ -288,7 +330,7 @@ def check_workflow(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation', choices=('cli-assets', 'prepare', 'await-pages', 'check-workflow'))
+    parser.add_argument('operation', choices=('cli-assets', 'prepare', 'check-deployment', 'await-pages', 'check-workflow'))
     parser.add_argument('--version')
     parser.add_argument('--tag')
     parser.add_argument('--source-commit')
@@ -296,6 +338,9 @@ def main():
     parser.add_argument('--cli-zip', type=Path)
     parser.add_argument('--cli-checksum', type=Path)
     parser.add_argument('--work-dir', type=Path)
+    parser.add_argument('--persistence-commit')
+    parser.add_argument('--artifact-name')
+    parser.add_argument('--artifact-id')
     parser.add_argument('--publisher')
     parser.add_argument('--run-id')
     parser.add_argument('--run-attempt')
@@ -312,8 +357,13 @@ def main():
             if os.environ.get('GITHUB_OUTPUT'):
                 with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
                     for name, key in [('site-path', 'sitePath'), ('persistence-commit', 'persistenceCommit'),
-                                      ('tree-sha256', 'treeSha256'), ('source-commit', 'sourceCommit')]:
+                                      ('tree-sha256', 'treeSha256'), ('source-commit', 'sourceCommit'),
+                                      ('artifact-name', 'artifactName')]:
                         output.write(name + '=' + receipt[key] + '\n')
+                    output.write('prepared-attempt=' + receipt['publisher']['runAttempt'] + '\n')
+        elif args.operation == 'check-deployment':
+            check_deployment(args.persistence_commit, args.artifact_name, args.artifact_id,
+                             args.run_id, args.run_attempt)
         elif args.operation == 'await-pages':
             await_pages(args.version, args.source_commit, args.work_dir)
         else:
