@@ -45,6 +45,12 @@ dependencies {
 
 application { mainClass.set("example.DialogueDemo") }
 
+tasks.register<JavaExec>("runMinimal") {
+    mainClass.set("example.MinimalDialogueDemo")
+    classpath = sourceSets.main.get().runtimeClasspath
+    dependsOn(tasks.classes)
+}
+
 tasks.test {
     useJUnitPlatform()
     systemProperty("minestom.inside-test", "true")

@@ -103,6 +103,7 @@ def free_port():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--profile', choices=PROFILES, default='public-26.2')
+    parser.add_argument('--entry', choices=['showcase', 'minimal'], default='showcase')
     parser.add_argument('--consumer', choices=['basic', 'npc'], default='basic')
     parser.add_argument('--active-shutdown', action='store_true', help='Terminate with an active server-side dialogue and verify cleanup ordering')
     parser.add_argument('--grounds-classpath-file', type=Path)
@@ -110,6 +111,9 @@ def main():
     parser.add_argument('--java')
     parser.add_argument('--artifact-manifest', type=Path, default=ROOT / '.evidence/public-artifacts.json')
     args = parser.parse_args()
+    minimal = args.entry == 'minimal'
+    if minimal and (args.profile != 'public-26.2' or args.consumer != 'basic' or args.active_shutdown):
+        parser.error('Minimal entry requires public-26.2/basic without active shutdown')
     runtime = runtime_paths(args.profile, args.grounds_classpath_file)
     if args.client:
         subprocess.run(['python3', str(ROOT / 'tools/check_client_profiles.py'), '--client', str(args.client), '--profile', args.profile], check=True)
@@ -120,6 +124,8 @@ def main():
         raise ValueError('Build the independent consumer with installDist first')
     origins = verify_libraries(libraries, args.artifact_manifest)
     main_class = 'example.DialogueDemo' if args.consumer == 'basic' else 'example.PersonalDialogueDemo'
+    if minimal:
+        main_class = 'example.MinimalDialogueDemo'
     if runtime:
         compiled = [project / 'build/classes' / language / 'groundsProfile'
                     for language in ('kotlin', 'java')]
@@ -134,21 +140,30 @@ def main():
     java = args.java or (str(Path(os.environ['JAVA_HOME']) / 'bin/java') if 'JAVA_HOME' in os.environ else shutil.which('java'))
     if not java:
         raise ValueError('Set JAVA_HOME to JDK 25 or supply --java')
-    port, pack_port = free_port(), free_port()
+    port = free_port()
+    pack_port = None if minimal else free_port()
     while port == pack_port:
         pack_port = free_port()
-    command = [java, '-Djava.net.preferIPv4Stack=true', '-Ddialogue.profile=' + args.profile, '-Ddialogue.port=' + str(port), '-Ddialogue.packPort=' + str(pack_port), '-cp', os.pathsep.join(map(str, classpath)), main_class]
+    command = [java, '-Djava.net.preferIPv4Stack=true', '-Ddialogue.profile=' + args.profile, '-Ddialogue.port=' + str(port)]
+    if pack_port is not None:
+        command.append('-Ddialogue.packPort=' + str(pack_port))
+    command.extend(['-cp', os.pathsep.join(map(str, classpath)), main_class])
     if args.active_shutdown:
         command.append('--shutdown-probe')
     evidence = ROOT / '.evidence'
     evidence.mkdir(exist_ok=True)
-    log_path = evidence / ('smoke-' + args.profile + '-' + args.consumer + '.log')
+    evidence_name = 'smoke-' + args.profile + '-' + args.consumer + ('-minimal' if minimal else '')
+    log_path = evidence / (evidence_name + '.log')
     report = {'profile': args.profile, 'consumer': args.consumer, 'visual_client_verified': False, 'libraries': origins, 'runtime': [{'name': p.name, 'sha256': sha256(p)} for p in runtime]}
+    if minimal:
+        report['entry'] = 'minimal'
     with log_path.open('w') as log:
         process = subprocess.Popen(command, cwd=project, stdout=log, stderr=subprocess.STDOUT)
         try:
             deadline = time.monotonic() + 25
             ready_marker = 'DIALOGUE_DEMO_ACTIVE_SHUTDOWN_READY' if args.active_shutdown else 'DIALOGUE_DEMO_READY'
+            if minimal:
+                ready_marker = 'DIALOGUE_MINIMAL_READY'
             while ready_marker not in log_path.read_text():
                 if process.poll() is not None:
                     raise RuntimeError('Demo exited before readiness; inspect ' + str(log_path))
@@ -169,18 +184,19 @@ def main():
                 assert read_varint(pong) == 1 and struct.unpack('>q', read_exact(pong, 8))[0] == nonce
                 report['minecraft_status'] = status['version']
                 report['ping'] = 'passed'
-            with urllib.request.urlopen('http://127.0.0.1:' + str(pack_port) + '/dialogue-demo.zip', timeout=3) as response:
-                content = response.read(32 * 1024 * 1024 + 1)
-                assert response.headers['Content-Type'] == 'application/zip' and len(content) <= 32 * 1024 * 1024
-            with zipfile.ZipFile(io.BytesIO(content)) as pack:
-                metadata = json.loads(pack.read('pack.mcmeta'))
-                protocol, major, minor = PROFILES[args.profile]
-                assert metadata['pack']['min_format'] == [major, minor] and metadata['pack']['max_format'] == [major, minor]
-                assert 'assets/dialogue/font/mask.json' in pack.namelist()
-                assert not any(name.startswith('assets/minecraft/') for name in pack.namelist())
-                if args.consumer == 'npc':
-                    assert 'assets/npc_demo/items/head.json' in pack.namelist()
-            report['pack'] = {'sha256': hashlib.sha256(content).hexdigest(), 'bytes': len(content), 'metadata': metadata}
+            if not minimal:
+                with urllib.request.urlopen('http://127.0.0.1:' + str(pack_port) + '/dialogue-demo.zip', timeout=3) as response:
+                    content = response.read(32 * 1024 * 1024 + 1)
+                    assert response.headers['Content-Type'] == 'application/zip' and len(content) <= 32 * 1024 * 1024
+                with zipfile.ZipFile(io.BytesIO(content)) as pack:
+                    metadata = json.loads(pack.read('pack.mcmeta'))
+                    protocol, major, minor = PROFILES[args.profile]
+                    assert metadata['pack']['min_format'] == [major, minor] and metadata['pack']['max_format'] == [major, minor]
+                    assert 'assets/dialogue/font/mask.json' in pack.namelist()
+                    assert not any(name.startswith('assets/minecraft/') for name in pack.namelist())
+                    if args.consumer == 'npc':
+                        assert 'assets/npc_demo/items/head.json' in pack.namelist()
+                report['pack'] = {'sha256': hashlib.sha256(content).hexdigest(), 'bytes': len(content), 'metadata': metadata}
         finally:
             stop_started = time.monotonic()
             if process.poll() is None:
@@ -194,13 +210,16 @@ def main():
             report['shutdown_ms'] = round((time.monotonic() - stop_started) * 1000)
     output = log_path.read_text()
     assert 'DEMO_CLEANUP_FAILED' not in output and 'Minestom server stopped successfully' in output, 'Inspect ' + str(log_path)
-    if args.active_shutdown:
+    if minimal:
+        assert 'DIALOGUE_MINIMAL_RESOURCES_CLOSED' in output, 'Minimal resources not closed; inspect ' + str(log_path)
+        assert output.index('DIALOGUE_MINIMAL_RESOURCES_CLOSED') < output.index('Stopping Minestom server.'), 'Engine stopped before owned dialogue resources'
+    if not minimal:
         assert 'DEMO_RESOURCES_CLOSED' in output, 'Active dialogue resources not closed; inspect ' + str(log_path)
         assert output.index('DEMO_RESOURCES_CLOSED') < output.index('Stopping Minestom server.'), 'Engine stopped before owned dialogue resources'
     report['active_dialogue_shutdown_verified'] = args.active_shutdown
-    path = evidence / ('smoke-' + args.profile + '-' + args.consumer + '.json')
+    path = evidence / (evidence_name + '.json')
     path.write_text(json.dumps(report, indent=2) + '\n')
-    print('MINESTOM_SMOKE_OK ' + args.profile + ' ' + args.consumer + ' pack=' + report['pack']['sha256'])
+    print('MINESTOM_SMOKE_OK ' + args.profile + ' ' + args.consumer + (' entry=minimal' if minimal else ' pack=' + report['pack']['sha256']))
 
 
 if __name__ == '__main__':

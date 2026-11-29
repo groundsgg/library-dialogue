@@ -1,3 +1,4 @@
+---
 name: Public dialogue build
 on:
   pull_request:
@@ -16,33 +17,54 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: "25"
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew check publishAllPublicationsToReviewRepository :dialogue-cli:distZip
+      - run: >-
+          ./gradlew check publishAllPublicationsToReviewRepository
+          :dialogue-cli:distZip
       - run: python3 tools/verify_public_artifacts.py
       - name: Check supported signatures and documentation
-        run: python3 tools/check_dialogue_boundary.py --repository .evidence/maven --version 0.1.0-SNAPSHOT --evidence .evidence/supported-boundary
+        run: >-
+          python3 tools/check_dialogue_boundary.py
+          --repository .evidence/maven --version 0.1.0-SNAPSHOT
+          --evidence .evidence/supported-boundary
       - name: Verify compiled older siblings with newer Core and Presentation
-        run: python3 tools/check_dialogue_siblings.py --repository .evidence/maven --version 0.1.0-SNAPSHOT --work-dir .evidence/sibling-matrix
-      - run: python3 tools/check_dialogue_major_candidate.py --check --repository .evidence/maven --version 0.1.0-SNAPSHOT
+        run: >-
+          python3 tools/check_dialogue_siblings.py
+          --repository .evidence/maven --version 0.1.0-SNAPSHOT
+          --work-dir .evidence/sibling-matrix
+      - run: >-
+          python3 tools/check_dialogue_major_candidate.py --check
+          --repository .evidence/maven --version 0.1.0-SNAPSHOT
       - run: python3 -m unittest discover -s tools -p '*_test.py'
       - name: Verify fresh local Maven and ZIP consumers
         run: >-
           python3 tools/verify_dialogue_release.py
           --repository "file:${{ github.workspace }}/.evidence/maven"
           --version 0.1.0-SNAPSHOT
-          --cli-zip dialogue-cli/build/distributions/dialogue-cli-0.1.0-SNAPSHOT.zip
+          --cli-zip
+          dialogue-cli/build/distributions/dialogue-cli-0.1.0-SNAPSHOT.zip
           --work-dir .evidence/local-consumers --allow-local-review
-      - run: python3 tools/check_dialogue_compatibility.py --binary-consumers --repository .evidence/maven --version 0.1.0-SNAPSHOT
+      - run: >-
+          python3 tools/check_dialogue_compatibility.py --binary-consumers
+          --repository .evidence/maven --version 0.1.0-SNAPSHOT
       - name: Run credential-free Minestom application and protocol smoke
         run: |
-          ./gradlew -p examples/standalone-minestom test installDist run --args=--smoke "-PdialogueRepository=file:${GITHUB_WORKSPACE}/.evidence/maven"
-          python3 tools/minestom_smoke.py --profile public-26.2 --active-shutdown
+          ./gradlew -p examples/standalone-minestom test installDist run \
+            --args=--smoke \
+            "-PdialogueRepository=file:${GITHUB_WORKSPACE}/.evidence/maven"
+          python3 tools/minestom_smoke.py --profile public-26.2 \
+            --active-shutdown
+          python3 tools/minestom_smoke.py --profile public-26.2 --entry minimal
       - run: ./gradlew :examples:headless-dialogue:run --args=--smoke
-      - run: ./gradlew :examples:headless-dialogue:run --args=--presentation-smoke
+      - run: >-
+          ./gradlew :examples:headless-dialogue:run
+          --args=--presentation-smoke
 
   personal-npc-consumer:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -55,14 +77,17 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: "25"
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew publishAllPublicationsToReviewRepository
       - name: Test selected NPC integration with actual personal actors
         run: |
-          ./gradlew -p fixtures/npc-dialogue-consumer test installDist run --args=--smoke "-PdialogueRepository=file:${GITHUB_WORKSPACE}/.evidence/maven"
+          ./gradlew -p fixtures/npc-dialogue-consumer test installDist run \
+            --args=--smoke \
+            "-PdialogueRepository=file:${GITHUB_WORKSPACE}/.evidence/maven"
           python3 tools/verify_public_artifacts.py
-          python3 tools/minestom_smoke.py --profile public-26.2 --consumer npc --active-shutdown
+          python3 tools/minestom_smoke.py --profile public-26.2 \
+            --consumer npc --active-shutdown
 
   cli-launchers:
     strategy:
@@ -74,12 +99,14 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: "25"
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew :dialogue-cli:test :dialogue-cli:distZip
       - name: Verify native Windows batch invocation
         if: runner.os == 'Windows'
-        run: python -m unittest discover -s tools -p check_cli_distribution_test.py -k windowsBatchLauncher
+        run: >-
+          python -m unittest discover -s tools
+          -p check_cli_distribution_test.py -k windowsBatchLauncher
       - name: Run actual standalone launcher with spaces and Unicode
         run: >-
           python tools/check_cli_distribution.py

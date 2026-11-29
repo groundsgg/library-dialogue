@@ -72,13 +72,24 @@ See [architecture](architecture.md) for the corresponding types and [host contra
 
 ## Add Minestom or author tooling
 
-For a neutral graphical demo, first publish the local review artifacts, then run:
+Start with the complete [minimal Kotlin application](../examples/standalone-minestom/src/main/kotlin/example/MinimalDialogueDemo.kt). After publishing the local review artifacts above, run:
+
+```sh
+./gradlew --no-parallel --max-workers=1 -p examples/standalone-minestom runMinimal \
+  "-PdialogueRepository=file:$PWD/.evidence/maven" \
+  -PdialogueVersion=0.1.0-SNAPSHOT
+```
+
+This independent application uses public Minestom `2026.10.07-26.2`, validated one-message content and clickable semantic chat. Connect to `localhost:25578`, use `/dialogue`, then click Continue or use `/cancel`. It needs no resource-pack acceptance, NPC engine or Grounds token. `--args=--help` exits before engine initialization; `--args=--smoke` opens, completes and cleans up the same real dialogue with a headless player. The host closes before Minestom stops.
+
+For the optional graphical and lifecycle showcase, keep the original entry:
 
 ```sh
 ./gradlew --no-parallel --max-workers=1 -p examples/standalone-minestom run \
-  "-PdialogueRepository=file:$PWD/.evidence/maven"
+  "-PdialogueRepository=file:$PWD/.evidence/maven" \
+  -PdialogueVersion=0.1.0-SNAPSHOT
 ```
 
-This is an independent Kotlin application with public Minestom `2026.10.07-26.2`, no Grounds token and no NPC engine. Connect to `localhost:25578`, accept the loopback pack and run `/dialogue`. Rejected/missing packs use semantic chat. [Demo commands and profiles](../examples/standalone-minestom/README.md) cover the larger showcase; [Minestom integration](minestom-integration.md) explains pack registration, input and borrowed speakers. Declare Minestom yourself: it is compile-only in the adapter. The optional Grounds 26.3 profile requires an explicit matching fork runtime.
+Connect to `localhost:25578`, accept its loopback pack on port `25579` and use `/dialogue`. Rejected/missing packs use semantic chat. Use different game ports if running both entries. [Example commands and profiles](../examples/standalone-minestom/README.md) cover port overrides and the larger showcase; [Minestom integration](minestom-integration.md) explains pack registration, input and borrowed speakers. Declare Minestom yourself: it is compile-only in the adapter. The optional Grounds 26.3 profile requires an explicit matching fork runtime. Published versions require their matching source checkout and explicit `dialogueRepository` / `dialogueVersion`; remote access remains separate from this local review.
 
 [CLI](../dialogue-cli/README.md) validates named authoring inputs; [testkit](../dialogue-testkit/README.md) supplies deterministic virtual time. For source changes and artifact/distribution verification, see [Contributing](../CONTRIBUTING.md).

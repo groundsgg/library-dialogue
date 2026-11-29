@@ -44,6 +44,19 @@ class ReleaseVerifierTests(unittest.TestCase):
    self.assertIn('DIALOGUE_LOCAL_CONSUMERS_OK',result.stdout)
    self.assertIn('CLI_DISTRIBUTION_OK',result.stdout)
    self.assertNotIn('DIALOGUE_REMOTE_CONSUMERS_OK',result.stdout)
+   minimal=(Path(temporary)/'fresh/standalone-minimal.log').read_text()
+   self.assertIn('DIALOGUE_MINIMAL_SMOKE_OK',minimal)
+   self.assertIn('DIALOGUE_MINIMAL_RESOURCES_CLOSED',minimal)
+   self.assertLess(minimal.index('DIALOGUE_MINIMAL_RESOURCES_CLOSED'),minimal.index('Stopping Minestom server.'))
+   help_log=(Path(temporary)/'fresh/standalone-minimal-help.log').read_text()
+   self.assertIn('Usage:',help_log)
+   self.assertNotIn('DIALOGUE_MINIMAL_READY',help_log)
+   self.assertNotIn('Starting Minestom',help_log)
+   invalid_log=(Path(temporary)/'fresh/standalone-minimal-invalid.log').read_text()
+   self.assertIn('Unknown argument',invalid_log)
+   self.assertIn('Usage:',invalid_log)
+   self.assertNotIn('DIALOGUE_MINIMAL_READY',invalid_log)
+   self.assertNotIn('Starting Minestom',invalid_log)
 
 class RedirectCredentialRegressions(unittest.TestCase):
  def test_crossOriginRedirectCannotReceivePackageCredential(self):
