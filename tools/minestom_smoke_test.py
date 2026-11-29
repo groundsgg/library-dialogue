@@ -21,3 +21,12 @@ class RuntimeSelectionTest(unittest.TestCase):
             self.assertEqual([jar],smoke.runtime_paths('grounds-26.3',config))
             jar.unlink()
             with self.assertRaises(ValueError):smoke.runtime_paths('grounds-26.3',config)
+
+class MinimalEntrySelectionTest(unittest.TestCase):
+    def test_unsupported_minimal_combinations_reject_before_startup(self):
+        import subprocess, sys
+        for arguments in (['--consumer', 'npc'], ['--profile', 'grounds-26.3'], ['--active-shutdown']):
+            with self.subTest(arguments=arguments):
+                result = subprocess.run([sys.executable, str(pathlib.Path(smoke.__file__)), '--entry', 'minimal', *arguments], capture_output=True, text=True)
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn('Minimal entry requires public-26.2/basic without active shutdown', result.stderr)

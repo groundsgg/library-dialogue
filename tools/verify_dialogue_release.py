@@ -89,12 +89,27 @@ def verify(repository,version,cli_zip,work_dir,allow_local=False):
     fixtures=[('java',ROOT/'fixtures/java-consumer',{'dialogue-core','dialogue-json','dialogue-presentation'}),('kotlin',ROOT/'fixtures/kotlin-consumer',{'dialogue-core','dialogue-json','dialogue-presentation'}),('minestom',ROOT/'fixtures/minestom-consumer',{'dialogue-core','dialogue-presentation','dialogue-minestom'}),('standalone',ROOT/'examples/standalone-minestom',set())]
     for name,source,required in fixtures:
         folder=consumers/name;shutil.copytree(source,folder,ignore=shutil.ignore_patterns('build','.gradle','.kotlin'))
-        command=[str(ROOT/'gradlew'),'-p',str(folder),'--no-daemon','test','run','-PdialogueRepository='+repository,'-PdialogueVersion='+version]
+        command=[str(ROOT/'gradlew'),'-p',str(folder),'--no-daemon','--no-parallel','--max-workers=1','test','run','-PdialogueRepository='+repository,'-PdialogueVersion='+version]
         if name=='standalone':command.append('--args=--smoke')
         result=subprocess.run(command,cwd=work_dir,env=env,capture_output=True,text=True,encoding='utf-8',timeout=900)
         log=result.stdout+result.stderr;(work_dir/(name+'.log')).write_text(log,encoding='utf-8')
         if result.returncode:raise ValueError('CONSUMER_FAILED_'+name.upper())
         if required:verify_logs([log],modules,required);all_logs.append(log)
+        if name=='standalone':
+            for mode in ('smoke','help','invalid'):
+                minimal_command=[str(ROOT/'gradlew'),'-p',str(folder),'--no-daemon','--no-parallel','--max-workers=1','runMinimal','--args=--'+mode,'-PdialogueRepository='+repository,'-PdialogueVersion='+version]
+                minimal_result=subprocess.run(minimal_command,cwd=work_dir,env=env,capture_output=True,text=True,encoding='utf-8',timeout=900)
+                minimal_log=minimal_result.stdout+minimal_result.stderr
+                suffix='' if mode=='smoke' else '-'+mode
+                (work_dir/('standalone-minimal'+suffix+'.log')).write_text(minimal_log,encoding='utf-8')
+                if mode=='invalid':
+                    if minimal_result.returncode==0 or 'Unknown argument' not in minimal_log or 'Usage:' not in minimal_log or 'DIALOGUE_MINIMAL_READY' in minimal_log or 'Starting Minestom' in minimal_log:raise ValueError('MINIMAL_INVALID_ARGUMENT_ACCEPTED')
+                    continue
+                if minimal_result.returncode:raise ValueError('CONSUMER_FAILED_STANDALONE_MINIMAL_'+mode.upper())
+                if mode=='smoke':
+                    if 'DIALOGUE_MINIMAL_SMOKE_OK' not in minimal_log:raise ValueError('MINIMAL_SMOKE_MARKER_MISSING')
+                    verify_logs([minimal_log],modules,{'dialogue-core','dialogue-presentation','dialogue-minestom'});all_logs.append(minimal_log)
+                elif 'Usage:' not in minimal_log or 'DIALOGUE_MINIMAL_READY' in minimal_log or 'Starting Minestom' in minimal_log:raise ValueError('MINIMAL_HELP_STARTED_ENGINE')
         if name in ('java','kotlin'):
             test_log=(folder/'build/test-origins'/(name+'.log')).read_text(encoding='utf-8')
             verify_logs([test_log],modules,{'dialogue-core','dialogue-presentation','dialogue-testkit'});all_logs.append(test_log)
