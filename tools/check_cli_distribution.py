@@ -28,14 +28,16 @@ def check_archive(path,version):
         if not required.issubset(names):raise ValueError('CLI_DISTRIBUTION_INCOMPLETE')
     return base
 
-def invoke(launcher,args,cwd):
-    command=(subprocess.list2cmdline([os.environ.get('COMSPEC','cmd.exe')])+' /d /s /c "'+subprocess.list2cmdline([str(launcher),*args])+'"' if os.name=='nt' else [str(launcher),*args])
-    return subprocess.run(command,cwd=cwd,capture_output=True,text=True,encoding='utf-8',timeout=60)
+def invoke(launcher,args,cwd,env=None):
+    environment=os.environ if env is None else env
+    command=(subprocess.list2cmdline([environment.get('COMSPEC','cmd.exe')])+' /d /s /c "'+subprocess.list2cmdline([str(launcher),*args])+'"' if os.name=='nt' else [str(launcher),*args])
+    return subprocess.run(command,cwd=cwd,env=env,capture_output=True,text=True,encoding='utf-8',timeout=60)
 
-def check_distribution(path,version,author_root,java=None,work_dir=None):
+def check_distribution(path,version,author_root,java=None,work_dir=None,env=None):
+    environment=os.environ if env is None else env
     if work_dir is None:
         with tempfile.TemporaryDirectory(prefix='dialogue CLI ü ') as temp:
-            return check_distribution(path,version,author_root,java,Path(temp))
+            return check_distribution(path,version,author_root,java,Path(temp),env)
     base=check_archive(path,version);work_dir=Path(work_dir).resolve();work_dir.mkdir(parents=True,exist_ok=True)
     if any(work_dir.iterdir()):raise ValueError('CLI_WORK_DIR_NOT_EMPTY')
     with zipfile.ZipFile(path) as z:z.extractall(work_dir)
@@ -43,22 +45,22 @@ def check_distribution(path,version,author_root,java=None,work_dir=None):
     if os.name!='nt':launcher.chmod(0o755)
     project=work_dir/'author project Grüße';project.mkdir()
     for name in ('dialogues','texts','context'):shutil.copytree(Path(author_root)/name,project/name)
-    version_result=invoke(launcher,['--version'],work_dir)
+    version_result=invoke(launcher,['--version'],work_dir,env)
     if version_result.returncode:raise ValueError('CLI_VERSION_LAUNCH_FAILED: '+version_result.stderr.strip())
     check_version(version_result.stdout,version)
-    good=invoke(launcher,['validate','--root',str(project),'--format','json'],work_dir)
+    good=invoke(launcher,['validate','--root',str(project),'--format','json'],work_dir,env)
     report=json.loads(good.stdout)
     if good.returncode or report['status']!='valid' or report['toolVersion']!=version or report['validatorVersion']!=version:raise ValueError('CLI_VALIDATION_FAILED')
     (project/'dialogues/broken.json').write_text('{',encoding='utf-8')
-    bad=invoke(launcher,['validate','--root',str(project),'--format','json'],work_dir)
+    bad=invoke(launcher,['validate','--root',str(project),'--format','json'],work_dir,env)
     if bad.returncode!=1 or json.loads(bad.stdout)['status']!='invalid':raise ValueError('CLI_INVALID_INPUT_ACCEPTED')
-    java=java or str(Path(os.environ['JAVA_HOME'])/'bin/java') if os.environ.get('JAVA_HOME') else (java or shutil.which('java'))
+    java=java or (str(Path(environment['JAVA_HOME'])/'bin/java') if environment.get('JAVA_HOME') else shutil.which('java',path=environment.get('PATH','')))
     if not java:raise ValueError('JDK25_REQUIRED')
     javac=str(Path(java).with_name('javac.exe' if os.name=='nt' else 'javac'))
     probe=work_dir/'probe';probe.mkdir();shutil.copy2(ROOT/'fixtures/cli-consumer/OriginProbe.java',probe)
-    subprocess.run([javac,'-d',str(probe),str(probe/'OriginProbe.java')],check=True,capture_output=True)
+    subprocess.run([javac,'-d',str(probe),str(probe/'OriginProbe.java')],env=env,check=True,capture_output=True)
     cp=os.pathsep.join([str(probe),str(home/'lib'/'*')])
-    result=subprocess.run([java,'-cp',cp,'OriginProbe'],cwd=work_dir,check=True,capture_output=True,text=True,encoding='utf-8',timeout=60)
+    result=subprocess.run([java,'-cp',cp,'OriginProbe'],cwd=work_dir,env=env,check=True,capture_output=True,text=True,encoding='utf-8',timeout=60)
     print(result.stdout,end='');print('CLI_DISTRIBUTION_OK version='+version+' sha256='+hashlib.sha256(Path(path).read_bytes()).hexdigest())
     return result.stdout
 

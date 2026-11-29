@@ -47,3 +47,31 @@ class DistributionTests(unittest.TestCase):
    folder=Path(temporary);script=folder/'probe.bat';script.write_bytes(b'@echo off\r\necho PROBE_OK %*\r\n')
    result=tool.invoke(script,['--version'],folder)
    self.assertEqual(0,result.returncode,result.stderr);self.assertEqual('PROBE_OK --version',result.stdout.strip())
+
+class ExplicitCliEnvironmentTest(unittest.TestCase):
+ def test_every_launcher_compiler_and_probe_uses_supplied_environment(self):
+  import check_cli_distribution as tool
+  from prepare_dialogue_pages_test import offline_release
+  from unittest.mock import patch
+  from dialogue_consumer_environment import child_environment
+  root=Path(__file__).resolve().parents[1]
+  calls=[]
+  with tempfile.TemporaryDirectory() as temporary:
+   folder=Path(temporary);archive=folder/'dialogue-cli-2.0.0.zip'
+   archive.write_bytes(offline_release()['primaryFiles']['maven/gg/grounds/dialogue-cli/2.0.0/dialogue-cli-2.0.0.zip'])
+   env=child_environment(folder/'homes',{'JAVA_HOME':'/selected-jdk','PATH':'/selected-path'})
+   def run(command,**kwargs):
+    calls.append((command,kwargs));self.assertIs(env,kwargs['env'])
+    if '--version' in command:output='2.0.0\n';code=0
+    elif 'validate' in command:
+     invalid=(folder/'work/author project Grüße/dialogues/broken.json').exists()
+     output=__import__('json').dumps({'status':'invalid' if invalid else 'valid','toolVersion':'2.0.0','validatorVersion':'2.0.0'});code=1 if invalid else 0
+    else:output='MAVEN_ORIGIN gg.grounds.dialogue.cli.Main file:/dummy.jar\n';code=0
+    return subprocess.CompletedProcess(command,code,output,'')
+   with patch.object(tool.subprocess,'run',side_effect=run),patch.dict(os.environ,{'JAVA_HOME':'/ambient-jdk','GITHUB_TOKEN':'DUMMY','JDK_JAVA_OPTIONS':'-javaagent:/dummy'}):
+    with __import__('contextlib').redirect_stdout(__import__('io').StringIO()):
+     tool.check_distribution(archive,'2.0.0',root/'examples/headless-dialogue/src/main/resources',work_dir=folder/'work',env=env)
+   self.assertEqual(5,len(calls))
+   self.assertEqual('/selected-jdk/bin/javac',calls[-2][0][0])
+   self.assertEqual('/selected-jdk/bin/java',calls[-1][0][0])
+   self.assertNotIn('GITHUB_TOKEN',env);self.assertNotIn('JDK_JAVA_OPTIONS',env)

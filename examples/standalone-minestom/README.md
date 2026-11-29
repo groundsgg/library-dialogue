@@ -52,6 +52,18 @@ publication does not establish remote availability or anonymous access. The exac
 GitHub Packages repository uses `GITHUB_ACTOR` / `GITHUB_TOKEN`; remote access and
 release qualification remain separate from the credential-free local run.
 
+### Planned anonymous repository
+
+`https://groundsgg.github.io/library-dialogue/maven/` is planned and unqualified
+until a real release and Pages deployment pass the
+[cold anonymous gate](../../CONTRIBUTING.md#planned-pages-publication).
+After that activation, set `SDK_REPOSITORY` to that exact URL and select an
+actually verified `SDK_VERSION` matching this source checkout; no credentials
+block is needed for that destination. The authenticated GitHub Packages setup
+above and the explicit local review flow retain their own qualification markers.
+This source branch does not establish an available 2.0 release. JDK 25 and the
+explicitly matched public Minestom runtime remain required for both entries.
+
 ## Optional graphical and lifecycle showcase
 
 The original `run` entry remains available. Its small

@@ -45,6 +45,34 @@ def verify_logs(logs, modules, required):
     return checked
 
 
+def verify_download_origins(text, version, files, required, receipts=None):
+    """Validate the verifier-owned resolver-stage log against fixed Pages origins."""
+    from dialogue_anonymous import PAGES, validate_url
+    required = set(required)
+    found = set()
+    for url in re.findall(r'^Downloading (\S+) to .+$', text, re.M):
+        uri = urlparse(url)
+        path = unquote(uri.path).lower()
+        if '/gg/grounds/' not in path and 'dialogue-' not in path:
+            continue
+        validate_url(url)
+        relative = url.removeprefix(PAGES)
+        parts = relative.split('/')
+        if len(parts) != 5 or parts[:2] != ['gg', 'grounds'] or parts[3] != version:
+            raise ValueError('UNEXPECTED_SDK_DOWNLOAD')
+        module, name = parts[2], parts[4]
+        primary = 'maven/'+relative
+        if primary not in files:
+            raise ValueError('UNEXPECTED_SDK_DOWNLOAD')
+        if receipts is not None:
+            receipts.append({'requestedUrl':url,'module':module,'primaryFile':primary,**files[primary]})
+        if name == module+'-'+version+'.jar':
+            found.add(module)
+    if not required or not required <= found:
+        raise ValueError('MISSING_COLD_DOWNLOAD_ORIGINS: '+','.join(sorted(required-found)))
+    return found
+
+
 def main():
     p=argparse.ArgumentParser();p.add_argument('--log',type=Path,action='append',required=True);p.add_argument('--manifest',type=Path,default=ROOT/'.evidence/public-artifacts.json');p.add_argument('--require',action='append',required=True);args=p.parse_args()
     modules=json.loads(args.manifest.read_text())['modules']

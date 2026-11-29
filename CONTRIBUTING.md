@@ -43,6 +43,93 @@ python3 tools/verify_dialogue_release.py \
 
 Local qualification emits `DIALOGUE_LOCAL_CONSUMERS_OK`, not remote publication proof. Remote qualification omits `--allow-local-review`, uses the exact HTTPS registry/release version and downloaded release ZIP, and requires package-read credentials. `DIALOGUE_REMOTE_CONSUMERS_OK` additionally checks all six remote publications and consumer origins; `CLI_DISTRIBUTION_OK` alone proves only standalone launcher checks. There is no MavenLocal/composite fallback. See [CI](.github/workflows/ci.yml) and [release verifier](tools/verify_dialogue_release.py) for the complete gates, including the separate binary-consumer check.
 
+## Planned Pages publication
+
+The fixed destination `https://groundsgg.github.io/library-dialogue/maven/` is
+planned and unqualified until a real release, retained tree, deployment and cold
+anonymous consumer run have passed together. No local fixture or local review
+snapshot qualifies that destination, and this branch is still the local 2.0
+candidate.
+
+The tag-only [publisher](.github/workflows/publish.yml) preserves Release Please,
+GitHub Packages publication and authenticated remote verification. It imports the
+exact published Maven and CLI bytes, appends the latest complete `gh-pages`
+history without force, retains prior documentation and releases, and deploys the
+complete validated snapshot including valid hidden files. Public-site and full
+Git-history capacity are independent gates. A differing existing CLI release
+asset fails; identical bytes skip upload, and partial uploads add only validated
+missing members. A deployment retry may reuse its prepared artifact only while that exact
+persistence commit is still the current upstream `gh-pages` head. The workflow
+checks immediately before deployment and selects the preparation's unique
+run/attempt artifact name. If a later tag has appended, a deploy-only retry fails
+with an explicit instruction to **rerun the successful `prepare-pages` job and
+its dependent jobs**. This prepares the latest retained tree and repeats
+`deploy-pages` and `verify-anonymous-consumers`, while reusing the existing
+successful `publish` and `cli-assets` inputs. An older cached artifact is never
+silently redeployed.
+
+Use the affected workflow run's successful `prepare-pages` job `databaseId`
+from the JSON listing, rather than a displayed browser job number. GitHub's
+[job rerun endpoint](https://docs.github.com/en/rest/actions/workflow-runs#re-run-a-job-from-a-workflow-run)
+reruns that job and its dependent jobs:
+
+```sh
+: "${RUN_ID:?Select the affected release workflow run}"
+gh run view "$RUN_ID" --repo groundsgg/library-dialogue --json jobs \
+  --jq '.jobs[] | select(.name == "prepare-pages") | {databaseId, conclusion}'
+: "${PREPARE_JOB_ID:?Set databaseId of the successful prepare-pages job}"
+gh api --method POST \
+  "repos/groundsgg/library-dialogue/actions/jobs/$PREPARE_JOB_ID/rerun"
+```
+
+Select the successful preparation job, so this recovery keeps upstream immutable
+publication jobs outside the rerun scope.
+
+One fixed workflow concurrency group covers all tags, preparation, persistence,
+deployment and anonymous verification. `queue: max` and
+`cancel-in-progress: false` retain up to 100 pending runs. Overflow, canceled or
+failed tags require an explicit rerun; queue arrival order does not choose Maven
+version order. Local Actionlint v1.7.12 does not recognize `queue`; the helper's
+specific workflow contract checks the exact group/queue/cancellation block before
+creating a compatibility copy with only that key removed. Strict yamllint checks
+the original YAML, and all other Actionlint checks remain enabled. This is a
+narrow documented schema compatibility exception, not a general lint waiver.
+
+Initial Pages administrative enablement and a `github-pages` environment policy
+that permits the intended tags are separate activation actions. The configure
+step explicitly leaves enablement false. Workflow evidence records the exact
+source, persistence commit, full-tree inventory/hash, Pages artifact ID,
+workflow run/attempt/job and successful deployment step/page URL. The selected
+deploy action exposes no deployment-ID output; actual platform deployment ID
+must be correlated to that exact run/source/environment during activation.
+
+Once an actual release is activated, use its matching source checkout and an
+empty/nonexistent work directory to run the exact anonymous verifier:
+
+```sh
+: "${SDK_VERSION:?Select an activated release matching this checkout}"
+: "${SDK_SOURCE_COMMIT:?Set the verified release tag source commit}"
+python3 tools/verify_dialogue_release.py \
+  --repository https://groundsgg.github.io/library-dialogue/maven/ \
+  --version "$SDK_VERSION" --fetch-cli \
+  --source-commit "$SDK_SOURCE_COMMIT" \
+  --work-dir .evidence/fresh-anonymous-release
+```
+
+The separate hosted job uses JDK 25, no Packages credential environment, no
+persisted checkout credentials or restored Gradle/Maven cache, and cold distinct
+consumer homes. The anonymous process boundary explicitly clears the runner's
+`GITHUB_ACTOR`, `GITHUB_TOKEN` and `GH_TOKEN` before both transport preflight and
+the exact verifier CLI. Evidence selects owned root receipts/logs, HTTP/protocol
+outputs and explicit Java/Kotlin test-origin logs; consumer caches/homes and
+retained public documentation are excluded. Only bounded anonymous HTTP
+propagation failures are retried;
+authentication, alternate repositories and rebuilding are never retry routes.
+Success requires `DIALOGUE_ANONYMOUS_REMOTE_CONSUMERS_OK` together with final HTTP
+URLs/hashes, actual resolver downloads, loaded-JAR origins and CLI/protocol/
+lifecycle evidence. The existing authenticated marker remains distinct. PRs and
+forks run checks; they do not publish or change Pages settings.
+
 ## Boundaries to preserve
 
 Read [host contracts](docs/host-contracts.md) before changing lifecycle, scheduler or effect dispatch. Keep Core free of platform/service dependencies, one session state owner, idempotent cleanup, stale-generation fencing and ownership of late acquisitions. Test actual observable contracts with the existing testkit and consumer seams.

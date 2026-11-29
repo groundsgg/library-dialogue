@@ -31,3 +31,48 @@ class CompleteConsumerOriginsTest(unittest.TestCase):
     def test_sourceDirectoryRejects(self):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(ValueError):origins.verify_logs(['MAVEN_ORIGIN gg.grounds.dialogue.core.runtime.DialogueRuntime '+pathlib.Path(directory).as_uri()],{'dialogue-core':{'sha256':'a'*64}},{'dialogue-core'})
+
+PAGES = 'https://groundsgg.github.io/library-dialogue/maven/'
+
+class DownloadOriginsTests(unittest.TestCase):
+    def test_only_actual_cold_exact_downloads_count(self):
+        path='gg/grounds/dialogue-core/2.0.0/dialogue-core-2.0.0.jar'
+        files={'maven/'+path:{'sha256':'a'*64}}
+        log='Downloading '+PAGES+path+' to /cold/cache.jar\n'
+        self.assertEqual({'dialogue-core'},origins.verify_download_origins(log,'2.0.0',files,{'dialogue-core'}))
+        for bad in ('CONSUMER_DOWNLOAD '+PAGES+path, 'DIALOGUE_DOWNLOAD_OK '+PAGES+path,
+                    log.replace('groundsgg.github.io','example.com'),log.replace('2.0.0','1.9.0'),
+                    log.replace('/dialogue-core/','/dialogue-json/'),log.replace('https:','http:'),
+                    'Cached resource '+PAGES+path, ''):
+            with self.subTest(log=bad),self.assertRaises(ValueError):
+                origins.verify_download_origins(bad,'2.0.0',files,{'dialogue-core'})
+
+    def test_foreign_sdk_record_rejects_even_alongside_good_record(self):
+        path='gg/grounds/dialogue-core/2.0.0/dialogue-core-2.0.0.jar'
+        files={'maven/'+path:{'sha256':'a'*64}}
+        log='Downloading '+PAGES+path+' to /cold/cache.jar\n'
+        with self.assertRaises(ValueError):origins.verify_download_origins(log+log.replace(PAGES,'https://example.com/'),'2.0.0',files,{'dialogue-core'})
+
+class MixedSchemeDownloadOriginsTest(unittest.TestCase):
+    def test_mixed_valid_pages_and_non_pages_sdk_records_always_reject(self):
+        path='gg/grounds/dialogue-core/2.0.0/dialogue-core-2.0.0.jar'
+        files={'maven/'+path:{'sha256':'a'*64}}
+        good='Downloading '+PAGES+path+' to /cold/gradle_download1bin\n'
+        sources=('file:/tmp/repo/'+path, 'file:///tmp/repo/'+path,
+                 'jar:file:/tmp/dialogue-core-2.0.0.jar!/', 's3://bucket/'+path,
+                 '/tmp/repo/'+path, 'C:\\repo\\dialogue-core-2.0.0.jar',
+                 'https://foreign.invalid/'+path, 'http://groundsgg.github.io/library-dialogue/maven/'+path,
+                 'file:/tmp/repo/gg/grounds/%64ialogue-core/2.0.0/dialogue-core-2.0.0.jar')
+        for source in sources:
+            bad='Downloading '+source+' to /cold/gradle_download2bin\n'
+            with self.subTest(source=source), self.assertRaisesRegex(ValueError,'ANONYMOUS_URL_POLICY'):
+                origins.verify_download_origins(good+bad,'2.0.0',files,{'dialogue-core'})
+
+    def test_unrelated_file_and_other_scheme_dependencies_do_not_fill_or_break_sdk_gate(self):
+        path='gg/grounds/dialogue-core/2.0.0/dialogue-core-2.0.0.jar'
+        files={'maven/'+path:{'sha256':'a'*64}}
+        good='Downloading '+PAGES+path+' to /cold/gradle_download1bin\n'
+        unrelated='Downloading file:/tmp/dependencies/annotations-13.0.jar to /cold/file.jar\nDownloading s3://cache/org/example/library.jar to /cold/other.jar\n'
+        self.assertEqual({'dialogue-core'},origins.verify_download_origins(good+unrelated,'2.0.0',files,{'dialogue-core'}))
+        with self.assertRaisesRegex(ValueError,'MISSING_COLD_DOWNLOAD_ORIGINS'):
+            origins.verify_download_origins(unrelated,'2.0.0',files,{'dialogue-core'})
