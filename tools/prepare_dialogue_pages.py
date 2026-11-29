@@ -6,6 +6,7 @@ Only collect_release downloads real GitHub publications and invokes the existing
 fixtures; their output is preparation evidence, never public-availability proof.
 """
 import argparse
+import ctypes
 from datetime import datetime, timezone
 import hashlib
 import io
@@ -133,19 +134,28 @@ def assemble_release(version, tag, source_commit, source_time, publications, cli
             'sourceTime': source_time, 'primaryFiles': files, 'cliChecksum': cli_checksum}
 
 
-def git_bytes(repository, *arguments):
+def git_environment():
+    require(not os.environ.get('GIT_ALTERNATE_OBJECT_DIRECTORIES')
+            and not os.environ.get('GIT_OBJECT_DIRECTORY'), 'HISTORY_ALTERNATES', 'environment object stores')
+    for name in ('GIT_DIR', 'GIT_COMMON_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE',
+                 'GIT_NAMESPACE', 'GIT_SHALLOW_FILE', 'GIT_REPLACE_REF_BASE',
+                 'GIT_CEILING_DIRECTORIES', 'GIT_DISCOVERY_ACROSS_FILESYSTEM'):
+        require(not os.environ.get(name), 'GIT_ROUTING_OVERRIDE', name)
     env = os.environ.copy()
     env['GIT_NO_REPLACE_OBJECTS'] = '1'
-    return subprocess.check_output(['git', '-C', str(repository), *arguments], env=env, timeout=60)
+    env['GIT_NO_LAZY_FETCH'] = '1'
+    return env
+
+
+def git_bytes(repository, *arguments):
+    return subprocess.check_output(['git', '-C', str(repository), *arguments],
+                                   env=git_environment(), timeout=60)
 
 
 def git(repository, *arguments):
-    env = os.environ.copy()
-    env['GIT_NO_REPLACE_OBJECTS'] = '1'
-    result = subprocess.run(['git', '-C', str(repository), *arguments], env=env,
+    result = subprocess.run(['git', '-C', str(repository), *arguments], env=git_environment(),
                             capture_output=True, text=True, check=True, timeout=60)
     return result.stdout.strip()
-
 
 def verify_tag(repository, version, tag, source_commit):
     # Validate before interpolating into revision syntax; exact refs avoid DWIM.
@@ -469,7 +479,7 @@ def repository_history(repository, source_commit=None, previous_repository=None,
                 'HISTORY_INCOMPLETE', 'full Git history is required')
         promisor = subprocess.run(['git', '-C', str(repo), 'config', '--get-regexp',
                                   r'(remote\..*\.(promisor|partialclonefilter)|extensions\.partialclone)'],
-                                 capture_output=True, text=True)
+                                 capture_output=True, text=True, env=git_environment(), timeout=60)
         require(promisor.returncode == 1, 'HISTORY_INCOMPLETE', 'partial clones are unsupported')
         objects = Path(git(repo, 'rev-parse', '--path-format=absolute', '--git-path', 'objects')).resolve()
         grafts = Path(git(repo, 'rev-parse', '--path-format=absolute', '--git-path', 'info/grafts'))
@@ -483,6 +493,20 @@ def repository_history(repository, source_commit=None, previous_repository=None,
             raise ValueError('HISTORY_COMMIT: missing ' + role + ' commit/history') from error
         require(reachable and not any(line.startswith('?') for line in reachable),
                 'HISTORY_INCOMPLETE', role + ' objects are missing')
+        object_ids = [line.split(' ', 1)[0] for line in reachable]
+        require(all(re.fullmatch('[0-9a-f]{40}', object_id) for object_id in object_ids),
+                'HISTORY_INCOMPLETE', role + ' invalid reachable object ID')
+        # Commit-graph traversal can enumerate an absent parent without a '?' marker.
+        # Query every physical object directly, with replacement/lazy fetching disabled.
+        lookup = subprocess.run(['git', '-C', str(repo), 'cat-file', '--batch-check'],
+                                input='\n'.join(object_ids) + '\n', env=git_environment(),
+                                capture_output=True, text=True, check=True, timeout=60)
+        records = [line.split() for line in lookup.stdout.splitlines()]
+        require(len(records) == len(object_ids)
+                and all(len(record) == 3 and record[0] == object_id
+                        and record[1] in ('commit', 'tree', 'blob', 'tag') and record[2].isdigit()
+                        for object_id, record in zip(object_ids, records)),
+                'HISTORY_INCOMPLETE', role + ' reachable object is absent')
         if objects not in stores:
             counts = dict(line.split(': ', 1) for line in git(repo, 'count-objects', '-v').splitlines())
             require('alternate' not in counts, 'HISTORY_ALTERNATES', role)
@@ -566,7 +590,7 @@ def merge_site(previous_site, release, output, *, history_bytes, source_reposito
             require(verify_tag(source_repository, version, release['tag'], release['sourceCommit']) == release['sourceTime'],
                     'SOURCE_TIMESTAMP', version)
         require(not output.exists() and not output.is_symlink(), 'OUTPUT_EXISTS', str(output))
-        staging.rename(output)
+        commit_site_no_replace(staging, output)
     finally:
         if staging.exists():
             shutil.rmtree(staging)
@@ -591,13 +615,48 @@ def validate_product_paths(output, evidence, inputs):
     return output, evidence
 
 
+def commit_site_no_replace(staged_site, output):
+    """Atomically retain an existing destination, including an empty directory."""
+    if os.name == 'nt':
+        os.rename(staged_site, output)  # Windows rename rejects every existing destination.
+        return
+    require(sys.platform.startswith('linux'), 'ATOMIC_NO_REPLACE_UNAVAILABLE', sys.platform)
+    library = ctypes.CDLL(None, use_errno=True)
+    rename = getattr(library, 'renameat2', None)
+    require(rename is not None, 'ATOMIC_NO_REPLACE_UNAVAILABLE', 'renameat2')
+    rename.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint)
+    rename.restype = ctypes.c_int
+    if rename(-100, os.fsencode(staged_site), -100, os.fsencode(output), 1):  # RENAME_NOREPLACE
+        code = ctypes.get_errno()
+        raise OSError(code, os.strerror(code), str(output))
+
+
+def product_identity(path):
+    status = path.lstat()
+    return status.st_dev, status.st_ino, stat.S_IFMT(status.st_mode)
+
+
+def discard_owned_product(path, identity, directory=False):
+    try:
+        if product_identity(path) == identity:
+            if directory:
+                shutil.rmtree(path)
+            else:
+                path.unlink()
+    except FileNotFoundError:
+        pass
+
+
 def finalize_products(staged_site, output, evidence, receipt, before_persist):
-    """Finalize both owned products or remove both, preserving all prior state."""
+    """Finalize without replacement; rollback only paths still holding owned inodes."""
     evidence_stage = None
+    site_identity = product_identity(staged_site)
+    evidence_identity = None
     site_owned = evidence_owned = False
     try:
         descriptor, name = tempfile.mkstemp(prefix='.dialogue-pages-evidence-', dir=evidence.parent)
         evidence_stage = Path(name)
+        evidence_identity = product_identity(evidence_stage)
         with os.fdopen(descriptor, 'wb') as stream:
             stream.write(canonical_json(receipt))
             stream.flush()
@@ -605,24 +664,41 @@ def finalize_products(staged_site, output, evidence, receipt, before_persist):
         before_persist()
         require(not output.exists() and not output.is_symlink(), 'OUTPUT_EXISTS', str(output))
         require(not evidence.exists() and not evidence.is_symlink(), 'EVIDENCE_EXISTS', str(evidence))
-        staged_site.rename(output)
+        commit_site_no_replace(staged_site, output)
         site_owned = True
-        # A link creates only an absent destination, so a raced external receipt
-        # can never be overwritten. The staged file is already durable.
         os.link(evidence_stage, evidence)
         evidence_owned = True
         evidence_stage.unlink()
         evidence_stage = None
+        return site_identity, evidence_identity
     except BaseException:
         if evidence_owned:
-            evidence.unlink()
+            discard_owned_product(evidence, evidence_identity)
         if site_owned:
-            shutil.rmtree(output)
+            discard_owned_product(output, site_identity, directory=True)
         raise
     finally:
-        if evidence_stage is not None and evidence_stage.exists():
-            evidence_stage.unlink()
+        if evidence_stage is not None:
+            discard_owned_product(evidence_stage, evidence_identity)
 
+
+def report_prepared(receipt, version):
+    # Product commit success does not depend on the caller's diagnostic sink.
+    # The direct write avoids leaving an errored TextIO buffer to fail again at exit.
+    message = f'Prepared Pages tree successfully (version={version}, files={len(receipt["files"])}, sizeBytes={receipt["siteBytes"]})\n'
+    try:
+        descriptor = sys.stdout.fileno()
+    except (AttributeError, OSError, ValueError):
+        try:
+            sys.stdout.write(message)
+            sys.stdout.flush()
+        except (OSError, ValueError):
+            pass
+    else:
+        try:
+            os.write(descriptor, message.encode('utf-8'))
+        except OSError:
+            pass
 
 def prepare_site(args):
     validate_identity(args.version, args.tag, args.source_commit, 0)
@@ -640,7 +716,7 @@ def prepare_site(args):
     publisher = {'actor': args.publisher, 'repository': 'groundsgg/library-dialogue',
                  'runId': args.run_id, 'runAttempt': args.run_attempt}
     missing_parents = {parent for product in (output, evidence_path) for parent in product.parents if not parent.exists()}
-    finalized = False
+    finalized = None
     try:
         output.parent.mkdir(parents=True, exist_ok=True)
         evidence_path.parent.mkdir(parents=True, exist_ok=True)
@@ -654,13 +730,12 @@ def prepare_site(args):
             def before_persist():
                 require(verify_tag(args.source_repository, args.version, args.tag, args.source_commit) == release['sourceTime'],
                         'SOURCE_TIMESTAMP', args.version)
-            finalize_products(temporary / 'site', output, evidence_path, receipt, before_persist)
-            finalized = True
+            finalized = finalize_products(temporary / 'site', output, evidence_path, receipt, before_persist)
         return receipt
     except BaseException:
         if finalized:
-            evidence_path.unlink()
-            shutil.rmtree(output)
+            discard_owned_product(evidence_path, finalized[1])
+            discard_owned_product(output, finalized[0], directory=True)
         for parent in sorted(missing_parents, key=lambda p: len(p.parts), reverse=True):
             try:
                 parent.rmdir()
@@ -689,7 +764,7 @@ def main():
     args = parser.parse_args()
     try:
         receipt = prepare_site(args)
-        print(f'Prepared Pages tree successfully (version={args.version}, files={len(receipt["files"])}, sizeBytes={receipt["siteBytes"]})')
+        report_prepared(receipt, args.version)
     except (ValueError, OSError, subprocess.SubprocessError, zipfile.BadZipFile, ET.ParseError) as error:
         print('Pages preparation failed (reason=' + (str(error) if isinstance(error, ValueError)
                                                    else type(error).__name__) + ')', file=sys.stderr)

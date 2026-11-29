@@ -469,7 +469,7 @@ class ReviewedProductionBoundaryTest(unittest.TestCase):
         self.release['sourceCommit'] = self.source_commit
 
     def git(self, repository, *args):
-        return subprocess.check_output(['git', '-C', str(repository), *args], text=True).strip()
+        return subprocess.check_output(['git', '-c', 'commit.gpgsign=false', '-C', str(repository), *args], text=True).strip()
 
     def commit(self, repository, files):
         repository.mkdir(parents=True, exist_ok=True)
@@ -681,6 +681,132 @@ class ReviewedProductionBoundaryTest(unittest.TestCase):
             self.assertEqual(1, result)
             self.assertFalse((self.root / 'out').exists())
         self.assertEqual(before, tree(self.previous))
+
+
+    def test_commit_graph_cannot_hide_a_missing_reachable_parent_object(self):
+        parent = self.previous_commit
+        tip = self.commit(self.previous, {'docs/second.txt': b'OFFLINE second commit\n'})
+        self.git(self.previous, 'commit-graph', 'write', '--reachable')
+        (self.previous / '.git/objects' / parent[:2] / parent[2:]).unlink()
+        direct = subprocess.run(['git', '-C', str(self.previous), 'cat-file', '-s', parent],
+                                capture_output=True, text=True)
+        self.assertEqual(128, direct.returncode)
+        with self.assertRaisesRegex(ValueError, 'HISTORY_INCOMPLETE|HISTORY_COMMIT'):
+            pages.repository_history(self.source, self.source_commit, self.previous, tip)
+
+    def test_git_routing_environment_cannot_substitute_a_different_explicit_store(self):
+        # Clone all source objects into an independent store, then grow only its history.
+        other = self.root / 'independent'
+        subprocess.run(['git', 'clone', '--no-local', '--quiet', str(self.source), str(other)], check=True)
+        tip = self.commit(other, {'other.txt': b'OFFLINE independent persistence history\n'})
+        baseline = pages.repository_history(self.source, self.source_commit, other, self.source_commit)
+        self.assertEqual(2, len(baseline['stores']))
+        self.assertGreater(baseline['bytes'], baseline['stores'][0]['bytes'])
+        for variable, value in (('GIT_DIR', str(self.source / '.git')),
+                                ('GIT_COMMON_DIR', str(self.source / '.git')),
+                                ('GIT_WORK_TREE', str(self.source))):
+            with self.subTest(variable=variable), patch.dict(os.environ, {variable: value}):
+                with self.assertRaisesRegex(ValueError, 'GIT_ROUTING_OVERRIDE'):
+                    pages.repository_history(self.source, self.source_commit, other, self.source_commit)
+                with self.assertRaisesRegex(ValueError, 'GIT_ROUTING_OVERRIDE'):
+                    pages.git_bytes(other, 'cat-file', 'blob', tip + ':other.txt')
+
+    def test_competing_empty_output_directory_and_receipt_are_preserved(self):
+        output, evidence = self.root / 'out', self.root / 'receipt.json'
+        exists = Path.exists
+        calls, injected, identity = 0, False, None
+        def interleave(path):
+            nonlocal calls, injected, identity
+            result = exists(path)
+            if path == evidence:
+                calls += 1
+                if calls == 2 and not result and not injected:
+                    output.mkdir()
+                    identity = (output.stat().st_dev, output.stat().st_ino)
+                    evidence.write_bytes(b'OFFLINE competing receipt\n')
+                    injected = True
+            return result
+        with patch.object(Path, 'exists', interleave):
+            result, _, _, _ = self.run_command(self.arguments())
+        self.assertTrue(injected, 'the interleaving must occur after the last absence check')
+        self.assertEqual(1, result)
+        self.assertTrue(output.is_dir())
+        self.assertEqual(identity, (output.stat().st_dev, output.stat().st_ino))
+        self.assertEqual([], list(output.iterdir()))
+        self.assertEqual(b'OFFLINE competing receipt\n', evidence.read_bytes())
+
+    def test_rollback_does_not_remove_a_replacement_directory_owned_by_another_writer(self):
+        output, evidence = self.root / 'out', self.root / 'receipt.json'
+        identity = None
+        def replace_then_fail(*args, **kwargs):
+            nonlocal identity
+            output.rename(self.root / 'moved-original-site')
+            output.mkdir()
+            identity = (output.stat().st_dev, output.stat().st_ino)
+            evidence.write_bytes(b'OFFLINE replacement receipt\n')
+            raise FileExistsError('OFFLINE competing writer replaced final path')
+        with patch('os.link', side_effect=replace_then_fail):
+            result, _, _, _ = self.run_command(self.arguments())
+        self.assertEqual(1, result)
+        self.assertTrue(output.is_dir())
+        self.assertEqual(identity, (output.stat().st_dev, output.stat().st_ino))
+        self.assertEqual(b'OFFLINE replacement receipt\n', evidence.read_bytes())
+
+    @unittest.skipUnless(Path('/dev/full').exists(), 'requires the local full device')
+    def test_real_process_status_failure_exits_zero_after_product_commit(self):
+        tool_directory = str(Path(pages.__file__).parent)
+        code = ('import sys\n'
+                + 'sys.path.insert(0, ' + repr(tool_directory) + ')\n'
+                + 'import prepare_dialogue_pages as pages\n'
+                + 'from prepare_dialogue_pages_test import offline_release\n'
+                + 'release = offline_release()\n'
+                + 'release["sourceCommit"] = ' + repr(self.source_commit) + '\n'
+                + 'pages.collect_release = lambda *args: release\n'
+                + 'pages.verify_tag = lambda *args: 1700000000\n'
+                + 'sys.argv = ' + repr(self.arguments()) + '\n'
+                + 'sys.exit(pages.main())\n')
+        with Path('/dev/full').open('wb', buffering=0) as sink:
+            result = subprocess.run([sys.executable, '-c', code], stdout=sink, stderr=subprocess.PIPE,
+                                    text=True, timeout=30)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertNotIn('Traceback', result.stderr)
+        self.assertNotIn('Exception ignored', result.stderr)
+        self.assertTrue((self.root / 'out').is_dir())
+        self.assertTrue((self.root / 'receipt.json').is_file())
+
+    @unittest.skipUnless(Path('/dev/full').exists(), 'requires the local full device')
+    def test_status_write_failure_keeps_successful_commit_and_returns_success(self):
+        import contextlib
+        with (Path('/dev/full')).open('w', buffering=1) as failed_stdout:
+            with patch.object(pages, 'collect_release', return_value=self.release), \
+                    patch.object(pages, 'verify_tag', return_value=1700000000), \
+                    patch.object(sys, 'argv', self.arguments()), contextlib.redirect_stdout(failed_stdout):
+                result = pages.main()
+        self.assertEqual(0, result)
+        self.assertTrue((self.root / 'out').is_dir())
+        self.assertTrue((self.root / 'receipt.json').is_file())
+
+
+class SyntheticSigningRegressionTest(unittest.TestCase):
+    @unittest.skipIf(os.name == 'nt', 'the signing canary uses a local executable shebang')
+    def test_synthetic_fixture_never_launches_a_global_signing_program(self):
+        with tempfile.TemporaryDirectory(prefix='offline-signing-') as temporary:
+            root = Path(temporary)
+            marker = root / 'signing-invoked'
+            program = root / 'offline-signing-canary'
+            program.write_text('#!' + sys.executable + '\nfrom pathlib import Path\nPath('
+                               + repr(str(marker)) + ').write_text("invoked")\nraise SystemExit(1)\n')
+            program.chmod(0o755)
+            config = root / 'gitconfig'
+            config.write_text('[commit]\n gpgsign = true\n[gpg]\n program = ' + str(program)
+                              + '\n[user]\n signingkey = offline-fixture\n')
+            fixture = ReviewedProductionBoundaryTest('test_shared_object_store_roles_are_checked_once')
+            with patch.dict(os.environ, {'GIT_CONFIG_GLOBAL': str(config), 'GIT_CONFIG_NOSYSTEM': '1'}):
+                try:
+                    fixture.setUp()
+                finally:
+                    fixture.doCleanups()
+            self.assertFalse(marker.exists())
 
 
 class MavenAndFixtureRegressionTest(unittest.TestCase):
