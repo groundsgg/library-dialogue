@@ -254,3 +254,322 @@ class ReviewedCompatibilityRegressions(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             baseline=Path(temporary)/'baseline';shutil.copytree(root/'compatibility',baseline);(baseline/'tooling-baseline.json').unlink()
             with self.assertRaisesRegex(ValueError,'TOOLING_BASELINE_MISSING'):tool.check(root/'.evidence/maven','0.1.0-SNAPSHOT',baseline)
+
+
+class AcceptedReleaseReferenceTests(unittest.TestCase):
+    """Synthetic review archives exercise actual classfiles; none is an official API baseline."""
+
+    def tool(self):
+        import check_dialogue_compatibility as tool
+        self.assertTrue(hasattr(tool, 'load_release_reference'), 'strict accepted loader is missing')
+        return tool
+
+    def test_untrusted_archive_is_rejected_before_any_process(self):
+        tool = self.tool()
+        with tempfile.TemporaryDirectory() as directory, patch.object(
+                tool.subprocess, 'run', side_effect=AssertionError('compiler reached')):
+            root = Path(directory)
+            (root / 'manifest.json').write_text('{}')
+            with self.assertRaisesRegex(ValueError, 'RELEASE_REFERENCE_UNTRUSTED'):
+                tool.load_release_reference(root)
+
+    def test_nonregular_manifest_is_rejected_before_read(self):
+        tool = self.tool()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'manifest.json').mkdir()
+            with patch.object(Path, 'read_bytes', side_effect=AssertionError('nonregular manifest read')):
+                with self.assertRaisesRegex(ValueError, 'MANIFEST_FILE_INVALID'):
+                    tool.load_release_reference(root)
+
+    def test_explicit_compatibility_is_the_only_legacy_selector(self):
+        tool = self.tool()
+        self.assertTrue(tool.legacy_reference(None))
+        self.assertTrue(tool.legacy_reference(tool.ROOT / 'compatibility'))
+        self.assertFalse(tool.legacy_reference(tool.ROOT / 'missing'))
+        self.assertFalse(tool.legacy_reference(tool.ROOT / 'supported-source.json'))
+
+    def test_release_difference_policy_keeps_legacy_record_normalization_separate(self):
+        import check_dialogue_major_candidate as major
+        owner = 'gg.grounds.dialogue.core.runtime.DialogueStart'
+        before = major.Surface({owner: 'public final class ' + owner + ' extends java.lang.Record {\n}\n'}, {})
+        after = major.Surface({owner: 'public final class ' + owner + ' {\n}\n'}, {})
+        self.assertEqual([], major.differences('dialogue-core', before, after))
+        self.assertTrue('strict_headers' in __import__('inspect').signature(major.differences).parameters,
+                        'accepted strict-header policy is missing')
+        self.assertEqual('header', major.differences('dialogue-core', before, after, strict_headers=True)[0]['kind'])
+
+    def test_v2_inventory_roundtrip_preserves_exact_punctuation_identity(self):
+        tool = self.tool()
+        import check_dialogue_major_candidate as major
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'Api.java'
+            source.write_text('package sample; public class Api { public void alpha_foo() {} }')
+            subprocess.run([tool.jdk('javac'), '-d', str(root), str(source)], check=True, capture_output=True)
+            jar = root / 'api.jar'
+            with zipfile.ZipFile(jar, 'w') as archive:
+                archive.writestr('sample/Api.class', (root / 'sample/Api.class').read_bytes().replace(b'alpha_foo', b'alpha:foo'))
+            value = tool.release_inventory(jar, 'dialogue-core')
+            restored = tool.release_surface(json.loads(json.dumps(value)), 'dialogue-core')
+            self.assertIn(('dialogue-core', 'sample.Api', 'method', 'alpha:foo', '()V'), restored.member_index)
+            self.assertEqual([], major.differences('dialogue-core', restored, major.snapshot(jar)['api'], strict_headers=True))
+            value['members'].pop()
+            with self.assertRaises(ValueError): tool.release_surface(value, 'dialogue-core')
+
+    def test_output_aliases_cannot_overwrite_protected_archive_files(self):
+        tool = self.tool()
+        for kind in ('direct', 'hardlink', 'symlink'):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory); original = root / 'manifest.json'; original.write_bytes(b'protected')
+                output = original if kind == 'direct' else root / 'result'
+                if kind == 'hardlink': output.hardlink_to(original)
+                if kind == 'symlink': output.symlink_to(original)
+                with self.assertRaisesRegex(ValueError, 'OUTPUT_INPUT_ALIAS'):
+                    tool.protect_outputs([output], [original])
+                self.assertEqual(b'protected', original.read_bytes())
+
+    def test_capture_rejects_nonempty_or_aliased_destination_without_accepting_itself(self):
+        tool = self.tool()
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / 'review'; output.mkdir(); (output / 'keep').write_text('keep')
+            before = dict(tool.TRUSTED_RELEASE_REFERENCES)
+            with patch.object(tool.subprocess, 'run', side_effect=AssertionError('Gradle reached')):
+                with self.assertRaisesRegex(ValueError, 'RELEASE_OUTPUT'):
+                    tool.capture_release_reference('0' * 40, output, Path(directory), '2.0.0', Path(directory) / 'receipt.json')
+            self.assertEqual('keep', (output / 'keep').read_text())
+            self.assertEqual(before, tool.TRUSTED_RELEASE_REFERENCES)
+
+
+class AcceptedArchiveTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import check_dialogue_compatibility as tool
+        cls.temporary = tempfile.TemporaryDirectory()
+        cls.root = Path(cls.temporary.name)
+        cls.jars = {}
+        bodies = {
+            'before': 'public class Api<T> implements Comparable<Api<T>> { public Api() {} public Api(int n) {} public void keep() {} public java.util.List<String> values(){ return null; } public int compareTo(Api<T> x){return 0;} }',
+            'additive': 'public class Api<T> implements Comparable<Api<T>> { public Api() {} public Api(int n) {} public void keep() {} public void extra() {} public java.util.List<String> values(){ return null; } public int compareTo(Api<T> x){return 0;} }',
+            'generic': 'public class Api<T> implements Comparable<Api<T>> { public Api() {} public Api(int n) {} public void keep() {} public java.util.List<Integer> values(){ return null; } public int compareTo(Api<T> x){return 0;} }',
+            'removed': 'public class Api<T> {}',
+            'header': 'public class Api<T extends Number> implements Comparable<Api<T>> { public Api() {} public Api(int n) {} public void keep() {} public java.util.List<String> values(){ return null; } public int compareTo(Api<T> x){return 0;} }',
+        }
+        for name, body in bodies.items():
+            folder = cls.root / name; folder.mkdir()
+            source = folder / 'Api.java'; source.write_text('package sample; ' + body)
+            subprocess.run([tool.jdk('javac'), '-d', str(folder), str(source)], check=True, capture_output=True)
+            jar = folder / 'api.jar'
+            with zipfile.ZipFile(jar, 'w') as out:
+                out.write(folder / 'sample/Api.class', 'sample/Api.class')
+                for schema in json.loads((tool.ROOT / 'compatibility/baseline.json').read_text())['schemas']:
+                    with zipfile.ZipFile(tool.artifact(tool.ROOT / '.evidence/maven/gg/grounds/dialogue-json/0.1.0-SNAPSHOT', 'dialogue-json', '0.1.0-SNAPSHOT', 'jar')) as actual:
+                        out.writestr(schema, actual.read(schema))
+            cls.jars[name] = jar
+        import check_dialogue_major_candidate as major
+        cls.inventories = {module: tool.release_inventory(cls.jars['before'], module) for module in major.MODULES}
+
+    @classmethod
+    def tearDownClass(cls): cls.temporary.cleanup()
+
+    def fixture(self, folder):
+        import check_dialogue_compatibility as tool
+        import check_dialogue_major_candidate as major
+        archive = folder / 'reference'; archive.mkdir()
+        repo = folder / 'maven'; version = '2.0.0'
+        def write(name, value):
+            p = archive / name; p.parent.mkdir(parents=True, exist_ok=True)
+            if isinstance(value, bytes): p.write_bytes(value)
+            else: p.write_text(json.dumps(value, sort_keys=True))
+        source = {'commit': '1' * 40, 'tree': '2' * 40, 'archiveSha256': '3' * 64}
+        modules = {}
+        for module in major.MODULES:
+            path = repo / 'gg/grounds' / module / version; path.mkdir(parents=True)
+            jar = path / (module + '-2.0.0.jar'); shutil.copyfile(self.jars['before'], jar)
+            inventory = 'jvm/' + module + '.json'; write(inventory, self.inventories[module])
+            modules[module] = {'coordinate': 'gg.grounds:' + module + ':2.0.0', 'inventory': inventory,
+                               'publications': {kind: {'file': module + '-2.0.0' + suffix,
+                                                      'sha256': hashlib.sha256(jar.read_bytes()).hexdigest()}
+                                                for kind, suffix in {'jar': '.jar', 'pom': '.pom', 'module': '.module',
+                                                                     'sources': '-sources.jar', 'javadoc': '-javadoc.jar'}.items()}}
+        write('supported-source.json', {'format': 1, 'policy': 'supported-kotlin-source-v1',
+              'provenance': {'compilerVersion': '2.4.0', 'metadataReaderVersion': '2.4.10', 'metadataVersions': ['2.4.0'],
+                             'javaVersion': '25', 'artifacts': [dict(module=m, **e['publications']['jar']) for m,e in modules.items()]},
+              'declarations': [{'synthetic-review-fixture': True}]})
+        classes = (self.root / 'before/sample/Api.class').read_bytes()
+        consumers = {}
+        for language in ('java', 'kotlin', 'native'):
+            project = 'consumers/' + language
+            names = [project + '/build.gradle.kts', project + '/settings.gradle.kts', project + '/src/main/Consumer.java']
+            for name in names: write(name, b'synthetic review source')
+            if language == 'native':
+                write(project + '/frozen.gradle', b'synthetic review runner'); names.append(project + '/frozen.gradle')
+            write('classes/' + language + '/sample/Api.class', classes)
+            consumers[language] = {'project': project, 'classes': 'classes/' + language,
+                                  'classHashes': {'sample/Api.class': hashlib.sha256(classes).hexdigest()},
+                                  'sourceFiles': names, 'requiredModules': ['dialogue-core'],
+                                  'task': 'runFrozenNativeCompatibility' if language == 'native' else 'runBinaryCompatibility'}
+        import io
+        jar = io.BytesIO()
+        with zipfile.ZipFile(jar, 'w') as out: out.writestr('sample/Api.class', classes)
+        write('siblings/probe.jar', jar.getvalue()); write('siblings/project/Probe.java', b'synthetic review probe')
+        anchor = {'schemaVersion': 1, 'role': 'release-api-sibling-reference', 'targetMajor': 2,
+                  'source': dict(source, gitArchivePrefix='library-dialogue/', gitArchiveTarSha256=source['archiveSha256'],
+                                 gzipArchiveSha256='4'*64, buildInputs={}, canonicalGitBuildInputs={}),
+                  'modules': {m: {'coordinate': modules[m]['coordinate'], 'version': '2.0.0',
+                                  'sha256': modules[m]['publications']['jar']['sha256'],
+                                  'pomSha256': modules[m]['publications']['pom']['sha256']}
+                              for m in ('dialogue-core', 'dialogue-presentation', 'dialogue-minestom')},
+                  'probeSources': {'siblings/project/Probe.java': hashlib.sha256(b'synthetic review probe').hexdigest()},
+                  'probeClasses': {'sample/Api.class': hashlib.sha256(classes).hexdigest()},
+                  'probeJarSha256': hashlib.sha256(jar.getvalue()).hexdigest()}
+        write('siblings/anchor.json', anchor)
+        write('evidence/pass.log', b'synthetic review receipt; not final source qualification')
+        write('qualification.json', {'format': 1, 'role': 'isolated-final-source-qualification-not-downloaded-release',
+              'sourceCommit': source['commit'], 'version': '2.0.0', 'checks': {k: {'file': 'evidence/pass.log',
+              'sha256': hashlib.sha256(b'synthetic review receipt; not final source qualification').hexdigest()} for k in tool.RELEASE_CHECKS}})
+        manifest = {'format': 1, 'role': tool.RELEASE_ROLE, 'origin': 'isolated-final-source-qualification-not-downloaded-release', 'targetMajor': 2, 'version': '2.0.0',
+                    'policy': major.CANDIDATE_POLICY, 'source': source, 'tools': {'java': 25, 'kotlin': '2.4.0', 'gradle': '9.5.1'},
+                    'reference': {'manifestSha256': major.REFERENCE_SHA256,
+                                  'breaksSha256': hashlib.sha256((tool.ROOT / 'compatibility/major-candidate/breaks.json').read_bytes()).hexdigest()},
+                    'schemas': major.load(tool.ROOT / 'compatibility/baseline.json')['schemas'], 'modules': modules,
+                    'files': {p.relative_to(archive).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in archive.rglob('*') if p.is_file()},
+                    'consumers': consumers, 'siblings': {'anchor': 'siblings/anchor.json', 'probe': 'siblings/probe.jar', 'project': 'siblings/project'},
+                    'qualification': 'qualification.json', 'cli': {'file': 'dialogue-cli-2.0.0.zip', 'sha256': '9'*64}}
+        write('manifest.json', manifest)
+        return archive, repo, manifest
+
+    def trusted(self, archive, manifest):
+        import check_dialogue_compatibility as tool
+        (archive / 'manifest.json').write_text(json.dumps(manifest, sort_keys=True))
+        return patch.dict(tool.TRUSTED_RELEASE_REFERENCES, {hashlib.sha256((archive/'manifest.json').read_bytes()).hexdigest(): manifest['source']})
+
+    def test_actual_six_module_additions_pass_and_breaks_fail(self):
+        import check_dialogue_compatibility as tool
+        with tempfile.TemporaryDirectory() as directory:
+            archive, repo, manifest = self.fixture(Path(directory))
+            with self.trusted(archive, manifest):
+                tool.check_release(repo, '2.0.0', archive)
+                for module in manifest['modules']:
+                    target = repo / 'gg/grounds' / module / '2.0.0' / (module + '-2.0.0.jar')
+                    shutil.copyfile(self.jars['additive'], target)
+                tool.check_release(repo, '2.0.0', archive)
+                for mutation in ('generic', 'header'):
+                    target = repo / 'gg/grounds/dialogue-cli/2.0.0/dialogue-cli-2.0.0.jar'
+                    shutil.copyfile(self.jars[mutation], target)
+                    with self.assertRaisesRegex(ValueError, 'RELEASE_API_COMPATIBILITY_FAILED'):
+                        tool.check_release(repo, '2.0.0', archive)
+
+    def test_strict_malformed_archive_cases_fail_before_candidate_work(self):
+        import check_dialogue_compatibility as tool
+        cases = ('role', 'extra_field', 'module', 'extra_file', 'truncated', 'class_hash', 'source_hash',
+                 'contract_origin', 'schema', 'traversal', 'symlink', 'unknown_nested', 'receipt', 'duplicate',
+                 'receipt_type', 'anchor_type', 'contract_type', 'compiler_mismatch')
+        for case in cases:
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
+                archive, repo, manifest = self.fixture(Path(directory))
+                if case == 'role': manifest['role'] = tool.REVIEW_ROLE
+                elif case == 'extra_field': manifest['extra'] = True
+                elif case == 'module': del manifest['modules']['dialogue-cli']
+                elif case == 'extra_file': (archive/'extra').write_text('extra')
+                elif case == 'schema': manifest['schemas'] = {}
+                elif case == 'traversal': manifest['files']['../escape'] = '0'*64
+                elif case == 'unknown_nested': manifest['tools']['skip'] = True
+                elif case == 'compiler_mismatch': manifest['tools']['kotlin'] = '2.5.0'
+                elif case == 'class_hash': manifest['consumers']['java']['classHashes']['sample/Api.class'] = '0'*64
+                elif case == 'source_hash': (archive/'consumers/java/src/main/Consumer.java').write_text('changed')
+                elif case == 'symlink':
+                    original = archive/'classes/java/sample/Api.class'; original.rename(Path(directory)/'outside.class'); original.symlink_to(Path(directory)/'outside.class')
+                else:
+                    name = {'truncated': 'jvm/dialogue-cli.json', 'contract_origin': 'supported-source.json',
+                            'receipt': 'qualification.json', 'duplicate': 'jvm/dialogue-cli.json',
+                            'receipt_type': 'qualification.json', 'anchor_type': 'siblings/anchor.json',
+                            'contract_type': 'supported-source.json'}[case]
+                    p = archive/name; value = json.loads(p.read_text())
+                    if case == 'truncated': value['members'].pop()
+                    elif case == 'contract_origin': value['provenance']['artifacts'][0]['sha256'] = '0'*64
+                    elif case == 'receipt': value['checks'] = {}
+                    elif case in ('receipt_type', 'contract_type'): value['format'] = True
+                    elif case == 'anchor_type': value['schemaVersion'] = True; value['targetMajor'] = 2.0
+                    if case == 'duplicate': p.write_text('{"raw":{},"raw":{}}')
+                    else: p.write_text(json.dumps(value))
+                    manifest['files'][name] = hashlib.sha256(p.read_bytes()).hexdigest()
+                with self.trusted(archive, manifest), patch.object(tool.subprocess, 'run', side_effect=AssertionError('candidate/compiler reached')):
+                    with self.assertRaises(ValueError): tool.load_release_reference(archive)
+
+    def test_archive_snapshot_remains_bound_after_input_changes(self):
+        import check_dialogue_compatibility as tool
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); archive, repo, manifest = self.fixture(root)
+            with self.trusted(archive, manifest): reference = tool.load_release_reference(archive)
+            old = (archive/'supported-source.json').read_bytes()
+            (archive/'supported-source.json').write_bytes(b'changed after validation')
+            reference.copy_to(root/'private')
+            self.assertEqual(old, (root/'private/supported-source.json').read_bytes())
+
+    def test_frozen_runtime_runs_real_old_classes_and_rejects_recompilation_and_method_mutant(self):
+        import check_dialogue_compatibility as tool
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); archive, repo, manifest = self.fixture(root)
+            source = root / 'Consumer.java'
+            source.write_text("""package example;
+                public class Consumer {
+                  public static void main(String[] args) throws Exception {
+                    new sample.Api<>().keep();
+                    var path=java.nio.file.Path.of(sample.Api.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+                    var sha=java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(java.nio.file.Files.readAllBytes(path)));
+                    System.out.println("CONSUMER_JAR dialogue-core sha256="+sha);
+                  }
+                }""")
+            classes = root / 'compiled'
+            subprocess.run([tool.jdk('javac'), '-classpath', str(self.jars['before']), '-d', str(classes), str(source)], check=True, capture_output=True)
+            frozen = archive / 'classes/java'; shutil.rmtree(frozen); shutil.copytree(classes, frozen)
+            spec = manifest['consumers']['java']; spec['classHashes'] = tool.class_hashes(frozen)
+            project = archive / spec['project']
+            build = """import java.nio.file.Path
+                import java.net.URI
+                plugins { application }
+                repositories { }
+                val repository = Path.of(URI(providers.gradleProperty("dialogueRepository").get()))
+                val version = providers.gradleProperty("dialogueVersion").get()
+                dependencies { implementation(files(repository.resolve("gg/grounds/dialogue-core/$version/dialogue-core-$version.jar"))) }
+                tasks.register<JavaExec>("runBinaryCompatibility") {
+                    mainClass.set("example.Consumer")
+                    classpath = files(providers.gradleProperty("binaryClassesDir")) + configurations.runtimeClasspath.get()
+                }
+                """
+            (project/'build.gradle.kts').write_text(build)
+            (project/'settings.gradle.kts').write_text('rootProject.name="synthetic-frozen-review"')
+            def reload():
+                manifest['files'] = {p.relative_to(archive).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in archive.rglob('*') if p.is_file() and p.name != 'manifest.json'}
+                with self.trusted(archive, manifest): return tool.load_release_reference(archive)
+            reference = reload()
+            try:
+                tool.run_release_consumers(reference, repo, '2.0.0', languages=('java',))
+            except subprocess.CalledProcessError as failure:
+                self.fail(failure.stdout + failure.stderr)
+            (project/'build.gradle.kts').write_text(build + '\ntasks.named("runBinaryCompatibility") { dependsOn("compileJava") }')
+            recompiling = reload()
+            with self.assertRaisesRegex(ValueError, 'RECOMPILED'):
+                tool.run_release_consumers(recompiling, repo, '2.0.0', languages=('java',))
+            target = repo/'gg/grounds/dialogue-core/2.0.0/dialogue-core-2.0.0.jar'
+            shutil.copyfile(self.jars['removed'], target)
+            with self.assertRaises(subprocess.CalledProcessError) as failure:
+                tool.run_release_consumers(reference, repo, '2.0.0', languages=('java',))
+            self.assertIn('NoSuchMethodError', failure.exception.stdout + failure.exception.stderr)
+
+
+class AcceptedRuntimeDispatchTests(unittest.TestCase):
+    def test_compiled_release_consumers_have_a_separate_runtime_dispatch(self):
+        import check_dialogue_compatibility as tool
+        self.assertTrue(hasattr(tool, 'run_release_consumers'), 'accepted frozen runtime dispatch is missing')
+
+    def test_capture_is_a_distinct_cli_mode_and_legacy_capture_is_unchanged(self):
+        import check_dialogue_compatibility as tool
+        from unittest.mock import patch
+        args = ['compat', '--capture-release-reference', '1'*40, '--output', '/tmp/review',
+                '--repository', '/tmp/repo', '--version', '2.0.0', '--qualification', '/tmp/receipt.json']
+        with patch('sys.argv', args), patch.object(tool, 'capture_release_reference') as capture:
+            try: tool.main()
+            except SystemExit: self.fail('review collector CLI is missing')
+            capture.assert_called_once()

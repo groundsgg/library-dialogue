@@ -150,3 +150,24 @@ class SiblingGuardTests(unittest.TestCase):
                         self.assertEqual('exact-old-set', tool.reproduce_anchor(work, manifest, work))
                         self.assertEqual(exported, (work / 'old-source/gradlew.bat').read_bytes())
                         build.assert_called_once()
+
+
+class AcceptedSiblingSelectionTests(unittest.TestCase):
+    def test_untrusted_baseline_is_rejected_before_work_or_java(self):
+        import check_dialogue_siblings as tool
+        import inspect
+        self.assertIn('baseline', inspect.signature(tool.verify).parameters)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); baseline = root / 'baseline'; baseline.mkdir()
+            (baseline / 'manifest.json').write_text('{}')
+            work = root / 'work'
+            with patch.object(tool.subprocess, 'run', side_effect=AssertionError('Java reached')):
+                with self.assertRaisesRegex(ValueError, 'UNTRUSTED'):
+                    tool.verify(root, 'candidate', work, baseline=baseline)
+            self.assertFalse(work.exists())
+
+    def test_explicit_compatibility_keeps_development_dispatch(self):
+        import check_dialogue_siblings as tool
+        with patch.object(tool, '_verify', return_value='development') as run:
+            self.assertEqual('development', tool.verify(Path('/tmp/repo'), 'candidate', Path('/tmp/work'), baseline=tool.ROOT/'compatibility'))
+            run.assert_called_once_with(Path('/tmp/repo'), 'candidate', Path('/tmp/work'), None, None)

@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import zipfile
 from verify_public_artifacts import MODULES, artifact
 
@@ -50,7 +51,8 @@ def documentation(jar, module):
                 raise ValueError('DOKKA_SUPPORTED_PAGE_MISSING entry=' + name)
 
 
-def verify(repository, version, evidence, baseline=None):
+def verify(repository, version, evidence, baseline=None, capture=None, protected=()):
+    if baseline is not None and capture is not None: raise ValueError('CONTRACT_OPERATION_AMBIGUOUS')
     contract = None
     if baseline is not None:
         contract = baseline / 'supported-source.json' if baseline.is_dir() else baseline
@@ -58,7 +60,7 @@ def verify(repository, version, evidence, baseline=None):
             raise ValueError('CONTRACT_BASELINE_MISSING path=' + str(contract))
         contract = contract.resolve()
     args = []
-    inputs = [contract] if contract is not None else []
+    inputs = list(protected) + ([contract] if contract is not None else [])
     for module in MODULES:
         directory = repository / 'gg/grounds' / module / version
         jar = artifact(directory, module, version, 'jar')
@@ -73,7 +75,12 @@ def verify(repository, version, evidence, baseline=None):
     args += ['--audit', 'all', str(evidence.resolve() / 'source-signatures.tsv')]
     if contract is not None:
         args += ['--compare-contract', 'all', str(contract)]
+    if capture is not None:
+        args += ['--capture-contract', 'all', str(capture)]
+        inputs += [capture]
     log = evidence / 'supported-signatures.log'
+    from check_dialogue_compatibility import protect_outputs
+    protect_outputs([log, evidence / 'source-signatures.tsv'], inputs)
     for output in (log, evidence / 'source-signatures.tsv'):
         for source in inputs:
             if (output.resolve() == source.resolve()
@@ -94,10 +101,19 @@ def main():
     p.add_argument('--repository', type=Path, required=True)
     p.add_argument('--version', required=True)
     p.add_argument('--evidence', type=Path, required=True)
-    p.add_argument('--baseline', type=Path, help='Explicit supported-source contract JSON or directory containing supported-source.json')
+    p.add_argument('--baseline', type=Path, help='Explicit compatibility directory or separately trusted accepted release archive')
     a = p.parse_args()
     try:
-        verify(a.repository.resolve(), a.version, a.evidence, a.baseline)
+        from check_dialogue_compatibility import legacy_reference, load_release_reference, protect_outputs
+        if legacy_reference(a.baseline):
+            verify(a.repository.resolve(), a.version, a.evidence)
+        else:
+            reference = load_release_reference(a.baseline)
+            protect_outputs([a.evidence / 'supported-signatures.log', a.evidence / 'source-signatures.tsv'], reference.protected)
+            with tempfile.TemporaryDirectory(prefix='dialogue-release-boundary-') as temporary:
+                private = Path(temporary)
+                reference.copy_to(private)
+                verify(a.repository.resolve(), a.version, a.evidence, private / 'supported-source.json', protected=reference.protected)
     except (ValueError, OSError, zipfile.BadZipFile) as error:
         print('DIALOGUE_BOUNDARY_FAILED: ' + str(error), file=sys.stderr)
         return 1

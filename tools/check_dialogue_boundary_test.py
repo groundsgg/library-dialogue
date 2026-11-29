@@ -119,3 +119,19 @@ class BoundaryContractDispatchTests(unittest.TestCase):
                     self.assertIsNotNone(rejection)
                     self.assertIn('OUTPUT_INPUT_ALIAS', rejection)
                     self.assertFalse((root / 'arguments.json').exists(), 'Reject before starting the child')
+
+
+class AcceptedBoundarySelectionTests(unittest.TestCase):
+    def test_cli_rejects_raw_contract_before_running_internal_checker(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); contract = root / 'contract.json'; contract.write_text('{}')
+            args = ['boundary', '--repository', str(root), '--version', '2.0.0',
+                    '--evidence', str(root / 'out'), '--baseline', str(contract)]
+            with patch('sys.argv', args), patch.object(boundary, 'verify') as run:
+                self.assertEqual(1, boundary.main())
+                run.assert_not_called()
+
+    def test_internal_export_reuses_existing_checker_triples(self):
+        import inspect
+        self.assertIn('capture', inspect.signature(boundary.verify).parameters)

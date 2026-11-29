@@ -243,11 +243,591 @@ def binary_consumers(repository, version):
             print(result.stdout,end='')
     print('BINARY_COMPATIBILITY_OK')
 
-def main():
-    p=argparse.ArgumentParser();p.add_argument('--binary-consumers',action='store_true');p.add_argument('--capture');p.add_argument('--output',type=Path);p.add_argument('--check',action='store_true');p.add_argument('--repository',type=Path);p.add_argument('--version');p.add_argument('--baseline',type=Path,default=ROOT/'compatibility');a=p.parse_args()
-    if a.capture and a.output: capture(a.capture,a.output)
-    elif a.binary_consumers and a.repository and a.version: binary_consumers(a.repository,a.version)
-    elif a.check and a.repository and a.version: check(a.repository,a.version,a.baseline)
-    else:p.error('use --capture COMMIT --output DIR or --check --repository DIR --version VERSION')
+# Accepted release references are deliberately independent of all historical pins.
+# Root adds a manifest digest/source identity only after final archive review.
+TRUSTED_RELEASE_REFERENCES = {}
+RELEASE_ROLE = 'accepted-release-api-baseline'
+REVIEW_ROLE = 'release-api-reference-review-only'
+RELEASE_CHECKS = {'tests', 'format', 'build', 'artifacts', 'boundary', 'source-consumers',
+                  'major', 'binary-consumers', 'siblings', 'cli'}
 
-if __name__=='__main__':main()
+
+def legacy_reference(path):
+    return path is None or os.path.abspath(path) == os.path.abspath(ROOT / 'compatibility')
+
+
+def protect_outputs(outputs, inputs):
+    for output in map(Path, outputs):
+        for source in map(Path, inputs):
+            if ((source.is_dir() and source.resolve() in output.resolve().parents)
+                    or output.resolve() == source.resolve()
+                    or (output.exists() and source.exists() and output.samefile(source))):
+                raise ValueError('OUTPUT_INPUT_ALIAS output=' + str(output) + ' input=' + str(source))
+
+
+def real_path(path):
+    path = Path(os.path.abspath(path))
+    if any(part.is_symlink() for part in (path, *path.parents)):
+        raise ValueError('RELEASE_REFERENCE_SYMLINK path=' + str(path))
+    return path
+
+
+def relative_name(name):
+    from pathlib import PurePosixPath
+    if (not isinstance(name, str) or not name or '\\' in name or ':' in name
+            or name.startswith('/') or any(p in ('', '.', '..') for p in name.split('/'))
+            or str(PurePosixPath(name)) != name):
+        raise ValueError('RELEASE_REFERENCE_PATH_INVALID')
+    return name
+
+
+def sha256_bytes(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def hash_value(value):
+    if not isinstance(value, str) or not re.fullmatch('[a-f0-9]{64}', value):
+        raise ValueError('RELEASE_REFERENCE_HASH_INVALID')
+    return value
+
+
+def release_inventory(jar, module):
+    import check_dialogue_major_candidate as major
+    value = major.snapshot(jar, module)
+    value['members'] = [dict(module=m, owner=o, kind=k, name=n, descriptor=d,
+                             flags=v['flags'], offset=v['offset'], pair=list(v['pair']))
+                        for (m, o, k, n, d), v in sorted(value['api'].member_index.items())]
+    return value
+
+
+def release_surface(value, module):
+    """Restore v2 exact identities without expanding the hash-pinned v1 JSON reader."""
+    import check_dialogue_major_candidate as major
+    major.keys(value, ('raw', 'classes', 'api', 'members'), 'RELEASE_INVENTORY')
+    major.validate_api(value['raw']); major.validate_api(value['api'])
+    if not value['raw'] or not value['api']: raise ValueError('RELEASE_INVENTORY_TRUNCATED')
+    if not isinstance(value['classes'], dict) or not value['classes'] or not isinstance(value['members'], list):
+        raise ValueError('RELEASE_INVENTORY_TRUNCATED')
+    classes = {}
+    for owner, data in value['classes'].items():
+        major.keys(data, ('flags', 'members'), 'RELEASE_CLASS')
+        if type(data['flags']) is not int or not isinstance(data['members'], dict):
+            raise ValueError('RELEASE_CLASS_INVALID')
+        classes[owner] = major.ClassMetadata(data)
+        classes[owner].member_table = {}
+    identities = set()
+    for row in value['members']:
+        major.keys(row, ('module', 'owner', 'kind', 'name', 'descriptor', 'flags', 'offset', 'pair'), 'RELEASE_MEMBER')
+        if (row['module'] != module or row['owner'] not in value['raw']
+                or row['owner'] not in classes or row['kind'] not in ('field', 'method')
+                or not all(isinstance(row[k], str) and row[k] for k in ('name', 'descriptor'))
+                or type(row['flags']) is not int or not row['flags'] & 5
+                or type(row['offset']) is not int or row['offset'] < 0
+                or not isinstance(row['pair'], list) or len(row['pair']) != 2
+                or not all(isinstance(v, str) for v in row['pair'])):
+            raise ValueError('RELEASE_MEMBER_INVALID')
+        identity = (row['owner'], row['kind'], row['name'], row['descriptor'])
+        if identity in identities: raise ValueError('RELEASE_MEMBER_DUPLICATE')
+        identities.add(identity)
+        evidence = row['kind'] + ':' + row['name'] + ':' + row['descriptor']
+        metadata = {'flags': row['flags'], 'offset': row['offset']}
+        if classes[row['owner']]['members'].get(evidence) != metadata:
+            raise ValueError('RELEASE_MEMBER_METADATA_MISMATCH')
+        classes[row['owner']].member_table[identity[1:]] = metadata
+    # Nonvisible members are not indexed; retain and validate their evidence separately.
+    for owner, data in classes.items():
+        offsets = set()
+        for evidence, metadata in data['members'].items():
+            major.keys(metadata, ('flags', 'offset'), 'RELEASE_MEMBER_METADATA')
+            if (type(metadata['flags']) is not int or type(metadata['offset']) is not int
+                    or metadata['offset'] < 0 or metadata['offset'] in offsets):
+                raise ValueError('RELEASE_MEMBER_METADATA_INVALID')
+            offsets.add(metadata['offset'])
+            if owner in value['raw'] and not data['flags'] & 0x1000 and metadata['flags'] & 5:
+                if evidence not in {k + ':' + n + ':' + d for k, n, d in data.member_table}:
+                    raise ValueError('RELEASE_INVENTORY_TRUNCATED')
+    restored = major.indexed_surface(module, value['raw'], classes)
+    if restored != value['api'] or set(value['raw']) - set(classes):
+        raise ValueError('RELEASE_INVENTORY_POLICY_MISMATCH')
+    for row in value['members']:
+        key = (module, row['owner'], row['kind'], row['name'], row['descriptor'])
+        if restored.member_index[key]['pair'] != tuple(row['pair']):
+            raise ValueError('RELEASE_MEMBER_DISPLAY_MISMATCH')
+    return restored
+
+
+class ReleaseReference:
+    def __init__(self, root, manifest, contents, surfaces):
+        self.root, self.manifest, self.contents, self.surfaces = root, manifest, contents, surfaces
+
+    @property
+    def protected(self):
+        return [self.root, *[self.root / name for name in self.contents]]
+
+    def copy_to(self, destination):
+        for name, data in self.contents.items():
+            target = destination / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+
+
+def load_release_reference(path):
+    root = real_path(path)
+    manifest_path = real_path(root / 'manifest.json')
+    if not root.is_dir() or not manifest_path.is_file(): raise ValueError('RELEASE_MANIFEST_FILE_INVALID')
+    data = manifest_path.read_bytes()
+    pin = TRUSTED_RELEASE_REFERENCES.get(sha256_bytes(data))
+    if pin is None: raise ValueError('RELEASE_REFERENCE_UNTRUSTED path=' + str(root))
+    try:
+        return _read_release_reference(root, data, RELEASE_ROLE, pin)
+    except (KeyError, TypeError, IndexError, UnicodeError) as error:
+        raise ValueError('RELEASE_REFERENCE_STRUCTURE_INVALID') from error
+
+
+def _read_release_reference(root, data, role, pin):
+    import check_dialogue_major_candidate as major
+    # Parse exactly the bytes whose digest was selected, not a second read of the manifest.
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result: raise ValueError('DUPLICATE_JSON_KEY: ' + key)
+            result[key] = value
+        return result
+    def decode(raw):
+        return json.loads(raw.decode('utf-8'), object_pairs_hook=unique)
+    value = decode(data)
+    major.keys(value, ('format', 'role', 'targetMajor', 'version', 'policy', 'source', 'tools',
+                        'reference', 'schemas', 'modules', 'files', 'consumers', 'siblings', 'qualification', 'cli', 'origin'), 'RELEASE_REFERENCE')
+    if (type(value['format']) is not int or value['format'] != 1 or value['role'] != role
+            or type(value['targetMajor']) is not int or value['targetMajor'] != 2
+            or value['version'] != '2.0.0' or value['policy'] != major.CANDIDATE_POLICY
+            or value['origin'] != 'isolated-final-source-qualification-not-downloaded-release'):
+        raise ValueError('RELEASE_REFERENCE_PROVENANCE_INVALID')
+    major.keys(value['source'], ('commit', 'tree', 'archiveSha256'), 'RELEASE_SOURCE')
+    if value['source'] != pin or not all(re.fullmatch('[a-f0-9]{40}', value['source'][k]) for k in ('commit', 'tree')):
+        raise ValueError('RELEASE_SOURCE_INVALID')
+    hash_value(value['source']['archiveSha256'])
+    major.keys(value['tools'], ('java', 'kotlin', 'gradle'), 'RELEASE_TOOLS')
+    if type(value['tools']['java']) is not int or value['tools']['java'] != 25 or not all(
+            isinstance(value['tools'][k], str) and value['tools'][k].strip() for k in ('kotlin', 'gradle')):
+        raise ValueError('RELEASE_TOOLS_INVALID')
+    major.keys(value['reference'], ('manifestSha256', 'breaksSha256'), 'RELEASE_HISTORY')
+    if (value['reference']['manifestSha256'] != major.REFERENCE_SHA256
+            or value['reference']['breaksSha256'] != sha256_bytes((ROOT / 'compatibility/major-candidate/breaks.json').read_bytes())):
+        raise ValueError('RELEASE_HISTORY_INVALID')
+    compare_schemas(major.load(ROOT / 'compatibility/baseline.json')['schemas'], value['schemas'])
+    if not isinstance(value['files'], dict) or not value['files']:
+        raise ValueError('RELEASE_FILES_INVALID')
+    contents = {'manifest.json': data}
+    for name, expected in value['files'].items():
+        relative_name(name); hash_value(expected)
+        if name == 'manifest.json': raise ValueError('RELEASE_MANIFEST_RECURSION')
+        target = real_path(root / name)
+        if not target.is_file(): raise ValueError('RELEASE_FILE_MISSING: ' + name)
+        payload = target.read_bytes()
+        if sha256_bytes(payload) != expected: raise ValueError('RELEASE_FILE_HASH_FAILED: ' + name)
+        contents[name] = payload
+    actual = set()
+    for entry in root.rglob('*'):
+        real_path(entry)
+        if entry.is_file(): actual.add(entry.relative_to(root).as_posix())
+        elif not entry.is_dir(): raise ValueError('RELEASE_FILE_TYPE_INVALID')
+    if actual != set(contents): raise ValueError('RELEASE_FILES_CHANGED')
+    def required(name):
+        relative_name(name)
+        if name not in contents: raise ValueError('RELEASE_REQUIRED_FILE_MISSING: ' + name)
+        return contents[name]
+    major.keys(value['cli'], ('file', 'sha256'), 'RELEASE_CLI')
+    relative_name(value['cli']['file']); hash_value(value['cli']['sha256'])
+    if '/' in value['cli']['file'] or value['cli']['file'] != 'dialogue-cli-2.0.0.zip': raise ValueError('RELEASE_CLI_INVALID')
+    major.keys(value['modules'], major.MODULES, 'RELEASE_MODULES')
+    surfaces = {}
+    for module, entry in value['modules'].items():
+        major.keys(entry, ('coordinate', 'inventory', 'publications'), 'RELEASE_MODULE')
+        if entry['coordinate'] != 'gg.grounds:' + module + ':2.0.0': raise ValueError('RELEASE_COORDINATE_INVALID')
+        major.keys(entry['publications'], ('jar', 'pom', 'module', 'sources', 'javadoc'), 'RELEASE_PUBLICATIONS')
+        if entry['inventory'] != 'jvm/' + module + '.json': raise ValueError('RELEASE_INVENTORY_PATH_INVALID')
+        suffixes = {'jar': '.jar', 'pom': '.pom', 'module': '.module', 'sources': '-sources.jar', 'javadoc': '-javadoc.jar'}
+        for kind, publication in entry['publications'].items():
+            major.keys(publication, ('file', 'sha256'), 'RELEASE_PUBLICATION')
+            relative_name(publication['file']); hash_value(publication['sha256'])
+            if publication['file'] != module + '-2.0.0' + suffixes[kind]: raise ValueError('RELEASE_PUBLICATION_NAME_INVALID')
+        surfaces[module] = release_surface(decode(required(entry['inventory'])), module)
+    # Bind A's opaque, already reviewed semantic document to this exact artifact cohort.
+    contract = decode(required('supported-source.json'))
+    major.keys(contract, ('format', 'policy', 'provenance', 'declarations'), 'RELEASE_SOURCE_CONTRACT')
+    major.keys(contract['provenance'], ('compilerVersion', 'metadataReaderVersion', 'metadataVersions', 'javaVersion', 'artifacts'), 'RELEASE_CONTRACT_PROVENANCE')
+    if type(contract['format']) is not int or contract['format'] != 1 or contract['policy'] != 'supported-kotlin-source-v1':
+        raise ValueError('RELEASE_SOURCE_CONTRACT_INVALID')
+    if contract['provenance']['compilerVersion'] != value['tools']['kotlin']:
+        raise ValueError('RELEASE_COMPILER_PROVENANCE_MISMATCH')
+    origins = contract['provenance']['artifacts']
+    if not isinstance(origins, list) or len(origins) != len(major.MODULES): raise ValueError('RELEASE_CONTRACT_ORIGINS_INVALID')
+    expected_origins = {m: e['publications']['jar'] for m, e in value['modules'].items()}
+    seen = set()
+    for origin in origins:
+        major.keys(origin, ('module', 'file', 'sha256'), 'RELEASE_CONTRACT_ARTIFACT')
+        if origin['module'] in seen or origin['module'] not in expected_origins or {
+                'file': origin['file'], 'sha256': origin['sha256']} != expected_origins[origin['module']]:
+            raise ValueError('RELEASE_CONTRACT_ORIGIN_MISMATCH')
+        seen.add(origin['module'])
+    major.keys(value['consumers'], ('java', 'kotlin', 'native'), 'RELEASE_CONSUMERS')
+    for language, consumer in value['consumers'].items():
+        major.keys(consumer, ('project', 'classes', 'classHashes', 'sourceFiles', 'requiredModules', 'task'), 'RELEASE_CONSUMER')
+        for key in ('project', 'classes'):
+            if consumer[key] != ('consumers/' if key == 'project' else 'classes/') + language: raise ValueError('RELEASE_CONSUMER_PATH_INVALID')
+        if consumer['task'] != ('runFrozenNativeCompatibility' if language == 'native' else 'runBinaryCompatibility'):
+            raise ValueError('RELEASE_CONSUMER_TASK_INVALID')
+        if (not isinstance(consumer['requiredModules'], list) or not consumer['requiredModules']
+                or len(set(consumer['requiredModules'])) != len(consumer['requiredModules'])
+                or not set(consumer['requiredModules']) <= set(major.MODULES)
+                or not isinstance(consumer['sourceFiles'], list) or not consumer['sourceFiles']
+                or not isinstance(consumer['classHashes'], dict) or not consumer['classHashes']):
+            raise ValueError('RELEASE_CONSUMER_INCOMPLETE')
+        actual_sources = {name for name in contents if name.startswith(consumer['project'] + '/')}
+        if len(set(consumer['sourceFiles'])) != len(consumer['sourceFiles']) or set(consumer['sourceFiles']) != actual_sources:
+            raise ValueError('RELEASE_CONSUMER_SOURCES_CHANGED')
+        for name in consumer['sourceFiles']:
+            if not name.startswith(consumer['project'] + '/'): raise ValueError('RELEASE_CONSUMER_SOURCE_INVALID')
+            required(name)
+        for name, digest in consumer['classHashes'].items():
+            relative_name(name); hash_value(digest)
+            if not name.endswith('.class') or sha256_bytes(required(consumer['classes'] + '/' + name)) != digest:
+                raise ValueError('RELEASE_CONSUMER_CLASS_HASH_FAILED')
+        required(consumer['project'] + '/build.gradle.kts'); required(consumer['project'] + '/settings.gradle.kts')
+        if language == 'native': required(consumer['project'] + '/frozen.gradle')
+        actual_classes = {name.removeprefix(consumer['classes'] + '/') for name in contents if name.startswith(consumer['classes'] + '/')}
+        if actual_classes != set(consumer['classHashes']): raise ValueError('RELEASE_CONSUMER_CLASSES_CHANGED')
+    major.keys(value['siblings'], ('anchor', 'probe', 'project'), 'RELEASE_SIBLINGS')
+    if value['siblings'] != {'anchor': 'siblings/anchor.json', 'probe': 'siblings/probe.jar', 'project': 'siblings/project'}: raise ValueError('RELEASE_SIBLING_PATH_INVALID')
+    anchor = decode(required(value['siblings']['anchor']))
+    _release_sibling_anchor(anchor, value, required(value['siblings']['probe']), contents)
+    relative_name(value['siblings']['project'])
+    if not all(name.startswith(value['siblings']['project'] + '/') for name in anchor['probeSources']): raise ValueError('RELEASE_SIBLING_PROJECT_INVALID')
+    receipt = decode(required(value['qualification']))
+    major.keys(receipt, ('format', 'role', 'sourceCommit', 'version', 'checks'), 'RELEASE_QUALIFICATION')
+    if (type(receipt['format']) is not int or receipt['format'] != 1 or receipt['role'] != 'isolated-final-source-qualification-not-downloaded-release'
+            or receipt['sourceCommit'] != value['source']['commit'] or receipt['version'] != value['version']):
+        raise ValueError('RELEASE_QUALIFICATION_INVALID')
+    major.keys(receipt['checks'], RELEASE_CHECKS, 'RELEASE_QUALIFICATION_CHECKS')
+    for evidence in receipt['checks'].values():
+        major.keys(evidence, ('file', 'sha256'), 'RELEASE_QUALIFICATION_CHECK')
+        if sha256_bytes(required(evidence['file'])) != evidence['sha256']: raise ValueError('RELEASE_RECEIPT_HASH_FAILED')
+    return ReleaseReference(root, value, contents, surfaces)
+
+
+def _release_sibling_anchor(anchor, manifest, probe, contents):
+    import check_dialogue_major_candidate as major
+    import check_dialogue_siblings as siblings
+    major.keys(anchor, ('schemaVersion', 'role', 'targetMajor', 'source', 'modules', 'probeSources', 'probeClasses', 'probeJarSha256'), 'RELEASE_SIBLING_ANCHOR')
+    if (type(anchor['schemaVersion']) is not int or anchor['schemaVersion'] != 1
+            or type(anchor['targetMajor']) is not int or anchor['targetMajor'] != 2 or anchor['role'] != 'release-api-sibling-reference'
+            or anchor['source'].get('commit') != manifest['source']['commit']):
+        raise ValueError('RELEASE_SIBLING_PROVENANCE_INVALID')
+    major.keys(anchor['source'], ('commit', 'tree', 'archiveSha256', 'gitArchivePrefix', 'gitArchiveTarSha256', 'gzipArchiveSha256', 'buildInputs', 'canonicalGitBuildInputs'), 'RELEASE_SIBLING_SOURCE')
+    if any(anchor['source'][k] != manifest['source'][k] for k in ('commit', 'tree', 'archiveSha256')): raise ValueError('RELEASE_SIBLING_SOURCE_MISMATCH')
+    siblings.archive_prefix(anchor)
+    for key in ('gitArchiveTarSha256', 'gzipArchiveSha256'): hash_value(anchor['source'][key])
+    for key in ('buildInputs', 'canonicalGitBuildInputs'):
+        if not isinstance(anchor['source'][key], dict): raise ValueError('RELEASE_SIBLING_BUILD_INPUTS_INVALID')
+        for name, digest in anchor['source'][key].items(): relative_name(name); hash_value(digest)
+    major.keys(anchor['modules'], siblings.MODULES, 'RELEASE_SIBLING_MODULES')
+    for module, entry in anchor['modules'].items():
+        major.keys(entry, ('coordinate', 'version', 'sha256', 'pomSha256'), 'RELEASE_SIBLING_MODULE')
+        expected = manifest['modules'][module]
+        if (entry != {'coordinate': expected['coordinate'], 'version': '2.0.0',
+                      'sha256': expected['publications']['jar']['sha256'], 'pomSha256': expected['publications']['pom']['sha256']}):
+            raise ValueError('RELEASE_SIBLING_ARTIFACT_MISMATCH')
+    if not anchor['probeSources'] or not anchor['probeClasses'] or sha256_bytes(probe) != anchor['probeJarSha256']:
+        raise ValueError('RELEASE_SIBLING_PROBE_INVALID')
+    for name, digest in anchor['probeSources'].items():
+        relative_name(name)
+        if name not in contents or sha256_bytes(contents[name]) != digest: raise ValueError('RELEASE_SIBLING_SOURCE_INVALID')
+    import io
+    with zipfile.ZipFile(io.BytesIO(probe)) as jar:
+        names = jar.namelist()
+        if len(names) != len(set(names)): raise ValueError('RELEASE_SIBLING_PROBE_DUPLICATE')
+        actual = {n: sha256_bytes(jar.read(n)) for n in names if n.endswith('.class')}
+        if actual != anchor['probeClasses']: raise ValueError('RELEASE_SIBLING_CLASS_HASH_FAILED')
+
+
+def check_release(repository, version, baseline):
+    import check_dialogue_major_candidate as major
+    reference = load_release_reference(baseline)
+    for module in major.MODULES:
+        jar = artifact(repository / 'gg/grounds' / module / version, module, version, 'jar')
+        current = major.snapshot(jar, module)['api']
+        changes = major.differences(module, reference.surfaces[module], current, strict_headers=True)
+        if changes: raise ValueError('RELEASE_API_COMPATIBILITY_FAILED: ' + json.dumps(changes, sort_keys=True))
+        if module == 'dialogue-json': compare_schemas(reference.manifest['schemas'], schemas(jar))
+    print('RELEASE_API_COMPATIBILITY_OK (modules=6, targetMajor=2)')
+
+
+def class_hashes(folder):
+    return {p.relative_to(folder).as_posix(): sha256_bytes(p.read_bytes())
+            for p in sorted(folder.rglob('*.class'))}
+
+
+def run_release_consumers(reference, repository, version, evidence=None, languages=('java', 'kotlin', 'native')):
+    """Run archived class bytes. Source compilation belongs only to review collection."""
+    from verify_consumer_origins import verify_logs
+    import check_dialogue_major_candidate as major
+    candidate = {m: {'sha256': sha256_bytes(artifact(Path(repository) / 'gg/grounds' / m / version, m, version, 'jar').read_bytes())}
+                 for m in major.MODULES}
+    if evidence is not None:
+        evidence = real_path(evidence)
+        protect_outputs([evidence, *[evidence / (language + '.log') for language in languages]], reference.protected)
+        if evidence.exists() and any(evidence.iterdir()): raise ValueError('RELEASE_EVIDENCE_NOT_EMPTY')
+        evidence.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='dialogue-release-binaries-') as temporary:
+        private = Path(temporary)
+        reference.copy_to(private)
+        for language in languages:
+            spec = reference.manifest['consumers'][language]
+            project = private / spec['project']; frozen = private / spec['classes']
+            if class_hashes(frozen) != spec['classHashes']: raise ValueError('RELEASE_BINARY_CLASS_HASH_FAILED')
+            if (project / 'src').exists(): shutil.rmtree(project / 'src')
+            if (project / 'build').exists(): shutil.rmtree(project / 'build')
+            command = [str(ROOT / 'gradlew'), '--no-daemon', *GRADLE_FLAGS, '-p', str(project), spec['task'],
+                       '-PbinaryClassesDir=' + str(frozen), '-PdialogueRepository=' + Path(repository).resolve().as_uri(),
+                       '-PdialogueVersion=' + version]
+            if language == 'native': command += ['--init-script', str(project / 'frozen.gradle')]
+            result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+            if evidence is not None:
+                (evidence / (language + '.log')).write_text('COMMAND ' + repr(command) + '\n' + result.stdout + result.stderr)
+            if re.search(r'^> Task .*:compile', result.stdout, re.M) or class_hashes(frozen) != spec['classHashes']:
+                raise ValueError('RELEASE_BINARY_CLASSES_RECOMPILED')
+            if result.returncode:
+                raise subprocess.CalledProcessError(result.returncode, command, result.stdout, result.stderr)
+            verify_logs(['\n'.join(line.lstrip() for line in result.stdout.splitlines())], candidate, spec['requiredModules'])
+            print('RELEASE_BINARY_CONSUMER_OK (language=' + language + ', classes=' + str(len(spec['classHashes'])) + ')')
+
+
+NATIVE_FROZEN_INIT = '''allprojects {
+    plugins.withId('java') {
+        tasks.register('runFrozenNativeCompatibility', Test) {
+            def frozen = file(providers.gradleProperty('binaryClassesDir').get())
+            testClassesDirs = files(frozen)
+            classpath = files(frozen) + configurations.testRuntimeClasspath
+            useJUnitPlatform()
+            systemProperty 'minestom.inside-test', 'true'
+            testLogging.showStandardStreams = true
+        }
+    }
+}
+'''
+
+
+def copy_release_project(source, destination):
+    source = real_path(source)
+    tracked = subprocess.check_output(['git', 'ls-files', '-z', '--', source.relative_to(ROOT).as_posix()], cwd=ROOT)
+    for name in tracked.decode().split('\0'):
+        if not name: continue
+        original = real_path(ROOT / name)
+        target = destination / original.relative_to(source)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(original.read_bytes())
+    if not (destination / 'build.gradle.kts').is_file() or not (destination / 'settings.gradle.kts').is_file():
+        raise ValueError('RELEASE_PROJECT_INCOMPLETE')
+
+
+def freeze_release_consumers(repository, version, destination, logs):
+    """Compile versioned review sources once; retain both sources and compiled hashes."""
+    consumers = {}
+    for language, fixture, task in (('java', 'java-consumer', 'classes'), ('kotlin', 'kotlin-consumer', 'classes'),
+                                     ('native', 'minestom-consumer', 'testClasses')):
+        project = destination / 'consumers' / language
+        copy_release_project(ROOT / 'fixtures' / fixture, project)
+        initial = {p.relative_to(project).as_posix(): p.read_bytes() for p in project.rglob('*') if p.is_file()}
+        command = [str(ROOT / 'gradlew'), '--no-daemon', *GRADLE_FLAGS, '-p', str(project), task,
+                   '-PdialogueRepository=' + Path(repository).resolve().as_uri(), '-PdialogueVersion=' + version]
+        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+        logs.mkdir(parents=True, exist_ok=True)
+        (logs / ('freeze-' + language + '.log')).write_text('COMMAND ' + repr(command) + '\n' + result.stdout + result.stderr)
+        if result.returncode: raise subprocess.CalledProcessError(result.returncode, command, result.stdout, result.stderr)
+        frozen = destination / 'classes' / language; frozen.mkdir(parents=True)
+        for output in sorted((project / 'build/classes').glob('*/*')):
+            if language != 'native' and output.name != 'main': continue
+            for compiled in output.rglob('*.class'):
+                target = frozen / compiled.relative_to(output)
+                if target.exists(): raise ValueError('RELEASE_BINARY_DUPLICATE_CLASS: ' + str(target))
+                target.parent.mkdir(parents=True, exist_ok=True); target.write_bytes(compiled.read_bytes())
+        shutil.rmtree(project)
+        for name, payload in initial.items():
+            target = project / name; target.parent.mkdir(parents=True, exist_ok=True); target.write_bytes(payload)
+        if language == 'native': (project / 'frozen.gradle').write_text(NATIVE_FROZEN_INIT)
+        hashes = class_hashes(frozen)
+        if not hashes: raise ValueError('RELEASE_BINARY_CLASSES_MISSING')
+        consumers[language] = {'project': project.relative_to(destination).as_posix(),
+                               'classes': frozen.relative_to(destination).as_posix(), 'classHashes': hashes,
+                               'sourceFiles': sorted(p.relative_to(destination).as_posix() for p in project.rglob('*') if p.is_file()),
+                               'requiredModules': ['dialogue-core', 'dialogue-presentation', 'dialogue-minestom'] if language == 'native'
+                                                  else ['dialogue-core', 'dialogue-json', 'dialogue-presentation'],
+                               'task': 'runFrozenNativeCompatibility' if language == 'native' else 'runBinaryCompatibility'}
+    return consumers
+
+
+def capture_release_reference(commit, output, repository, version, qualification):
+    """Collect review bytes only. This operation has no path that changes trusted pins."""
+    import io
+    import tarfile
+    import check_dialogue_major_candidate as major
+    import check_dialogue_boundary as boundary
+    import check_dialogue_siblings as siblings
+    output = real_path(output)
+    if output.exists() and (not output.is_dir() or any(output.iterdir())):
+        raise ValueError('RELEASE_OUTPUT_NOT_EMPTY')
+    repository = real_path(repository); qualification = real_path(qualification)
+    # Reject containment as well as ordinary file aliases before creating staging outputs.
+    inputs = [ROOT, repository, qualification]
+    if any(output == p or output in p.parents or p in output.parents for p in inputs):
+        raise ValueError('RELEASE_OUTPUT_INPUT_OVERLAP')
+    if version != '2.0.0' or not re.fullmatch('[a-f0-9]{40}', commit): raise ValueError('RELEASE_CAPTURE_SOURCE_INVALID')
+    actual = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+    if actual != commit or subprocess.check_output(['git', 'status', '--porcelain', '--untracked-files=no'], cwd=ROOT):
+        raise ValueError('RELEASE_CAPTURE_SOURCE_NOT_IMMUTABLE')
+    source_archive = subprocess.check_output(['git', 'archive', commit], cwd=ROOT)
+    source = {'commit': commit, 'tree': subprocess.check_output(['git', 'rev-parse', 'HEAD^{tree}'], cwd=ROOT, text=True).strip(),
+              'archiveSha256': sha256_bytes(source_archive)}
+    receipt = major.load(qualification)
+    major.keys(receipt, ('format', 'role', 'sourceCommit', 'version', 'checks'), 'RELEASE_QUALIFICATION')
+    if (type(receipt['format']) is not int or receipt['format'] != 1 or receipt['role'] != 'isolated-final-source-qualification-not-downloaded-release'
+            or receipt['sourceCommit'] != commit or receipt['version'] != version):
+        raise ValueError('RELEASE_QUALIFICATION_INVALID')
+    major.keys(receipt['checks'], RELEASE_CHECKS, 'RELEASE_QUALIFICATION_CHECKS')
+    # Read the complete receipt graph once before compilation or any archive write.
+    evidence = {}
+    for record in receipt['checks'].values():
+        major.keys(record, ('file', 'sha256'), 'RELEASE_QUALIFICATION_CHECK')
+        relative_name(record['file']); hash_value(record['sha256'])
+        path = real_path(qualification.parent / record['file'])
+        protect_outputs([output], [path])
+        evidence[record['file']] = path.read_bytes()
+        if sha256_bytes(evidence[record['file']]) != record['sha256']: raise ValueError('RELEASE_RECEIPT_HASH_FAILED')
+    with tempfile.TemporaryDirectory(prefix='dialogue-release-review-') as temporary:
+        work = Path(temporary); stage = work / 'reference'; stage.mkdir(); logs = stage / 'evidence'
+        modules = {}
+        publication_bytes = {}
+        qualified_repository = repository
+        repository = work / 'maven'
+        for module in major.MODULES:
+            original = qualified_repository / 'gg/grounds' / module / version
+            destination = repository / 'gg/grounds' / module / version
+            destination.mkdir(parents=True)
+            for extension, classifier in (('jar', ''), ('pom', ''), ('module', ''), ('jar', 'sources'), ('jar', 'javadoc')):
+                path = artifact(original, module, version, extension, classifier)
+                payload = path.read_bytes(); publication_bytes[path] = payload
+                (destination / path.name).write_bytes(payload)
+        for module in major.MODULES:
+            directory = repository / 'gg/grounds' / module / version
+            publications = {}
+            for kind, extension, classifier in (('jar', 'jar', ''), ('pom', 'pom', ''), ('module', 'module', ''),
+                                                ('sources', 'jar', 'sources'), ('javadoc', 'jar', 'javadoc')):
+                path = artifact(directory, module, version, extension, classifier)
+                publications[kind] = {'file': path.name, 'sha256': sha256_bytes(path.read_bytes())}
+            inventory = 'jvm/' + module + '.json'
+            major.emit(stage / inventory, release_inventory(artifact(directory, module, version, 'jar'), module))
+            modules[module] = {'coordinate': 'gg.grounds:' + module + ':' + version, 'inventory': inventory, 'publications': publications}
+        cli = ROOT / 'dialogue-cli/build/distributions' / ('dialogue-cli-' + version + '.zip')
+        if not cli.is_file(): raise ValueError('RELEASE_CLI_QUALIFICATION_MISSING')
+        # A exports from the same checked actual artifacts and compiler outputs; TSV stays diagnostic.
+        boundary.verify(repository, version, logs / 'boundary', capture=stage / 'supported-source.json')
+        contract = major.load(stage / 'supported-source.json')
+        consumers = freeze_release_consumers(repository, version, stage, logs)
+        project = stage / 'siblings/project'
+        copy_release_project(ROOT / 'fixtures/sibling-linkage', project)
+        prefix_archive = subprocess.check_output(['git', 'archive', '--format=tar', '--prefix=library-dialogue/', commit], cwd=ROOT)
+        with tarfile.open(fileobj=io.BytesIO(prefix_archive)) as tar:
+            build_names = [n for n in tar.getnames() if n.endswith(('build.gradle.kts', 'settings.gradle.kts', 'gradle.lockfile'))
+                           or n in ('library-dialogue/gradlew', 'library-dialogue/gradlew.bat',
+                                    'library-dialogue/gradle/wrapper/gradle-wrapper.jar', 'library-dialogue/gradle/wrapper/gradle-wrapper.properties')]
+            build_inputs = {name.removeprefix('library-dialogue/'): sha256_bytes(tar.extractfile(name).read()) for name in build_names}
+        anchor = {'schemaVersion': 1, 'role': 'release-api-sibling-reference', 'targetMajor': 2,
+                  'source': dict(source, gitArchivePrefix='library-dialogue/', gitArchiveTarSha256=sha256_bytes(prefix_archive),
+                                 gzipArchiveSha256=sha256_bytes(siblings.canonical_gzip(prefix_archive)), buildInputs=build_inputs,
+                                 canonicalGitBuildInputs={'gradlew.bat': sha256_bytes(subprocess.check_output(['git', 'show', commit + ':gradlew.bat'], cwd=ROOT))}),
+                  'modules': {m: {'coordinate': modules[m]['coordinate'], 'version': version,
+                                  'sha256': modules[m]['publications']['jar']['sha256'], 'pomSha256': modules[m]['publications']['pom']['sha256']}
+                              for m in siblings.MODULES},
+                  'probeSources': {p.relative_to(stage).as_posix(): sha256_bytes(p.read_bytes()) for p in project.rglob('*') if p.is_file()}}
+        sibling_work = work / 'sibling-freeze'; sibling_work.mkdir()
+        third = siblings.dependencies(sibling_work, logs, project)
+        old = siblings.select_anchor(repository, anchor)
+        probe = siblings.compile_probe(sibling_work, old, third, anchor, logs, project=project, freeze=True)
+        shutil.copyfile(probe, stage / 'siblings/probe.jar')
+        major.emit(stage / 'siblings/anchor.json', anchor)
+        for name, payload in evidence.items():
+            path = stage / 'qualification-inputs' / name; path.parent.mkdir(parents=True, exist_ok=True); path.write_bytes(payload)
+        for entry in receipt['checks'].values(): entry['file'] = 'qualification-inputs/' + entry['file']
+        major.emit(stage / 'qualification.json', receipt)
+        manifest = {'format': 1, 'role': REVIEW_ROLE, 'origin': 'isolated-final-source-qualification-not-downloaded-release', 'targetMajor': 2, 'version': version, 'policy': major.CANDIDATE_POLICY,
+                    'source': source, 'tools': {'java': 25, 'kotlin': contract['provenance']['compilerVersion'],
+                                               'gradle': re.search(r'gradle-([0-9.]+)-', (ROOT / 'gradle/wrapper/gradle-wrapper.properties').read_text()).group(1)},
+                    'reference': {'manifestSha256': major.REFERENCE_SHA256, 'breaksSha256': major.digest(ROOT / 'compatibility/major-candidate/breaks.json')},
+                    'schemas': schemas(artifact(repository / 'gg/grounds/dialogue-json' / version, 'dialogue-json', version, 'jar')),
+                    'modules': modules, 'consumers': consumers,
+                    'siblings': {'anchor': 'siblings/anchor.json', 'probe': 'siblings/probe.jar', 'project': 'siblings/project'},
+                    'qualification': 'qualification.json', 'cli': {'file': cli.name, 'sha256': major.digest(cli)},
+                    'files': {p.relative_to(stage).as_posix(): sha256_bytes(p.read_bytes()) for p in stage.rglob('*') if p.is_file()}}
+        major.emit(stage / 'manifest.json', manifest)
+        reference = _read_release_reference(stage, (stage / 'manifest.json').read_bytes(), REVIEW_ROLE, source)
+        # Review capture qualifies its freshly frozen bytes without creating a public trust bypass.
+        runtime_logs = work / 'frozen-runtime'
+        run_release_consumers(reference, repository, version, runtime_logs)
+        shutil.copytree(runtime_logs, stage / 'evidence/frozen-runtime')
+        runtime_receipt = {'role': REVIEW_ROLE, 'version': version, 'sourceCommit': commit,
+                           'logs': {p.name: sha256_bytes(p.read_bytes()) for p in runtime_logs.iterdir()}}
+        major.emit(stage / 'evidence/frozen-runtime.json', runtime_receipt)
+        siblings._verify(repository, version, work / 'sibling-matrix', repository, None, reference, stage)
+        shutil.copytree(work / 'sibling-matrix/logs', stage / 'evidence/siblings')
+        shutil.copyfile(work / 'sibling-matrix/verification.json', stage / 'evidence/siblings.json')
+        for check, filename in (('binary-consumers', 'evidence/frozen-runtime.json'), ('siblings', 'evidence/siblings.json')):
+            receipt['checks'][check] = {'file': filename, 'sha256': major.digest(stage / filename)}
+        major.emit(stage / 'qualification.json', receipt)
+        manifest['files'] = {p.relative_to(stage).as_posix(): sha256_bytes(p.read_bytes()) for p in stage.rglob('*') if p.is_file() and p != stage / 'manifest.json'}
+        major.emit(stage / 'manifest.json', manifest)
+        _read_release_reference(stage, (stage / 'manifest.json').read_bytes(), REVIEW_ROLE, source)
+        if any(path.read_bytes() != payload for path, payload in publication_bytes.items()):
+            raise ValueError('RELEASE_QUALIFICATION_ARTIFACT_CHANGED')
+        # Recheck caller inputs before publishing review staging, never a trusted role.
+        if (subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip() != commit
+                or subprocess.check_output(['git', 'status', '--porcelain', '--untracked-files=no'], cwd=ROOT)
+                or major.digest(cli) != manifest['cli']['sha256']):
+            raise ValueError('RELEASE_CAPTURE_SOURCE_CHANGED')
+        real_path(output)
+        if output.exists(): output.rmdir()
+        output.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(stage, output)
+    print('RELEASE_REFERENCE_REVIEW_CAPTURED (version=2.0.0, manifestSha256=' + sha256_bytes((output / 'manifest.json').read_bytes()) + ', trusted=false)')
+
+
+def main():
+    p = argparse.ArgumentParser()
+    operation = p.add_mutually_exclusive_group(required=True)
+    operation.add_argument('--binary-consumers', action='store_true')
+    operation.add_argument('--capture')
+    operation.add_argument('--capture-release-reference')
+    operation.add_argument('--check', action='store_true')
+    p.add_argument('--output', type=Path)
+    p.add_argument('--repository', type=Path)
+    p.add_argument('--version')
+    p.add_argument('--qualification', type=Path)
+    p.add_argument('--baseline', type=Path)
+    a = p.parse_args()
+    if a.capture and a.output:
+        if not legacy_reference(a.baseline): p.error('historical capture cannot select a release reference')
+        capture(a.capture, a.output)
+    elif a.capture_release_reference and a.output and a.repository and a.version and a.qualification:
+        if a.baseline is not None: p.error('review capture cannot select or accept a baseline')
+        capture_release_reference(a.capture_release_reference, a.output, a.repository, a.version, a.qualification)
+    elif a.binary_consumers and a.repository and a.version:
+        if legacy_reference(a.baseline): binary_consumers(a.repository, a.version)
+        else: run_release_consumers(load_release_reference(a.baseline), a.repository, a.version)
+    elif a.check and a.repository and a.version:
+        if legacy_reference(a.baseline): check(a.repository, a.version, ROOT / 'compatibility')
+        else: check_release(a.repository, a.version, a.baseline)
+    else:
+        p.error('provide repository/version for checks, output for capture, and qualification for review capture')
+
+
+if __name__ == '__main__': main()

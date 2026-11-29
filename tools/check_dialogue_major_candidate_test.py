@@ -158,6 +158,13 @@ class MajorCandidateTests(unittest.TestCase):
         entry['after'] = ['public void keep(int);', 'descriptor: (I)V']
         tool.check_changes({'dialogue-core': before}, {'dialogue-core': after}, [entry])
 
+    def test_accepted_archive_preserves_actual_sealed_contract(self):
+        import check_dialogue_compatibility as release
+        tool = self.tool()
+        frozen = release.release_surface(json.loads(json.dumps(release.release_inventory(self.jars['sealed'], 'dialogue-core'))), 'dialogue-core')
+        changes = tool.differences('dialogue-core', frozen, self.api('unsealed'), strict_headers=True)
+        self.assertEqual(['permitted'], [change['kind'] for change in changes])
+
     def test_integrity_rejects_mutations_before_reading_jars(self):
         tool = self.tool()
         original = ROOT / 'compatibility/major-candidate'

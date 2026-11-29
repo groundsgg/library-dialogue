@@ -264,7 +264,7 @@ def normalized_header(owner, header):
     return header
 
 
-def differences(module, before, after):
+def differences(module, before, after, strict_headers=False):
     result = []
     for owner, original in sorted(before.items()):
         candidate = after.get(owner)
@@ -276,7 +276,7 @@ def differences(module, before, after):
             continue
         old_header = original.splitlines()[0]
         new_header = candidate.splitlines()[0]
-        if new_header not in (old_header, normalized_header(owner, old_header)):
+        if new_header not in ((old_header,) if strict_headers else (old_header, normalized_header(owner, old_header))):
             change('header', old_header, new_header)
         old_permitted = original.partition('PermittedSubclasses:\n')[2]
         new_permitted = candidate.partition('PermittedSubclasses:\n')[2]

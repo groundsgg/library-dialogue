@@ -137,7 +137,7 @@ def select_anchor(repository, manifest):
     return selected
 
 
-def reproduce_anchor(work, manifest, logs):
+def reproduce_anchor(work, manifest, logs, version=None):
     archive_prefix(manifest)
     source = work / 'old-source'
     pin = manifest['source']
@@ -161,13 +161,14 @@ def reproduce_anchor(work, manifest, logs):
             raise ValueError('SIBLING_SOURCE_BUILD_INPUT_MISMATCH path=' + name)
     command = [source / 'gradlew', '--no-parallel', '--max-workers=1']
     command += [':' + module + ':publishAllPublicationsToReviewRepository' for module in MODULES]
+    if version is not None: command += ['-PversionOverride=' + version]
     run(command, logs / 'anchor-reproduction.log', cwd=source)
     return select_anchor(source / '.evidence/maven', manifest)
 
 
-def dependencies(work, logs):
+def dependencies(work, logs, project_source=None):
     project = work / 'third-party-project'
-    shutil.copytree(ROOT / 'fixtures/sibling-linkage', project,
+    shutil.copytree(project_source or ROOT / 'fixtures/sibling-linkage', project,
                     ignore=shutil.ignore_patterns('build', '.gradle', 'src'))
     output = work / 'third-party-classpath.txt'
     run([ROOT / 'gradlew', '--no-parallel', '--max-workers=1', '-p', project,
@@ -191,7 +192,7 @@ def verify_probe(jar, manifest):
         raise ValueError('FROZEN_PROBE_CLASS_PROVENANCE_MISMATCH path=' + str(jar))
 
 
-def compile_probe(work, old, third, manifest, logs, reuse=None):
+def compile_probe(work, old, third, manifest, logs, reuse=None, project=None, freeze=False):
     jar = work / 'frozen-probe.jar'
     if reuse is not None:
         verify_probe(reuse, manifest)
@@ -199,11 +200,12 @@ def compile_probe(work, old, third, manifest, logs, reuse=None):
         return jar
     classes = work / 'probe-classes'
     classes.mkdir()
-    sources = sorted((ROOT / 'fixtures/sibling-linkage/src/main/java').rglob('*.java'))
+    sources = sorted(((project or ROOT / 'fixtures/sibling-linkage') / 'src/main/java').rglob('*.java'))
     run([jdk('javac'), '--release', '25', '-classpath',
          os.pathsep.join(map(str, [old[m] for m in MODULES] + third)),
          '-d', classes, *sources], logs / 'probe-compile-old-only.log')
     actual_classes = class_hashes(classes)
+    if freeze: manifest['probeClasses'] = actual_classes
     if actual_classes != manifest['probeClasses']:
         mismatch = {name: {'expected': manifest['probeClasses'].get(name), 'actual': actual_classes.get(name)}
                     for name in sorted(set(manifest['probeClasses']) | set(actual_classes))
@@ -216,6 +218,7 @@ def compile_probe(work, old, third, manifest, logs, reuse=None):
                          'Manifest-Version: 1.0\nPremain-Class: example.SiblingLinkageProbe$Agent\n\n')
         for file in sorted(classes.rglob('*.class')):
             archive.writestr(zipfile.ZipInfo(file.relative_to(classes).as_posix()), file.read_bytes())
+    if freeze: manifest['probeJarSha256'] = sha(jar)
     verify_probe(jar, manifest)
     return jar
 
@@ -231,8 +234,21 @@ def runtime_command(probe, sdk, third, origins):
     return command
 
 
-def verify(repository, version, work, anchor_repository=None, probe_jar=None):
-    manifest = major.load(MANIFEST)
+def verify(repository, version, work, anchor_repository=None, probe_jar=None, baseline=None):
+    from check_dialogue_compatibility import legacy_reference, load_release_reference, protect_outputs
+    if not legacy_reference(baseline):
+        reference = load_release_reference(baseline)
+        protect_outputs([work], reference.protected)
+        import tempfile
+        with tempfile.TemporaryDirectory(prefix='dialogue-release-siblings-') as temporary:
+            private = Path(temporary)
+            reference.copy_to(private)
+            return _verify(repository, version, work, anchor_repository, probe_jar, reference, private)
+    return _verify(repository, version, work, anchor_repository, probe_jar)
+
+
+def _verify(repository, version, work, anchor_repository=None, probe_jar=None, reference=None, private=None):
+    manifest = major.load(private / reference.manifest['siblings']['anchor']) if reference else major.load(MANIFEST)
     archive_prefix(manifest)
     if work.is_symlink() or (work.exists() and not work.is_dir()):
         raise ValueError('WORK_DIR_INVALID path=' + str(work))
@@ -242,15 +258,21 @@ def verify(repository, version, work, anchor_repository=None, probe_jar=None):
     work = work.resolve()
     logs = work / 'logs'
     logs.mkdir()
-    active_runtime = verify_pins(manifest)
-    old = select_anchor(anchor_repository.resolve(), manifest) if anchor_repository else reproduce_anchor(work, manifest, logs)
+    if reference:
+        runtime = subprocess.run([jdk('java'), '-version'], capture_output=True, text=True, check=True)
+        active_runtime = (runtime.stdout + runtime.stderr).strip()
+        if not re.search(r'\bversion\s+"25(?:\.\d+)*(?:\+\d+)?"', active_runtime): raise ValueError('SIBLING_JDK_VERSION_INVALID')
+    else:
+        active_runtime = verify_pins(manifest)
+    old = select_anchor(anchor_repository.resolve(), manifest) if anchor_repository else reproduce_anchor(work, manifest, logs, '2.0.0' if reference else None)
     new = {module: artifact(repository / 'gg/grounds' / module / version, module, version, 'jar').resolve()
            for module in MODULES}
     for owner in HELPERS:
         compare_helper_class(old['dialogue-core'], new['dialogue-core'], owner)
     (logs / 'helper-contracts.log').write_text('HELPER_CONTRACTS_OK owners=4 exactFlagsDescriptorsGenerics=true\n' +
                                                '\n'.join(HELPERS) + '\n')
-    third = dependencies(work, logs)
+    third = dependencies(work, logs, private / reference.manifest['siblings']['project'] if reference else None)
+    if reference and probe_jar is None: probe_jar = private / reference.manifest['siblings']['probe']
     probe = compile_probe(work, old, third, manifest, logs, probe_jar)
     receipt = {'role': manifest['role'], 'source': manifest['source'], 'activeJdkRuntime': active_runtime,
                'probeJar': {'path': str(probe), 'sha256': sha(probe)},
@@ -306,7 +328,8 @@ def verify(repository, version, work, anchor_repository=None, probe_jar=None):
     receipt['negativeControl'] = {'helperComparisonRejected': True, 'runtimeLinkageRejected': True,
                                    'missingOwner': HELPERS[0], 'mutantJarSha256': sha(broken)}
     (work / 'verification.json').write_text(json.dumps(receipt, indent=2, sort_keys=True) + '\n')
-    print('DEVELOPMENT_SIBLING_MATRIX_OK combinations=3 frozenDriverClasses=' + str(len(manifest['probeClasses'])) +
+    marker = ('REVIEW_SIBLING_MATRIX_OK' if reference.manifest['role'] == 'release-api-reference-review-only' else 'RELEASE_SIBLING_MATRIX_OK') if reference else 'DEVELOPMENT_SIBLING_MATRIX_OK'
+    print(marker + ' combinations=3 frozenDriverClasses=' + str(len(manifest['probeClasses'])) +
           ' negativeHelperLinkage=true substitution=explicit-jars-not-resolution-proof')
 
 
@@ -317,10 +340,11 @@ def main():
     parser.add_argument('--work-dir', type=Path, required=True)
     parser.add_argument('--anchor-repository', type=Path)
     parser.add_argument('--probe-jar', type=Path)
+    parser.add_argument('--baseline', type=Path)
     args = parser.parse_args()
     try:
         verify(args.repository.resolve(), args.version, args.work_dir,
-               args.anchor_repository, args.probe_jar)
+               args.anchor_repository, args.probe_jar, args.baseline)
     except (ValueError, OSError, subprocess.SubprocessError, zipfile.BadZipFile) as error:
         print('SIBLING_MATRIX_FAILED: ' + str(error), file=sys.stderr)
         return 1

@@ -204,6 +204,34 @@ class R1Tests(unittest.TestCase):
         self.assertNotIn('access$kept()', historical[owner])
         self.assertIn('access$kept()', candidate['api'][owner])
 
+    def test_accepted_archive_rejects_removal_of_real_bridge_default_constructor_and_user_synthetic(self):
+        import check_dialogue_compatibility as release
+        import struct
+        cases = [('java-access', lambda key, value: value['flags'] & 0x40),
+                 ('kotlin-access', lambda key, value: '$default' in key[1]),
+                 ('kotlin-access', lambda key, value: key[1] == '<init>' and 'DefaultConstructorMarker' in key[2]),
+                 ('kotlin-access', lambda key, value: key[1] == 'access$user')]
+        for label, select in cases:
+            with self.subTest(label=label, select=select):
+                jar = self.jars[label]
+                with zipfile.ZipFile(jar) as archive: data = archive.read('sample/Api.class')
+                table = gate.member_table(gate.class_metadata(data))
+                key, member = next((key, value) for key, value in table.items() if key[0] == 'method' and select(key, value))
+                start = member['offset']; end = start + 8
+                for _ in range(struct.unpack_from('>H', data, start + 6)[0]):
+                    end += 6 + struct.unpack_from('>I', data, end + 2)[0]
+                count_offset = min(value['offset'] for identity, value in table.items() if identity[0] == 'method') - 2
+                changed = bytearray(data[:start] + data[end:])
+                struct.pack_into('>H', changed, count_offset, struct.unpack_from('>H', data, count_offset)[0] - 1)
+                mutant = self.root / (label + '-removed-' + str(start) + '.jar')
+                with zipfile.ZipFile(jar) as old, zipfile.ZipFile(mutant, 'w') as new:
+                    for entry in old.infolist(): new.writestr(entry, changed if entry.filename == 'sample/Api.class' else old.read(entry))
+                frozen = release.release_surface(__import__('json').loads(__import__('json').dumps(release.release_inventory(jar, 'dialogue-core'))), 'dialogue-core')
+                differences = gate.differences('dialogue-core', frozen, gate.snapshot(mutant)['api'], strict_headers=True)
+                self.assertEqual(1, len(differences))
+                self.assertEqual('member', differences[0]['kind'])
+                self.assertIsNone(differences[0]['after'])
+
     def test_capture_rejects_every_preexisting_entry_before_archive_or_gradle(self):
         for case in ('nested', 'identical', 'dotfile', 'symlink', 'dangling', 'file'):
             with self.subTest(case=case), tempfile.TemporaryDirectory() as temp:
