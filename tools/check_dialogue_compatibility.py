@@ -293,18 +293,28 @@ def immutable_capture_source(commit):
         return False
     if subprocess.check_output(['git', 'status', '--porcelain', '--untracked-files=all'], cwd=ROOT):
         return False
-    # Ignored compiler inputs are untracked too, even when ordinary status hides them.
+    # Ignore output trees, not filename extensions: alternate DSL scripts, properties,
+    # plugin libraries and automatic buildSrc inputs all participate in the build.
+    from pathlib import PurePosixPath
     tracked = set(subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).decode().split('\0'))
-    roots = {'tools/src', 'gradle', 'buildSrc/src', 'build-logic/src'}
-    roots.update(name.split('/src/', 1)[0] + '/src' for name in tracked if '/src/' in name)
-    for relative in roots:
-        path = ROOT / relative
-        if path.exists() and any(file.is_file() and file.relative_to(ROOT).as_posix() not in tracked for file in path.rglob('*')):
-            return False
-    for relative in ('build.gradle.kts', 'settings.gradle.kts', 'gradle.properties',
-                     'buildSrc/build.gradle.kts', 'buildSrc/settings.gradle.kts',
-                     'build-logic/build.gradle.kts', 'build-logic/settings.gradle.kts'):
-        if (ROOT / relative).exists() and relative not in tracked: return False
+    projects = {()}
+    for name in tracked:
+        if name.endswith(('.gradle', '.gradle.kts')) or PurePosixPath(name).name == 'gradle.properties':
+            projects.add(PurePosixPath(name).parent.parts)
+        if '/src/' in name:
+            projects.add(PurePosixPath(name.split('/src/', 1)[0]).parts)
+    projects.update(project + ('buildSrc',) for project in list(projects))
+    ignored = subprocess.check_output(['git', 'ls-files', '--others', '--ignored', '--exclude-standard', '-z'], cwd=ROOT)
+    for name in filter(None, ignored.decode().split('\0')):
+        parts = PurePosixPath(name).parts
+        # The deepest project wins, so a participating project inside an output
+        # namespace cannot hide an alternate script behind its ancestor's cache.
+        project = max((root for root in projects if parts[:len(root)] == root), key=len)
+        relative = parts[len(project):]
+        if '__pycache__' in relative[:-1]: continue
+        if len(relative) > 1 and relative[0] in ('build', '.gradle', '.kotlin'): continue
+        if not project and len(relative) > 1 and relative[0] in ('.evidence', '.superpowers', '.idea'): continue
+        return False
     return True
 
 

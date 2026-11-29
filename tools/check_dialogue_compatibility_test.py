@@ -642,6 +642,12 @@ class AcceptedArchiveTests(unittest.TestCase):
         source = folder/'source'; source.mkdir()
         (source/'.gitignore').write_text('build/\n')
         (source/'marker').write_text('committed source')
+        (source/'settings.gradle.kts').write_text('include("tools")')
+        (source/'build.gradle.kts').write_text('// committed root build')
+        (source/'tools').mkdir()
+        (source/'tools/build.gradle.kts').write_text('// committed checker build')
+        (source/'dialogue-cli').mkdir()
+        (source/'dialogue-cli/build.gradle.kts').write_text('// committed CLI build')
         for command in (['git','init','-q'],['git','add','.'],['git','-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','test: synthetic source']):
             subprocess.run(command,cwd=source,check=True,capture_output=True)
         commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=source,text=True).strip()
@@ -676,18 +682,45 @@ class AcceptedArchiveTests(unittest.TestCase):
 
     def test_review_untracked_checker_source_stops_before_child(self):
         import check_dialogue_compatibility as tool
-        for ignored in (False, True):
-            with self.subTest(ignored=ignored), tempfile.TemporaryDirectory() as directory:
+        cases = [('tools/src/main/kotlin/Injected.kt', False),
+                 ('tools/src/main/kotlin/Injected.kt', True),
+                 ('tools/build.gradle', True), ('tools/settings.gradle', True),
+                 ('build.gradle', True), ('settings.gradle', True),
+                 ('buildSrc/build.gradle', True), ('buildSrc/settings.gradle', True),
+                 ('buildSrc/libs/injected.jar', True),
+                 ('tools/configuration.local', True)]
+        for name, ignored in cases:
+            with self.subTest(name=name,ignored=ignored), tempfile.TemporaryDirectory() as directory:
                 root=Path(directory);source,repo,cli,commit,receipt=self.capture_fixture(root)
-                injected=source/'tools/src/main/kotlin/Injected.kt';injected.parent.mkdir(parents=True);injected.write_text('fun injected() = 1')
-                if ignored: (source/'.git/info/exclude').write_text('tools/src/\n')
+                injected=source/name;injected.parent.mkdir(parents=True,exist_ok=True);injected.write_text('uncommitted build input')
+                if ignored: (source/'.git/info/exclude').write_text(name+'\n')
                 real_run=tool.subprocess.run
                 def guard(command,*args,**kwargs):
                     if command[0]=='git':return real_run(command,*args,**kwargs)
-                    raise AssertionError('untracked checker child ran')
+                    raise AssertionError('uncommitted build input reached collection child')
                 with patch.object(tool,'ROOT',source),patch.object(tool.subprocess,'run',side_effect=guard):
                     with self.assertRaisesRegex(ValueError,'SOURCE_NOT_IMMUTABLE'):
                         tool.capture_release_reference(commit,root/'output',repo,'2.0.0',receipt)
+                self.assertFalse((root/'output').exists())
+
+    def test_capture_guard_preserves_generated_outputs_and_rechecks_late_build_inputs(self):
+        import check_dialogue_compatibility as tool
+        with tempfile.TemporaryDirectory() as directory:
+            source,repo,cli,commit,receipt=self.capture_fixture(Path(directory))
+            outputs=['build/classes/Generated.class', 'tools/build/generated/source/Generated.kt',
+                     'tools/.gradle/state.bin', 'buildSrc/build/classes/Plugin.class',
+                     'buildSrc/.gradle/state.bin', '.evidence/old-source/build.gradle',
+                     '.kotlin/session.bin', 'tools/__pycache__/helper.pyc']
+            (source/'.git/info/exclude').write_text('**/build/\n**/.gradle/\n.evidence/\n.kotlin/\n**/__pycache__/\n')
+            for name in outputs:
+                output=source/name;output.parent.mkdir(parents=True,exist_ok=True);output.write_bytes(b'generated output')
+            with patch.object(tool,'ROOT',source):
+                self.assertTrue(tool.immutable_capture_source(commit))
+                override=source/'tools/build.gradle';override.write_text('uncommitted Groovy override')
+                with (source/'.git/info/exclude').open('a') as exclude:exclude.write('tools/build.gradle\n')
+                self.assertFalse(tool.immutable_capture_source(commit))
+                override.unlink()
+                self.assertTrue(tool.immutable_capture_source(commit))
 
     def test_review_archived_origin_reports_survive_matrix_directory_deletion(self):
         import check_dialogue_compatibility as tool
