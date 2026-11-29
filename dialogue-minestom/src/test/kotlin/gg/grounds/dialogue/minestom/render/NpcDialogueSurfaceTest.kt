@@ -36,6 +36,7 @@ import net.kyori.adventure.key.Key
 import net.kyori.adventure.resource.ResourcePackStatus
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
+import net.minestom.server.MinecraftServer
 import net.minestom.server.coordinate.Pos
 import net.minestom.server.coordinate.Vec
 import net.minestom.server.entity.Entity
@@ -43,6 +44,7 @@ import net.minestom.server.entity.EntityType
 import net.minestom.server.entity.Player
 import net.minestom.server.entity.metadata.display.AbstractDisplayMeta
 import net.minestom.server.entity.metadata.display.TextDisplayMeta
+import net.minestom.server.event.entity.EntityTeleportEvent
 import net.minestom.server.network.packet.server.play.BundlePacket
 import net.minestom.server.network.packet.server.play.DestroyEntitiesPacket
 import net.minestom.server.network.packet.server.play.SpawnEntityPacket
@@ -119,6 +121,7 @@ class NpcDialogueSurfaceTest {
         val firstConnection = env.createConnection()
         var hideNameplate: () -> AutoCloseable? = { null }
         var moveNameplate: (Pos, Duration) -> SceneNameplateMotion.Lease? = { _, _ -> null }
+        var onDisplayTeleport: () -> Unit = {}
         val second: Player
         val targets = SurfaceInputTargets()
         val hud = ArrayList<Component>()
@@ -149,6 +152,14 @@ class NpcDialogueSurfaceTest {
 
         init {
             val instance = env.createFlatInstance()
+            MinecraftServer.getGlobalEventHandler().addListener(EntityTeleportEvent::class.java) {
+                event ->
+                if (
+                    event.entity.instance === instance &&
+                        event.entity.entityType == EntityType.TEXT_DISPLAY
+                )
+                    onDisplayTeleport()
+            }
             first = firstConnection.connect(instance, Pos(0.0, 42.0, 4.0, 180f, 0f))
             second = env.createConnection().connect(instance, Pos(0.0, 42.0, 4.0))
             guard = MinestomConnectionScope(first, 1, instance)
@@ -1914,10 +1925,13 @@ class NpcDialogueSurfaceTest {
         val fixture = Fixture(env, CompletableFuture.completedFuture(null))
         var acquired = false
         var closes = 0
+        var updates = 0
         fixture.moveNameplate = { _, _ ->
             acquired = true
             object : SceneNameplateMotion.Lease {
-                override fun update(position: Pos, duration: Duration) = Unit
+                override fun update(position: Pos, duration: Duration) {
+                    updates++
+                }
 
                 override fun close() {
                     closes++
@@ -1927,12 +1941,229 @@ class NpcDialogueSurfaceTest {
         val handle = fixture.open(env, mapOf("npcSpeakerLabelStartHeight" to "2.0"))
         val opening = handle.replace(fixture.frame()).toCompletableFuture()
         assertTrue(env.tickWhile({ !acquired }, Duration.ofSeconds(2)))
+        val beforeRevocation = updates
         fixture.packs.forget(fixture.first)
         assertThrows(CompletionException::class.java) { done(env, opening) }
+        assertEquals(beforeRevocation, updates, "Pack revocation must fence follow updates")
         assertNull(fixture.surface.geometry())
         assertNull(fixture.targets.current())
         done(env, handle.closeAsync())
         assertEquals(1, closes)
+    }
+
+    @Test
+    fun queuedFollowCompletionRechecksPack(env: Env) = assertQueuedFollowInvalidation(env, "pack")
+
+    @Test
+    fun queuedFollowCompletionRechecksScope(env: Env) = assertQueuedFollowInvalidation(env, "scope")
+
+    @Test
+    fun queuedFollowCompletionRechecksCancellation(env: Env) =
+        assertQueuedFollowInvalidation(env, "cancel")
+
+    private fun assertQueuedFollowInvalidation(env: Env, invalidation: String) {
+        val fixture = Fixture(env, CompletableFuture.completedFuture(null))
+        var updates = 0
+        fixture.moveNameplate = { _, _ ->
+            object : SceneNameplateMotion.Lease {
+                override fun update(position: Pos, duration: Duration) {
+                    updates++
+                }
+
+                override fun close() = Unit
+            }
+        }
+        val handle =
+            fixture.open(env, mapOf("npcSpeakerLabelStartHeight" to "2.0"), reducedMotion = true)
+        done(env, handle.replace(fixture.frame()))
+        val before = updates
+        var invalidated = false
+        fixture.onDisplayTeleport = {
+            if (!invalidated) {
+                invalidated = true
+                when (invalidation) {
+                    "pack" -> fixture.packs.forget(fixture.first)
+                    "scope" -> fixture.guard.invalidate()
+                    else -> fixture.token.cancel(DialogueEndReason.CANCELLED)
+                }
+            }
+        }
+        fixture.feet.set(Vec(4.0, 42.0, 0.0))
+        assertTrue(env.tickWhile({ !invalidated }, Duration.ofSeconds(2)))
+        assertFalse(env.tickWhile({ true }, Duration.ofMillis(150)))
+        assertEquals(before, updates, "Queued movement completion must recheck $invalidation")
+        done(env, handle.closeAsync())
+    }
+
+    @Test
+    fun queuedFollowCompletionCannotOverwriteAReplacementEpoch(env: Env) {
+        val fixture = Fixture(env, CompletableFuture.completedFuture(null))
+        val updates = ArrayList<Pos>()
+        fixture.moveNameplate = { _, _ ->
+            object : SceneNameplateMotion.Lease {
+                override fun update(position: Pos, duration: Duration) {
+                    updates.add(position)
+                }
+
+                override fun close() = Unit
+            }
+        }
+        val handle =
+            fixture.open(env, mapOf("npcSpeakerLabelStartHeight" to "2.0"), reducedMotion = true)
+        done(env, handle.replace(fixture.frame()))
+        var replacement: CompletionStage<Void>? = null
+        fixture.onDisplayTeleport = {
+            if (replacement == null) {
+                fixture.onDisplayTeleport = {}
+                fixture.feet.set(Vec(8.0, 42.0, 0.0))
+                replacement = handle.replace(fixture.frame("Replacement"))
+            }
+        }
+        fixture.feet.set(Vec(4.0, 42.0, 0.0))
+        assertTrue(env.tickWhile({ replacement == null }, Duration.ofSeconds(2)))
+        done(env, checkNotNull(replacement))
+        assertTrue(updates.isNotEmpty())
+        assertTrue(
+            updates.all { it.x() > 6.0 },
+            "An obsolete follow must not update the borrowed pose",
+        )
+        done(env, handle.closeAsync())
+    }
+
+    @Test
+    fun immediateCloseRetiresBackdropBeforeReturningHostPose(env: Env) =
+        assertBackdropRetiresBeforeHostPose(env, fade = false)
+
+    @Test
+    fun fadingCloseRetiresBackdropBeforeReturningHostPose(env: Env) =
+        assertBackdropRetiresBeforeHostPose(env, fade = true)
+
+    private fun assertBackdropRetiresBeforeHostPose(env: Env, fade: Boolean) {
+        val time = AtomicLong()
+        val fixture = groundsFixture(env, time)
+        var closes = 0
+        fixture.moveNameplate = { _, _ ->
+            object : SceneNameplateMotion.Lease {
+                override fun update(position: Pos, duration: Duration) = Unit
+
+                override fun close() {
+                    assertTrue(
+                        fixture.backdrops().none { fixture.first in it.viewers },
+                        "Backdrop must actually retire before the host pose returns",
+                    )
+                    assertTrue(fixture.displays().none { fixture.first in it.viewers })
+                    closes++
+                }
+            }
+        }
+        val effects =
+            (if (fade) FADING_EFFECTS else mapOf("npcBackdrop" to "true")) +
+                ("npcSpeakerLabelStartHeight" to "2.0")
+        val handle = fixture.open(env, effects, reducedMotion = true)
+        done(env, handle.replace(fixture.frame()))
+        assertEquals(2, fixture.backdrops().count { fixture.first in it.viewers })
+        if (fade) {
+            time.set(Duration.ofMillis(250).toNanos())
+            expectVignette(env, fixture, Key.key("dialogue:vignette"))
+        }
+        val closing = handle.closeAsync()
+        assertTrue(
+            env.tickWhile(
+                { closes == 0 && !closing.toCompletableFuture().isDone },
+                Duration.ofSeconds(2),
+            )
+        )
+        time.set(Duration.ofMillis(600).toNanos())
+        done(env, closing)
+        assertEquals(1, closes)
+    }
+
+    @Test
+    fun highFallbackHeadingHitRectangleMatchesItsVisibleHeight(env: Env) {
+        val fixture = Fixture(env, CompletableFuture.completedFuture(null))
+        val handle =
+            fixture.open(env, mapOf("npcSpeakerLabelStartHeight" to "8.0"), reducedMotion = true)
+        val frame = fixture.frame()
+        done(env, handle.replace(frame))
+        val geometry = checkNotNull(fixture.surface.geometry())
+        val speaker = frame.widgets.single { it.kind == WidgetFrame.Kind.SPEAKER }
+        val encoded =
+            MinecraftWidgetEncoder().encode(frame, RenderFixtures.ASSETS).widgets.single {
+                it.kind == WidgetFrame.Kind.SPEAKER
+            }
+        val entity =
+            fixture.displays().single { (it.entityMeta as TextDisplayMeta).text == encoded.front }
+        val visibleBaseline =
+            entity.position.y() + (entity.entityMeta as TextDisplayMeta).translation.y()
+        assertEquals(50.25, visibleBaseline, 1e-6)
+        // Compare the visible rectangle to the nominal heading using the actual native translation.
+        val nominalBaseline =
+            geometry.transform.origin.y() +
+                (geometry.transform.speechHeight - encoded.bounds.y +
+                    encoded.bounds.height * (encoded.visualScale - 1) / 2 -
+                    (2 + encoded.paintBaseline) * encoded.visualScale) *
+                    gg.grounds.dialogue.minestom.geometry.NpcPanelTransform.UNIT
+        val shift = visibleBaseline - nominalBaseline
+        val rect = speaker.hitRect()
+        val nominal =
+            geometry.transform.widgetToWorld(rect.x + rect.width / 2, rect.y + rect.height / 2)
+        fun hits(point: net.minestom.server.coordinate.Point): Boolean {
+            val eye = point.add(geometry.transform.normal.mul(2.0))
+            return NpcHitTest.inDialogueZone(
+                eye,
+                geometry.transform.normal.mul(-1.0),
+                geometry.transform,
+                geometry.fronts,
+            ) { _, _ ->
+                true
+            }
+        }
+        assertTrue(
+            hits(nominal.add(0.0, shift, 0.0)),
+            "The visible high heading must receive its ray",
+        )
+        assertFalse(hits(nominal), "The old heading location must not receive an empty-space ray")
+        done(env, handle.closeAsync())
+    }
+
+    @Test
+    fun refusedMotionThenAcceptedReplacementKeepsTheVisibleFallbackHeight(env: Env) {
+        val fixture = Fixture(env, CompletableFuture.completedFuture(null))
+        val targets = ArrayList<Pos>()
+        var accepts = false
+        fixture.moveNameplate = { target, _ ->
+            targets.add(target)
+            if (!accepts) null
+            else
+                object : SceneNameplateMotion.Lease {
+                    override fun update(position: Pos, duration: Duration) = Unit
+
+                    override fun close() = Unit
+                }
+        }
+        val handle =
+            fixture.open(env, mapOf("npcSpeakerLabelStartHeight" to "8.0"), reducedMotion = true)
+        val frame = fixture.frame()
+        done(env, handle.replace(frame))
+        val encoded =
+            MinecraftWidgetEncoder().encode(frame, RenderFixtures.ASSETS).widgets.single {
+                it.kind == WidgetFrame.Kind.SPEAKER
+            }
+        val label =
+            fixture.displays().single { (it.entityMeta as TextDisplayMeta).text == encoded.front }
+        val visibleHeight =
+            label.position.y() + (label.entityMeta as TextDisplayMeta).translation.y()
+        accepts = true
+        done(env, handle.replace(frame))
+        assertEquals(2, targets.size)
+        assertEquals(
+            visibleHeight,
+            targets.last().y(),
+            1e-6,
+            "Accepted acquisition must start from unadjusted geometry",
+        )
+        assertEquals(targets.first(), targets.last())
+        done(env, handle.closeAsync())
     }
 
     @Test
