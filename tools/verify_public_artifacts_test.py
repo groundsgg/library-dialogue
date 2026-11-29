@@ -385,5 +385,60 @@ class CompletePublicationContractTest(unittest.TestCase):
         self.reject('ARCHIVE_INVALID')
 
 
+    def set_core_kotlin_pom_versions(self, direct, managed=None):
+        path = self.selected('dialogue-core', '.pom')
+        tree = ET.parse(path)
+        ns = '{http://maven.apache.org/POM/4.0.0}'
+        dependency = tree.getroot().find(ns+'dependencies/'+ns+'dependency')
+        self.assertEqual('kotlin-stdlib', dependency.findtext(ns+'artifactId'))
+        version = dependency.find(ns+'version')
+        if version is None:
+            version = ET.SubElement(dependency, ns+'version')
+        version.text = direct
+        if managed is not None:
+            constraint = tree.getroot().find(ns+'dependencyManagement/'+ns+'dependencies/'+ns+'dependency')
+            self.assertEqual('kotlin-stdlib', constraint.findtext(ns+'artifactId'))
+            constraint.find(ns+'version').text = managed
+        tree.write(path)
+
+    def test_direct_pom_override_must_match_versionless_gradle_constraint(self):
+        metadata = json.loads(self.selected('dialogue-core', '.module').read_text())
+        kotlin = next(d for d in metadata['variants'][0]['dependencies'] if d['module'] == 'kotlin-stdlib')
+        self.assertNotIn('version', kotlin)
+        self.set_core_kotlin_pom_versions('9.9.9')
+        self.reject('DEPENDENCY_VERSION')
+
+    def test_explicit_gradle_dependency_cannot_disagree_with_managed_constraint(self):
+        pom = self.selected('dialogue-core', '.pom')
+        module = self.selected('dialogue-core', '.module')
+        original_pom, original_module = pom.read_bytes(), module.read_bytes()
+        for direct, managed in (('9.9.9', '2.4.0'), ('2.4.0', '9.9.9')):
+            with self.subTest(direct=direct, managed=managed):
+                pom.write_bytes(original_pom); module.write_bytes(original_module)
+                self.set_core_kotlin_pom_versions(direct, managed)
+                def change(metadata):
+                    for variant in metadata['variants']:
+                        for dependency in variant.get('dependencies', []):
+                            if dependency['module'] == 'kotlin-stdlib':
+                                dependency['version'] = {'requires': direct}
+                        for constraint in variant.get('dependencyConstraints', []):
+                            if constraint['module'] == 'kotlin-stdlib':
+                                constraint['version'] = {'requires': managed}
+                self.mutate_metadata(change)
+                self.reject('DEPENDENCY_VERSION')
+
+    def test_versionless_gradle_dependency_accepts_matching_direct_and_managed_pom_versions(self):
+        ns = '{http://maven.apache.org/POM/4.0.0}'
+        pom = ET.parse(self.selected('dialogue-core', '.pom')).getroot()
+        pin = pom.find(ns+'dependencyManagement/'+ns+'dependencies/'+ns+'dependency').findtext(ns+'version')
+        self.set_core_kotlin_pom_versions(pin)
+        metadata = json.loads(self.selected('dialogue-core', '.module').read_text())
+        kotlin = next(d for d in metadata['variants'][0]['dependencies'] if d['module'] == 'kotlin-stdlib')
+        self.assertNotIn('version', kotlin)
+        result = self.run_gate()
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn('PUBLIC_ARTIFACTS_OK', result.stdout)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -163,14 +163,17 @@ def check_module_metadata(path, module, version, files, pom_versions, compile_de
                 seen.add(coordinate)
                 if constraint or 'version' in dependency:
                     pin = dependency.get('version')
-                    expected_version = managed_versions.get(coordinate) if constraint else pom_versions[coordinate]
+                    expected_version = pom_versions[coordinate]
                     require(expected_version is not None and isinstance(pin, dict) and set(pin) == {'requires'}
                             and pin['requires'] == expected_version,
                             'DEPENDENCY_VERSION', f'{module}: {coordinate}')
                     if constraint:
+                        require(pin['requires'] == managed_versions.get(coordinate),
+                                'DEPENDENCY_VERSION', f'{module}: {coordinate}')
                         pinned[coordinate] = pin['requires']
                 else:
-                    require(coordinate in pinned, 'DEPENDENCY_VERSION', f'{module}: {coordinate}')
+                    require(pinned.get(coordinate) == pom_versions[coordinate],
+                            'DEPENDENCY_VERSION', f'{module}: {coordinate}')
         if variant['name'] == 'apiElements':
             require(seen == compile_dependencies, 'MODULE_DEPENDENCIES', f'{module}: apiElements')
         elif variant['name'] == 'runtimeElements':
