@@ -199,7 +199,8 @@ def check_deployment(persistence_commit, artifact_name, artifact_id, run_id,
     """Refuse cached artifacts whose prepared tree is no longer current.
 
     Run immediately before deploy-pages under the same workflow lock. A stale
-    deploy-only rerun must rerun all jobs to prepare the current retained tree.
+    deploy-only rerun must rerun the successful preparation job and its
+    dependent jobs, reusing the existing immutable Maven and CLI publications.
     The prepared artifact name, rather than the deploy rerun's attempt number,
     selects exactly the artifact produced by that successful preparation.
     """
@@ -217,8 +218,9 @@ def check_deployment(persistence_commit, artifact_name, artifact_id, run_id,
         raise ValueError('DEPLOYMENT_PERSISTENCE_HEAD')
     current = lines[0].split('\t')[0]
     if current != persistence_commit:
-        raise ValueError('DEPLOYMENT_STALE_PREPARATION: rerun all jobs to reprepare '
-                         'the current retained tree; expected=' + persistence_commit
+        raise ValueError('DEPLOYMENT_STALE_PREPARATION: rerun the successful '
+                         'prepare-pages job and its dependent jobs to reprepare '
+                         'from existing Maven/CLI inputs; expected=' + persistence_commit
                          + ', current=' + current)
     return {'persistenceCommit': current, 'artifactName': artifact_name,
             'artifactId': artifact_id, 'runId': run_id,

@@ -289,7 +289,7 @@ class PersistenceTests(unittest.TestCase):
         self.assertEqual(expected, persisted)
         self.assertIn('"guide.html"', persisted)
 
-    def test_failed_A_then_deployed_B_refuses_A_artifact_until_all_jobs_reprepare(self):
+    def test_failed_A_then_deployed_B_recovers_only_preparation_and_its_dependents(self):
         import publish_dialogue_pages as tool
         prepared_a = self.publish()
         # A's deployment failed. B appends and is successfully selected for deploy.
@@ -304,13 +304,35 @@ class PersistenceTests(unittest.TestCase):
         commit_b = git(clone, 'rev-parse', 'HEAD')
         tool.check_deployment(commit_b, 'dialogue-pages-124-1', '501', '124', '1', remote=str(self.remote))
         # Rerunning only A's deploy must reject its cached artifact explicitly.
-        with self.assertRaisesRegex(ValueError, 'rerun all jobs'):
+        with self.assertRaisesRegex(ValueError, 'rerun the successful prepare-pages job and its dependent jobs') as stale:
             tool.check_deployment(prepared_a['persistenceCommit'],
                                   prepared_a['artifactName'], '500', '123', '1', remote=str(self.remote))
         self.assertEqual(commit_b, git(self.remote, 'rev-parse', 'refs/heads/gh-pages'))
-        # Rerun all A jobs: current persistence plus B is prepared under a new
+        # The error selects a job, and GitHub's job-rerun endpoint reruns only
+        # that job and descendants. Evaluate that selection against this graph:
+        # successful upstream immutable Maven/CLI publication must be reused.
+        recovery = re.search(r'rerun the successful ([a-z-]+) job and its dependent jobs', str(stale.exception))
+        self.assertIsNotNone(recovery)
+        workflow = (ROOT / '.github/workflows/publish.yml').read_text()
+        parts = re.split(r'^  ([a-z][a-z-]+):\n', workflow.split('jobs:\n', 1)[1], flags=re.M)
+        jobs = dict(zip(parts[1::2], parts[2::2]))
+        dependencies = {}
+        for name, block in jobs.items():
+            match = re.search(r'^    needs: (.+)$', block, re.M)
+            dependencies[name] = set(match[1].strip('[]').replace(',', ' ').split()) if match else set()
+        selected = {recovery[1]}
+        while True:
+            expanded = selected | {name for name, needs in dependencies.items() if needs & selected}
+            if expanded == selected:
+                break
+            selected = expanded
+        self.assertEqual({'prepare-pages', 'deploy-pages', 'verify-anonymous-consumers'}, selected)
+        self.assertTrue({'publish', 'cli-assets', 'verify-published-consumers'}.isdisjoint(selected))
+        self.assertNotIn('rerun all jobs', str(stale.exception))
+        # Rerun A's successful preparation and dependent jobs: current
+        # persistence plus B is prepared under a new
         # attempt artifact name, without rolling the public tree back.
-        self.work = self.root / 'all-jobs-retry-A'
+        self.work = self.root / 'prepare-and-dependents-retry-A'
         original_run = tool.run
         def dispatch(command, **kwargs):
             if len(command) > 1 and command[1].endswith('prepare_dialogue_pages.py'):

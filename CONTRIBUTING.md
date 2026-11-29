@@ -62,8 +62,28 @@ missing members. A deployment retry may reuse its prepared artifact only while t
 persistence commit is still the current upstream `gh-pages` head. The workflow
 checks immediately before deployment and selects the preparation's unique
 run/attempt artifact name. If a later tag has appended, a deploy-only retry fails
-with an explicit instruction to **rerun all jobs**, so preparation includes the
-latest retained tree; an older cached artifact is never silently redeployed.
+with an explicit instruction to **rerun the successful `prepare-pages` job and
+its dependent jobs**. This prepares the latest retained tree and repeats
+`deploy-pages` and `verify-anonymous-consumers`, while reusing the existing
+successful `publish` and `cli-assets` inputs. An older cached artifact is never
+silently redeployed.
+
+Use the affected workflow run's successful `prepare-pages` job `databaseId`
+from the JSON listing, rather than a displayed browser job number. GitHub's
+[job rerun endpoint](https://docs.github.com/en/rest/actions/workflow-runs#re-run-a-job-from-a-workflow-run)
+reruns that job and its dependent jobs:
+
+```sh
+: "${RUN_ID:?Select the affected release workflow run}"
+gh run view "$RUN_ID" --repo groundsgg/library-dialogue --json jobs \
+  --jq '.jobs[] | select(.name == "prepare-pages") | {databaseId, conclusion}'
+: "${PREPARE_JOB_ID:?Set databaseId of the successful prepare-pages job}"
+gh api --method POST \
+  "repos/groundsgg/library-dialogue/actions/jobs/$PREPARE_JOB_ID/rerun"
+```
+
+Select the successful preparation job, so this recovery keeps upstream immutable
+publication jobs outside the rerun scope.
 
 One fixed workflow concurrency group covers all tags, preparation, persistence,
 deployment and anonymous verification. `queue: max` and
