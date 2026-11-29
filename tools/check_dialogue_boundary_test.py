@@ -42,34 +42,38 @@ class BoundaryDocumentationTests(unittest.TestCase):
 
 
 class BoundaryContractDispatchTests(unittest.TestCase):
+    def prepare(self, root):
+        repository = root / 'repository'
+        version = '2.0.0'
+        for module in boundary.MODULES:
+            folder = repository / 'gg/grounds' / module / version
+            folder.mkdir(parents=True)
+            (folder / f'{module}-{version}.jar').write_bytes(b'route-only fixture')
+            with zipfile.ZipFile(folder / f'{module}-{version}-javadoc.jar', 'w') as archive:
+                if module == 'dialogue-core':
+                    archive.writestr('gg/grounds/dialogue/core/InternalDialogueApi.html', 'public')
+                if module == 'dialogue-minestom':
+                    for page, text in {
+                        'MinestomConnectionScope.html': 'public',
+                        'input/DialogueInputSource.html': 'public',
+                        'input/PrivateInteractionCatcher.html': 'public',
+                        'render/NpcDialogueSurface.html': 'MinestomConnectionScope',
+                        'MinestomDialogueHost.html': 'public',
+                        'asset/MinecraftFontMetrics.html': 'lineHeight',
+                    }.items():
+                        archive.writestr('gg/grounds/dialogue/minestom/' + page, text)
+        gradle = root / 'gradlew'
+        gradle.write_text('#!/usr/bin/env python3\nimport json,sys\nfrom pathlib import Path\n'
+                          'Path("arguments.json").write_text(json.dumps(sys.argv))\n')
+        gradle.chmod(0o755)
+        return repository, version
+
     def test_explicit_contract_and_directory_baselines_reach_the_checker_and_default_stays_unchanged(self):
         import json
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            repository = root / 'repository'
-            version = '2.0.0'
-            for module in boundary.MODULES:
-                folder = repository / 'gg/grounds' / module / version
-                folder.mkdir(parents=True)
-                (folder / f'{module}-{version}.jar').write_bytes(b'route-only fixture')
-                with zipfile.ZipFile(folder / f'{module}-{version}-javadoc.jar', 'w') as archive:
-                    if module == 'dialogue-core':
-                        archive.writestr('gg/grounds/dialogue/core/InternalDialogueApi.html', 'public')
-                    if module == 'dialogue-minestom':
-                        for page, text in {
-                            'MinestomConnectionScope.html': 'public',
-                            'input/DialogueInputSource.html': 'public',
-                            'input/PrivateInteractionCatcher.html': 'public',
-                            'render/NpcDialogueSurface.html': 'MinestomConnectionScope',
-                            'MinestomDialogueHost.html': 'public',
-                            'asset/MinecraftFontMetrics.html': 'lineHeight',
-                        }.items():
-                            archive.writestr('gg/grounds/dialogue/minestom/' + page, text)
-            gradle = root / 'gradlew'
-            gradle.write_text('#!/usr/bin/env python3\nimport json,sys\nfrom pathlib import Path\n'
-                              'Path("arguments.json").write_text(json.dumps(sys.argv))\n')
-            gradle.chmod(0o755)
+            repository, version = self.prepare(root)
             baseline = root / 'baseline'
             baseline.mkdir()
             contract = baseline / 'supported-source.json'
@@ -87,3 +91,31 @@ class BoundaryContractDispatchTests(unittest.TestCase):
                     self.assertIn('--audit', arguments)
                 with self.assertRaisesRegex(ValueError, 'CONTRACT_BASELINE_MISSING'):
                     boundary.verify(repository, version, root / 'evidence', baseline=root / 'missing.json')
+
+    def test_baseline_bytes_survive_direct_hardlinked_and_symlinked_output_collisions(self):
+        from unittest.mock import patch
+        original = b'{"baseline":"' + b'preserve-actual-input-' * 400 + b'"}'
+        for filename in ('supported-signatures.log', 'source-signatures.tsv'):
+            for alias in ('direct', 'hardlink', 'symlink'):
+                with self.subTest(filename=filename, alias=alias), tempfile.TemporaryDirectory() as temporary:
+                    root = Path(temporary)
+                    repository, version = self.prepare(root)
+                    evidence = root / 'evidence'
+                    evidence.mkdir()
+                    output = evidence / filename
+                    contract = output if alias == 'direct' else root / 'baseline.json'
+                    contract.write_bytes(original)
+                    if alias == 'hardlink':
+                        output.hardlink_to(contract)
+                    elif alias == 'symlink':
+                        output.symlink_to(contract)
+                    rejection = None
+                    with patch.object(boundary, 'ROOT', root):
+                        try:
+                            boundary.verify(repository, version, evidence, baseline=contract)
+                        except ValueError as error:
+                            rejection = str(error)
+                    self.assertEqual(original, contract.read_bytes())
+                    self.assertIsNotNone(rejection)
+                    self.assertIn('OUTPUT_INPUT_ALIAS', rejection)
+                    self.assertFalse((root / 'arguments.json').exists(), 'Reject before starting the child')

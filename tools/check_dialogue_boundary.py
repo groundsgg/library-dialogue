@@ -57,8 +57,8 @@ def verify(repository, version, evidence, baseline=None):
         if not contract.is_file() or contract.is_symlink():
             raise ValueError('CONTRACT_BASELINE_MISSING path=' + str(contract))
         contract = contract.resolve()
-    evidence.mkdir(parents=True, exist_ok=True)
     args = []
+    inputs = [contract] if contract is not None else []
     for module in MODULES:
         directory = repository / 'gg/grounds' / module / version
         jar = artifact(directory, module, version, 'jar')
@@ -67,14 +67,22 @@ def verify(repository, version, evidence, baseline=None):
         java = ROOT / module / 'build/classes/java/main'
         if java.is_dir():
             args += ['--java-output', module, str(java)]
-        documentation(artifact(directory, module, version, 'jar', 'javadoc'), module)
+        javadoc = artifact(directory, module, version, 'jar', 'javadoc')
+        inputs += [jar, javadoc]
+        documentation(javadoc, module)
     args += ['--audit', 'all', str(evidence.resolve() / 'source-signatures.tsv')]
     if contract is not None:
         args += ['--compare-contract', 'all', str(contract)]
+    log = evidence / 'supported-signatures.log'
+    for output in (log, evidence / 'source-signatures.tsv'):
+        for source in inputs:
+            if (output.resolve() == source.resolve()
+                    or (output.exists() and source.exists() and output.samefile(source))):
+                raise ValueError('BOUNDARY_OUTPUT_INPUT_ALIAS output=' + str(output) + ' input=' + str(source))
+    evidence.mkdir(parents=True, exist_ok=True)
     command = [str(ROOT / 'gradlew'), '--no-daemon', '--no-parallel', '--max-workers=1',
                ':tools:checkSupportedSignatures', '-PboundaryArguments=' + '\x1f'.join(args)]
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
-    log = evidence / 'supported-signatures.log'
     log.write_text('COMMAND ' + repr(command) + '\n' + result.stdout + result.stderr)
     if result.returncode:
         raise ValueError('SUPPORTED_SIGNATURE_CHECK_FAILED log=' + str(log))

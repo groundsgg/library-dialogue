@@ -1094,4 +1094,268 @@ class SupportedSignatureTest {
             ambiguous.diagnostics,
         )
     }
+
+    @Test
+    fun boundJvmNamesDistinguishAdditiveErasedGenericOverloads() {
+        val baseline =
+            Files.createTempDirectory("source-contract-jvm-overloads").resolve("review.json")
+        val source =
+            """
+            package gg.grounds.dialogue.fixture
+            @JvmName("ints") fun count(x: List<Int>): Int = x.size
+            """
+                .trimIndent()
+        val captured =
+            check(
+                source,
+                contractArguments = listOf("--capture-contract", "all", baseline.toString()),
+            )
+        assertEquals(0, captured.first, captured.second)
+        val candidate = source + "\n@JvmName(\"strings\") fun count(x: List<String>): Int = x.size"
+        val compared =
+            check(
+                candidate,
+                contractArguments = listOf("--compare-contract", "all", baseline.toString()),
+            )
+        assertEquals(0, compared.first, compared.second)
+    }
+
+    private fun assertAuditAliasPreservesBaseline(symbolic: Boolean) {
+        val baseline = Files.createTempDirectory("source-contract-alias").resolve("review.json")
+        val source = "package gg.grounds.dialogue.fixture; class Api"
+        val captured =
+            check(
+                source,
+                contractArguments = listOf("--capture-contract", "all", baseline.toString()),
+            )
+        assertEquals(0, captured.first, captured.second)
+        val original = Files.readAllBytes(baseline)
+        val compared =
+            check(
+                source,
+                audit = true,
+                change = { classes ->
+                    val alias = classes.parent.resolve("audit.tsv")
+                    if (symbolic) Files.createSymbolicLink(alias, baseline)
+                    else Files.createLink(alias, baseline)
+                },
+                contractArguments = listOf("--compare-contract", "all", baseline.toString()),
+            )
+        org.junit.jupiter.api.Assertions.assertArrayEquals(
+            original,
+            Files.readAllBytes(baseline),
+            compared.second,
+        )
+        assertNotEquals(0, compared.first, compared.second)
+        assertTrue(compared.second.contains("OUTPUT_INPUT_ALIAS"), compared.second)
+    }
+
+    @Test
+    fun hardLinkedAuditCannotTruncateTheSelectedBaseline() =
+        assertAuditAliasPreservesBaseline(false)
+
+    @Test
+    fun symlinkedAuditCannotTruncateTheSelectedBaseline() = assertAuditAliasPreservesBaseline(true)
+
+    @Test
+    fun artifactReplacementAfterValidationCannotAcquireTheValidatedIdentity() {
+        val first =
+            CompilerFixtures.kotlin(
+                "package gg.grounds.dialogue.fixture; class Api { fun old(): Int = 1 }",
+                "Api",
+            )
+        val second =
+            CompilerFixtures.kotlin(
+                "package gg.grounds.dialogue.fixture; class Api { fun changed(): Int = 2 }",
+                "Api",
+            )
+        assertEquals("OK", first.result, first.diagnostics)
+        assertEquals("OK", second.result, second.diagnostics)
+        val firstJar = jar(first.directory)
+        val secondJar = jar(second.directory)
+        val index =
+            SupportedSignatureChecker.Index(
+                listOf(
+                    SupportedSignatureChecker.Artifact(
+                        "fixture",
+                        firstJar,
+                        listOf(first.directory),
+                        emptyList(),
+                    )
+                )
+            )
+        assertTrue(index.check().isEmpty())
+        Files.copy(secondJar, firstJar, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        val output = first.directory.parent.resolve("replaced-contract.json")
+        val error =
+            assertThrows(IllegalArgumentException::class.java) {
+                SupportedSourceContract.capture(index.contract(), output)
+            }
+        assertTrue(error.message.orEmpty().contains("ARTIFACT_CHANGED"), error.message)
+        assertTrue(!Files.exists(output))
+    }
+
+    @Test
+    fun deepCompiledSupportedContractsRoundTripOrFailCaptureWithoutAFile() {
+        fun roundTripOrRefuse(source: String, language: String): Boolean {
+            val path = Files.createTempDirectory("source-contract-depth").resolve("review.json")
+            val captured =
+                check(
+                    source,
+                    language = language,
+                    contractArguments = listOf("--capture-contract", "all", path.toString()),
+                )
+            if (captured.first == 0) {
+                val compared =
+                    check(
+                        source,
+                        language = language,
+                        contractArguments = listOf("--compare-contract", "all", path.toString()),
+                    )
+                assertEquals(0, compared.first, compared.second)
+                return false
+            }
+            assertTrue(captured.second.contains("CONTRACT_JSON_DEPTH"), captured.second)
+            assertTrue(!Files.exists(path), captured.second)
+            return true
+        }
+        val type = "List<".repeat(16) + "String" + ">".repeat(16)
+        assertTrue(
+            !roundTripOrRefuse(
+                "package gg.grounds.dialogue.fixture; fun value(input: $type): $type = input",
+                "kotlin",
+            )
+        )
+        val depth = 42
+        val declarations =
+            (0 until depth).joinToString("\n") { index ->
+                val valueType = if (index == depth - 1) "String" else "A${index + 1}"
+                "public @interface A$index { $valueType value(); }"
+            }
+        val annotation =
+            (0 until depth).joinToString("") { "@A$it(" } + "\"deep\"" + ")".repeat(depth)
+        val source =
+            "package gg.grounds.dialogue.fixture; public class Api {\n$declarations\n$annotation public String value() { return \"ok\"; } }"
+        assertTrue(
+            roundTripOrRefuse(source, "java"),
+            "Real javac annotation fixture must cross the structural document bound",
+        )
+    }
+
+    @Test
+    fun malformedProvenanceIsRejectedWhileValidProvenanceRemainsNonsemantic() {
+        val compiled =
+            CompilerFixtures.kotlin("package gg.grounds.dialogue.fixture; class Api", "Api")
+        assertEquals("OK", compiled.result, compiled.diagnostics)
+        val index =
+            SupportedSignatureChecker.Index(
+                listOf(
+                    SupportedSignatureChecker.Artifact(
+                        "fixture",
+                        jar(compiled.directory),
+                        listOf(compiled.directory),
+                        emptyList(),
+                    )
+                )
+            )
+        assertTrue(index.check().isEmpty())
+        val document = index.contract()
+        val path = Files.createTempDirectory("source-contract-provenance").resolve("review.json")
+        SupportedSourceContract.capture(document, path)
+        val json = Files.readString(path)
+        val provenance = document.getValue("provenance") as Map<*, *>
+        val observed = (provenance["metadataVersions"] as List<*>).single() as String
+        val mutants =
+            listOf(
+                json.replace(
+                    "\"compilerVersion\":\"${provenance["compilerVersion"]}\"",
+                    "\"compilerVersion\":\"\"",
+                ),
+                json.replace(
+                    "\"metadataReaderVersion\":\"${provenance["metadataReaderVersion"]}\"",
+                    "\"metadataReaderVersion\":\"   \"",
+                ),
+                json.replace(
+                    "\"javaVersion\":\"${provenance["javaVersion"]}\"",
+                    "\"javaVersion\":\"\"",
+                ),
+                json.replace(
+                    "\"metadataVersions\":[\"$observed\"]",
+                    "\"metadataVersions\":[\"$observed\",\"$observed\"]",
+                ),
+                json.replace("\"metadataVersions\":[\"$observed\"]", "\"metadataVersions\":[\"\"]"),
+                json.replace("\"file\":\"fixture.jar\"", "\"file\":\"\""),
+                json
+                    .replace("\"module\":\"fixture\"", "\"module\":\"\"")
+                    .replace("[\"fixture\",", "[\"\","),
+            )
+        for ((number, mutant) in mutants.withIndex()) {
+            assertNotEquals(json, mutant, "mutation=$number")
+            val invalid = path.parent.resolve("invalid-$number.json")
+            Files.writeString(invalid, mutant)
+            assertThrows(
+                IllegalArgumentException::class.java,
+                { SupportedSourceContract.compare(document, invalid) },
+                "mutation=$number",
+            )
+        }
+        val changed = document.toMutableMap()
+        val changedProvenance =
+            provenance.entries.associate { it.key as String to it.value }.toMutableMap()
+        changedProvenance["compilerVersion"] = "next-compiler"
+        changedProvenance["metadataReaderVersion"] = "next-reader"
+        changedProvenance["javaVersion"] = "26.0.0"
+        changedProvenance["metadataVersions"] = listOf("next-metadata")
+        changedProvenance["artifacts"] =
+            (provenance["artifacts"] as List<*>).map { artifact ->
+                (artifact as Map<*, *>)
+                    .entries
+                    .associate { it.key as String to it.value }
+                    .toMutableMap()
+                    .apply {
+                        this["file"] = "next.jar"
+                        this["sha256"] = "0".repeat(64)
+                    }
+            }
+        changed["provenance"] = changedProvenance
+        assertTrue(SupportedSourceContract.compare(changed, path).isEmpty())
+        for (field in listOf("compilerVersion", "metadataReaderVersion", "javaVersion")) {
+            val invalidDocument = document.toMutableMap()
+            invalidDocument["provenance"] =
+                provenance.entries
+                    .associate { it.key as String to it.value }
+                    .toMutableMap()
+                    .apply { this[field] = " " }
+            val invalidOutput = path.parent.resolve("capture-$field.json")
+            assertThrows(IllegalArgumentException::class.java) {
+                SupportedSourceContract.capture(invalidDocument, invalidOutput)
+            }
+            assertTrue(!Files.exists(invalidOutput))
+        }
+    }
+
+    @Test
+    fun javaOnlyContractAllowsNoObservedKotlinMetadataVersions() {
+        val compiled =
+            CompilerFixtures.java("package gg.grounds.dialogue.fixture; public class Api {}", "Api")
+        assertEquals("OK", compiled.result, compiled.diagnostics)
+        val index =
+            SupportedSignatureChecker.Index(
+                listOf(
+                    SupportedSignatureChecker.Artifact(
+                        "fixture",
+                        jar(compiled.directory),
+                        emptyList(),
+                        listOf(compiled.directory),
+                    )
+                )
+            )
+        assertTrue(index.check().isEmpty())
+        val document = index.contract()
+        val provenance = document["provenance"] as Map<*, *>
+        assertEquals(emptyList<String>(), provenance["metadataVersions"])
+        val path = Files.createTempDirectory("source-contract-java-only").resolve("review.json")
+        SupportedSourceContract.capture(document, path)
+        assertTrue(SupportedSourceContract.compare(document, path).isEmpty())
+    }
 }

@@ -93,12 +93,20 @@ object SupportedSignatureChecker {
             }
             require(artifacts.isNotEmpty()) { "No artifact paths supplied" }
             val contractPath = captureContract ?: compareContract
-            require(
-                contractPath == null ||
-                    audit?.toAbsolutePath()?.normalize() !=
-                        contractPath.toAbsolutePath().normalize()
-            ) {
-                "Audit and contract paths must differ"
+            val inputs = artifacts.values + listOfNotNull(compareContract)
+            audit?.let { output ->
+                (inputs + listOfNotNull(captureContract)).forEach { input ->
+                    require(!aliases(output, input)) {
+                        "BOUNDARY_OUTPUT_INPUT_ALIAS output=$output input=$input"
+                    }
+                }
+            }
+            captureContract?.let { output ->
+                artifacts.values.forEach { input ->
+                    require(!aliases(output, input)) {
+                        "BOUNDARY_OUTPUT_INPUT_ALIAS output=$output input=$input"
+                    }
+                }
             }
             val index =
                 Index(
@@ -208,6 +216,7 @@ object SupportedSignatureChecker {
     class Index(private val artifacts: List<Artifact>) {
         private var checked = false
         private var validated = false
+        private val artifactDigests = linkedMapOf<String, ByteArray>()
         private val owners = linkedMapOf<String, Owner>()
         private val sourceNames = hashMapOf<String, String>()
         private val aliases = hashMapOf<String, Alias>()
@@ -230,7 +239,7 @@ object SupportedSignatureChecker {
         init {
             artifacts.forEach { artifact ->
                 require(Files.isRegularFile(artifact.jar)) { "ARTIFACT_MISSING " + artifact.jar }
-                JarFile(artifact.jar.toFile()).use { jar ->
+                artifactSnapshot(artifact) { jar ->
                     jar.entries()
                         .asSequence()
                         .filter { it.name.endsWith(".class") }
@@ -346,10 +355,37 @@ object SupportedSignatureChecker {
             }
         }
 
+        private fun artifactSnapshot(artifact: Artifact, read: (JarFile) -> Unit) {
+            val bytes = Files.readAllBytes(artifact.jar)
+            require(artifactDigests.put(artifact.module, sha(bytes)) == null) {
+                "ARTIFACT_MODULE_DUPLICATE module=${artifact.module}"
+            }
+            val snapshot = Files.createTempFile("dialogue-signature-artifact-", ".jar")
+            try {
+                Files.write(snapshot, bytes)
+                JarFile(snapshot.toFile()).use(read)
+            } finally {
+                Files.deleteIfExists(snapshot)
+            }
+        }
+
         internal fun contract(): Map<String, Any?> {
             check(validated) { "CONTRACT_REQUIRES_SUCCESSFUL_CHECK" }
+            artifacts.forEach { artifact ->
+                require(
+                    MessageDigest.isEqual(
+                        artifactDigests.getValue(artifact.module),
+                        sha(Files.readAllBytes(artifact.jar)),
+                    )
+                ) {
+                    "ARTIFACT_CHANGED_AFTER_VALIDATION module=${artifact.module} path=${artifact.jar}"
+                }
+            }
             return SupportedSourceContract.create(
                 artifacts,
+                artifactDigests.mapValues { (_, digest) ->
+                    digest.joinToString("") { byte -> "%02x".format(byte) }
+                },
                 owners.values,
                 owners.keys.filter { supported(it) }.toSet(),
                 declarations,
@@ -1932,6 +1968,17 @@ object SupportedSignatureChecker {
         private fun fieldKey(owner: Owner, name: String, descriptor: String) =
             Key(owner.artifact.module, owner.name, "field", name, descriptor)
     }
+
+    private fun resolved(path: Path): Path {
+        val absolute = path.toAbsolutePath().normalize()
+        if (Files.exists(absolute, java.nio.file.LinkOption.NOFOLLOW_LINKS))
+            return absolute.toRealPath()
+        return absolute.parent?.let { resolved(it).resolve(absolute.fileName) } ?: absolute
+    }
+
+    private fun aliases(output: Path, input: Path): Boolean =
+        resolved(output) == resolved(input) ||
+            (Files.exists(output) && Files.exists(input) && Files.isSameFile(output, input))
 
     private fun sha(bytes: ByteArray): ByteArray =
         MessageDigest.getInstance("SHA-256").digest(bytes)

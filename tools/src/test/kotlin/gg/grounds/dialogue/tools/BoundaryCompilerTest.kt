@@ -387,4 +387,33 @@ class BoundaryCompilerTest {
                 )
         }
     }
+
+    @Test
+    fun namedJvmGenericOverloadsPreserveTypedKotlinCallsAndReferences() {
+        val first =
+            "package gg.grounds.dialogue.fixture; @JvmName(\"ints\") fun count(x: List<Int>): Int = x.size"
+        val added = first + "; @JvmName(\"strings\") fun count(x: List<String>): Int = x.size"
+        for (source in listOf(first, added)) {
+            val jar = CompilerFixtures.jar(CompilerFixtures.kotlin(source, "Api"))
+            val client =
+                CompilerFixtures.kotlin(
+                    """
+                    import gg.grounds.dialogue.fixture.*
+                    fun main() {
+                        val values: List<Int> = listOf(1)
+                        val reference: (List<Int>) -> Int = ::count
+                        check(count(values) == 1 && reference(values) == 1)
+                        println("NAMED_JVM_OVERLOADS_OK")
+                    }
+                    """
+                        .trimIndent(),
+                    jars = listOf(jar),
+                )
+            assertEquals("OK", client.result, client.diagnostics)
+            assertTrue(
+                CompilerFixtures.run(client, "ExternalKt", listOf(jar))
+                    .contains("NAMED_JVM_OVERLOADS_OK")
+            )
+        }
+    }
 }

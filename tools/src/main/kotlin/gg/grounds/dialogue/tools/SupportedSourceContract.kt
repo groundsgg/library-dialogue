@@ -19,7 +19,6 @@ import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption.CREATE_NEW
-import java.security.MessageDigest
 import kotlin.metadata.*
 import kotlin.metadata.jvm.*
 
@@ -35,9 +34,11 @@ internal object SupportedSourceContract {
     private const val FORMAT = 1L
     private const val POLICY = "supported-kotlin-source-v1"
     private const val MAX_BYTES = 32L * 1024 * 1024
+    private const val MAX_DEPTH = 128
 
     fun create(
         artifacts: List<Artifact>,
+        artifactDigests: Map<String, String>,
         owners: Collection<Owner>,
         supportedOwners: Set<String>,
         declarations: Map<Key, Declaration>,
@@ -49,7 +50,7 @@ internal object SupportedSourceContract {
             owner: Owner,
             kind: String,
             name: String,
-            signature: String,
+            signature: List<String>,
             bindings: List<Key>,
             contract: Any?,
         ) {
@@ -130,7 +131,7 @@ internal object SupportedSourceContract {
                         owner,
                         "java-class",
                         owner.name,
-                        "",
+                        emptyList(),
                         emptyList(),
                         node("java-class", header(owner.model)),
                     )
@@ -150,7 +151,7 @@ internal object SupportedSourceContract {
                                 owner,
                                 "java-method",
                                 key.name,
-                                key.descriptor,
+                                listOf(key.name, key.descriptor),
                                 listOf(key),
                                 node("java-member"),
                             )
@@ -171,7 +172,7 @@ internal object SupportedSourceContract {
                                 owner,
                                 "java-field",
                                 key.name,
-                                key.descriptor,
+                                listOf(key.name, key.descriptor),
                                 listOf(key),
                                 node("java-member"),
                             )
@@ -188,7 +189,7 @@ internal object SupportedSourceContract {
                         owner,
                         "class",
                         km.name,
-                        "",
+                        emptyList(),
                         emptyList(),
                         node(
                             "class",
@@ -218,7 +219,7 @@ internal object SupportedSourceContract {
                             owner,
                             "enum-entry",
                             entry.name,
-                            "",
+                            emptyList(),
                             emptyList(),
                             node("enum-entry", anns(entry.annotations)),
                         )
@@ -242,8 +243,11 @@ internal object SupportedSourceContract {
                                 owner,
                                 "constructor",
                                 "<init>",
-                                c.signature?.descriptor
-                                    ?: canonical(c.valueParameters.map { type(it.type, s) }),
+                                c.signature?.let { listOf(it.name, it.descriptor) }
+                                    ?: listOf(
+                                        "<init>",
+                                        canonical(c.valueParameters.map { type(it.type, s) }),
+                                    ),
                                 keys,
                                 node(
                                     "constructor",
@@ -275,7 +279,7 @@ internal object SupportedSourceContract {
                         owner,
                         "function",
                         f.name,
-                        signature.descriptor,
+                        listOf(signature.name, signature.descriptor),
                         keys,
                         node(
                             "function",
@@ -344,7 +348,7 @@ internal object SupportedSourceContract {
                         owner,
                         "property",
                         p.name,
-                        canonical(p.receiverParameterType?.let { type(it, s) }),
+                        listOf(canonical(p.receiverParameterType?.let { type(it, s) })),
                         keys,
                         node(
                             "property",
@@ -394,7 +398,7 @@ internal object SupportedSourceContract {
                         owner,
                         "typealias",
                         a.name,
-                        "",
+                        emptyList(),
                         emptyList(),
                         node(
                             "typealias",
@@ -414,7 +418,7 @@ internal object SupportedSourceContract {
                 owner,
                 "interop",
                 key.name,
-                key.descriptor,
+                listOf(key.name, key.descriptor),
                 listOf(key),
                 node("interop", source.key.toString()),
             )
@@ -451,10 +455,7 @@ internal object SupportedSourceContract {
                                 obj(
                                     "module" to it.module,
                                     "file" to it.jar.fileName.toString(),
-                                    "sha256" to
-                                        MessageDigest.getInstance("SHA-256")
-                                            .digest(Files.readAllBytes(it.jar))
-                                            .joinToString("") { byte -> "%02x".format(byte) },
+                                    "sha256" to artifactDigests.getValue(it.module),
                                 )
                             },
                 ),
@@ -815,6 +816,7 @@ internal object SupportedSourceContract {
     }
 
     private fun validate(value: Any?) {
+        depth(value, 0)
         val root = fields(value, setOf("format", "policy", "provenance", "declarations"))
         require(root["format"] == FORMAT && root["policy"] == POLICY) {
             "CONTRACT_FORMAT_UNSUPPORTED"
@@ -831,14 +833,17 @@ internal object SupportedSourceContract {
                 ),
             )
         listOf("compilerVersion", "metadataReaderVersion", "javaVersion").forEach {
-            string(provenance[it])
+            identity(provenance[it])
         }
-        strings(provenance["metadataVersions"])
+        val versions = list(provenance["metadataVersions"]).map(::identity)
+        require(versions.distinct().size == versions.size) {
+            "CONTRACT_METADATA_VERSIONS_DUPLICATE"
+        }
         val modules = arrayListOf<String>()
         list(provenance["artifacts"]).forEach { artifact ->
             val a = fields(artifact, setOf("module", "file", "sha256"))
-            modules.add(string(a["module"]))
-            string(a["file"])
+            modules.add(identity(a["module"]))
+            identity(a["file"])
             require(Regex("[0-9a-f]{64}").matches(string(a["sha256"]))) {
                 "CONTRACT_ARTIFACT_HASH_INVALID"
             }
@@ -855,13 +860,27 @@ internal object SupportedSourceContract {
             val id = list(r["id"])
             require(
                 id.size == 5 &&
-                    id.all { it is String } &&
+                    id.take(4).all { it is String && it.isNotBlank() } &&
+                    id[4] is List<*> &&
+                    (id[4] as List<*>).all { it is String && it.isNotBlank() } &&
                     id[0] in modules &&
                     (id[1] as String).isNotEmpty() &&
                     (id[3] as String).isNotEmpty()
             ) {
                 "CONTRACT_ID_INVALID"
             }
+            val discriminator = list(id[4])
+            val expectedSize =
+                when (id[2]) {
+                    "constructor",
+                    "function",
+                    "java-method",
+                    "java-field",
+                    "interop" -> 2
+                    "property" -> 1
+                    else -> 0
+                }
+            require(discriminator.size == expectedSize) { "CONTRACT_OVERLOAD_ID_INVALID" }
             require(ids.add(canonical(id))) { "CONTRACT_DECLARATION_DUPLICATE id=${canonical(id)}" }
             val expectedTag =
                 when (id[2]) {
@@ -887,6 +906,19 @@ internal object SupportedSourceContract {
             }
         }
     }
+
+    private fun depth(value: Any?, level: Int) {
+        require(level <= MAX_DEPTH) { "CONTRACT_JSON_DEPTH" }
+        when (value) {
+            is Map<*, *> -> value.values.forEach { depth(it, level + 1) }
+            is List<*> -> value.forEach { depth(it, level + 1) }
+        }
+    }
+
+    private fun identity(value: Any?): String =
+        string(value).also {
+            require(it.isNotBlank()) { "CONTRACT_IDENTITY_BLANK" }
+        }
 
     private fun fields(value: Any?, expected: Set<String>): Map<*, *> {
         require(value is Map<*, *> && value.keys == expected) {
@@ -1286,7 +1318,7 @@ internal object SupportedSourceContract {
         }
 
         private fun value(depth: Int): Any? {
-            require(depth <= 128) { "CONTRACT_JSON_DEPTH" }
+            require(depth <= MAX_DEPTH) { "CONTRACT_JSON_DEPTH" }
             whitespace()
             require(position < text.length) { "CONTRACT_JSON_TRUNCATED" }
             return when (text[position]) {
