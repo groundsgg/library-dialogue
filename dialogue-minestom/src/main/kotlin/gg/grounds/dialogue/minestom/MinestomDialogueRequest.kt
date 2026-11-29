@@ -6,6 +6,7 @@ import gg.grounds.dialogue.core.runtime.PresentationPreferences
 import gg.grounds.dialogue.core.text.LocaleContext
 import gg.grounds.dialogue.core.validation.ValidatedDialogue
 import gg.grounds.dialogue.minestom.input.InputProfile
+import java.util.function.Supplier
 import net.minestom.server.entity.Player
 
 @JvmSuppressWildcards
@@ -28,6 +29,69 @@ constructor(
     public val speechListener: MinestomDialogueSpeechListener =
         MinestomDialogueSpeechListener.NO_OP,
 ) {
+    private class NameplateHooks(
+        val hide: Supplier<AutoCloseable?>?,
+        val motion: SceneNameplateMotion?,
+    )
+
+    // Written only by the extended constructor, before the request can escape.
+    private var nameplateHooks: NameplateHooks? = null
+
+    /**
+     * Optional connection-specific hide acquisition for the native heading fallback. Invoked on the
+     * native scheduler inside the first heading bundle; null refuses without side effects. The
+     * returned idempotent lease is restored after panel retirement and owned through cleanup. A
+     * thrown acquisition/close failure joins native write/cleanup failure respectively.
+     */
+    @get:JvmName("hideSceneNameplate")
+    public val hideSceneNameplate: Supplier<AutoCloseable?>?
+        get() = nameplateHooks?.hide
+
+    /** Optional borrowed scene-label motion; null retains the ordinary native speaker heading. */
+    @get:JvmName("sceneNameplateMotion")
+    public val sceneNameplateMotion: SceneNameplateMotion?
+        get() = nameplateHooks?.motion
+
+    /**
+     * Adds borrowed native nameplate hooks without changing the original request overloads.
+     * Omitting the speech listener keeps the same no-op default as the original constructor. Hooks
+     * are excluded from request value identity, as is the existing speech listener. All
+     * context/speaker copies and start-identity checks are shared with the original constructor.
+     */
+    public constructor(
+        requestId: String,
+        player: Player,
+        hostGeneration: Long,
+        content: ValidatedDialogue,
+        services: DialogueServices,
+        context: Map<String, ArgumentValue>,
+        locale: LocaleContext,
+        preferences: PresentationPreferences,
+        speakers: Map<String, MinestomSpeakerBinding>,
+        actors: ActorPort?,
+        controls: InputProfile,
+        openingImpulse: Long,
+        speechListener: MinestomDialogueSpeechListener = MinestomDialogueSpeechListener.NO_OP,
+        hideSceneNameplate: Supplier<AutoCloseable?>? = null,
+        sceneNameplateMotion: SceneNameplateMotion? = null,
+    ) : this(
+        requestId,
+        player,
+        hostGeneration,
+        content,
+        services,
+        context,
+        locale,
+        preferences,
+        speakers,
+        actors,
+        controls,
+        openingImpulse,
+        speechListener,
+    ) {
+        nameplateHooks = NameplateHooks(hideSceneNameplate, sceneNameplateMotion)
+    }
+
     @get:JvmName("context")
     public val context: Map<String, ArgumentValue> = java.util.Map.copyOf(context)
 

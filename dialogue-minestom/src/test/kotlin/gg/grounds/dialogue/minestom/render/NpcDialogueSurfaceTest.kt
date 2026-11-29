@@ -11,6 +11,7 @@ import gg.grounds.dialogue.core.runtime.PresentationPreferences
 import gg.grounds.dialogue.core.validation.ContentFingerprint
 import gg.grounds.dialogue.minestom.MinestomConnectionScope
 import gg.grounds.dialogue.minestom.MinestomSpeakerBinding
+import gg.grounds.dialogue.minestom.SceneNameplateMotion
 import gg.grounds.dialogue.minestom.asset.AssetBundle
 import gg.grounds.dialogue.minestom.asset.MinecraftPackProfile
 import gg.grounds.dialogue.minestom.asset.PackStateTracker
@@ -42,12 +43,16 @@ import net.minestom.server.entity.EntityType
 import net.minestom.server.entity.Player
 import net.minestom.server.entity.metadata.display.AbstractDisplayMeta
 import net.minestom.server.entity.metadata.display.TextDisplayMeta
+import net.minestom.server.network.packet.server.play.BundlePacket
+import net.minestom.server.network.packet.server.play.DestroyEntitiesPacket
+import net.minestom.server.network.packet.server.play.SpawnEntityPacket
 import net.minestom.testing.Env
 import net.minestom.testing.EnvTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -111,6 +116,9 @@ class NpcDialogueSurfaceTest {
         private val time: AtomicLong? = null,
     ) {
         val first: Player
+        val firstConnection = env.createConnection()
+        var hideNameplate: () -> AutoCloseable? = { null }
+        var moveNameplate: (Pos, Duration) -> SceneNameplateMotion.Lease? = { _, _ -> null }
         val second: Player
         val targets = SurfaceInputTargets()
         val hud = ArrayList<Component>()
@@ -134,13 +142,14 @@ class NpcDialogueSurfaceTest {
         val guard: MinestomConnectionScope
         val feet = AtomicReference(Vec(0.0, 42.0, 0.0))
         var anchorUnavailable = false
+        var bodyYaw = 0f
         var overriddenBinding: MinestomSpeakerBinding? = null
         var bindingForView: ((DialogueView) -> MinestomSpeakerBinding?)? = null
         val surface: NpcDialogueSurface
 
         init {
             val instance = env.createFlatInstance()
-            first = env.createConnection().connect(instance, Pos(0.0, 42.0, 4.0, 180f, 0f))
+            first = firstConnection.connect(instance, Pos(0.0, 42.0, 4.0, 180f, 0f))
             second = env.createConnection().connect(instance, Pos(0.0, 42.0, 4.0))
             guard = MinestomConnectionScope(first, 1, instance)
             val id = UUID.randomUUID()
@@ -157,7 +166,7 @@ class NpcDialogueSurfaceTest {
                     if (anchorUnavailable) throw IOException("Anchor unavailable")
                     MinestomSpeakerBinding.AnchorSnapshot(
                         feet.get(),
-                        0f,
+                        bodyYaw,
                         feet.get().add(0.0, 1.6, 0.0),
                         true,
                     )
@@ -178,6 +187,8 @@ class NpcDialogueSurfaceTest {
                     { entity, world, position ->
                         entity.setInstance(world, position).thenCompose { gate }
                     },
+                    { hideNameplate() },
+                    { position, duration -> moveNameplate(position, duration) },
                 )
         }
 
@@ -186,6 +197,7 @@ class NpcDialogueSurfaceTest {
             effects: Map<String, String> = emptyMap(),
             cleanupBudget: Duration = Duration.ofSeconds(2),
             surfaceGeneration: Long = 1,
+            reducedMotion: Boolean = false,
         ): DialogueSurface.SurfaceHandle =
             done(
                 env,
@@ -199,7 +211,7 @@ class NpcDialogueSurfaceTest {
                         token,
                         surfaceGeneration,
                         Long.MAX_VALUE,
-                        PresentationPreferences("npc", Duration.ZERO, false, effects),
+                        PresentationPreferences("npc", Duration.ZERO, reducedMotion, effects),
                         cleanupBudget,
                     )
                 ),
@@ -1598,6 +1610,386 @@ class NpcDialogueSurfaceTest {
         assertEquals(20.0, widgetPoint.y(), 1e-6)
         assertEquals(0.0, widgetPoint.z(), 1e-6)
         done(env, handle.closeAsync())
+    }
+
+    @Test
+    fun idleNameplateUsesTheSameFrontAsTheDialogueSpeaker() {
+        val frame = RenderFixtures.frame("npc", "Hello", 5)
+        val encoder = MinecraftWidgetEncoder()
+        val speaker =
+            encoder.encode(frame, RenderFixtures.ASSETS).widgets.single {
+                it.kind == WidgetFrame.Kind.SPEAKER
+            }
+        assertEquals(
+            speaker.front,
+            encoder.encodeSpeakerNameplate("Mechanic", "en", frame.theme, RenderFixtures.ASSETS),
+        )
+    }
+
+    @Test
+    fun sceneNameplateIsRemovedInsideTheFirstPanelBundleAndRestoredOnClose(env: Env) {
+        val fixture = Fixture(env, CompletableFuture.completedFuture(null))
+        val ordinary = Entity(EntityType.TEXT_DISPLAY)
+        ordinary.setAutoViewable(false)
+        done(env, ordinary.setInstance(checkNotNull(fixture.first.instance), Pos(0.0, 44.0, 0.0)))
+        ordinary.addViewer(fixture.first)
+        ordinary.addViewer(fixture.second)
+        fixture.hideNameplate = {
+            ordinary.removeViewer(fixture.first)
+            AutoCloseable { ordinary.addViewer(fixture.first) }
+        }
+        val packets = fixture.firstConnection.trackIncoming()
+        val handle = fixture.open(env)
+        done(env, handle.replace(fixture.frame()))
+
+        val frame = packets.collect()
+        val open = frame.indexOfFirst { it is BundlePacket }
+        val close = frame.indexOfLast { it is BundlePacket }
+        val destroy = frame.indexOfFirst {
+            it is DestroyEntitiesPacket && ordinary.entityId in it.entityIds()
+        }
+        val panel = frame.indexOfFirst {
+            it is SpawnEntityPacket && it.entityId() != ordinary.entityId
+        }
+        assertTrue(open >= 0 && open < destroy && destroy < panel && panel < close)
+        assertTrue(fixture.second in ordinary.viewers)
+
+        done(env, handle.closeAsync())
+        assertTrue(fixture.first in ordinary.viewers)
+        ordinary.remove()
+    }
+
+    @Test
+    fun fixedNpcDialogueKeepsTheSpeakerYawAcrossViewerMovement(env: Env) {
+        val fixture = Fixture(env, CompletableFuture.completedFuture(null))
+        fixture.bodyYaw = 35f
+        done(env, fixture.first.teleport(Pos(-2.0, 42.0, 4.0)))
+        var labelYaw = Float.NaN
+        var updates = 0
+        fixture.moveNameplate = { position, _ ->
+            labelYaw = position.yaw()
+            object : gg.grounds.dialogue.minestom.SceneNameplateMotion.Lease {
+                override fun update(position: Pos, duration: Duration) {
+                    labelYaw = position.yaw()
+                    updates++
+                }
+
+                override fun close() = Unit
+            }
+        }
+        val handle =
+            fixture.open(
+                env,
+                mapOf("npcFaceViewer" to "false", "npcSpeakerLabelStartHeight" to "2.0"),
+            )
+        done(env, handle.replace(fixture.frame()))
+        assertEquals(35f, checkNotNull(fixture.surface.geometry()).transform.bodyfrontYaw)
+        assertEquals(35f, labelYaw)
+
+        done(env, fixture.first.teleport(Pos(2.0, 42.0, 4.0, 120f, 20f)))
+        val beforeFollow = updates
+        assertTrue(env.tickWhile({ updates == beforeFollow }, Duration.ofSeconds(2)))
+        assertEquals(35f, checkNotNull(fixture.surface.geometry()).transform.bodyfrontYaw)
+        assertEquals(35f, labelYaw)
+        done(env, handle.closeAsync())
+    }
+
+    @Test
+    fun movingTheSceneNameplateUsesTheDialogueYawAndHeightWithoutSpawningASpeaker(env: Env) {
+        val fixture = Fixture(env, CompletableFuture.completedFuture(null))
+        var last: Pos? = null
+        var riseDuration: Duration? = null
+        var closed = false
+        fixture.moveNameplate = { position, duration ->
+            last = position
+            riseDuration = duration
+            object : gg.grounds.dialogue.minestom.SceneNameplateMotion.Lease {
+                override fun update(position: Pos, duration: Duration) {
+                    last = position
+                }
+
+                override fun close() {
+                    closed = true
+                }
+            }
+        }
+        fixture.hideNameplate = { error("The visible display must be kept") }
+        val handle = fixture.open(env, mapOf("npcSpeakerLabelStartHeight" to "2.0"))
+        done(env, handle.replace(fixture.frame("One line")))
+        val initial = checkNotNull(last)
+        val initialPanel = checkNotNull(fixture.surface.geometry()).transform
+        assertEquals(initialPanel.bodyfrontYaw, initial.yaw())
+        assertEquals(0f, initial.pitch())
+        assertEquals(Duration.ofMillis(250), riseDuration)
+
+        done(env, handle.replace(fixture.frame("One line\nTwo lines\nThree lines")))
+        val raised = checkNotNull(last)
+        val tallerPanel = checkNotNull(fixture.surface.geometry()).transform
+        assertTrue(tallerPanel.speechHeight > initialPanel.speechHeight)
+        assertEquals(
+            (tallerPanel.speechHeight - initialPanel.speechHeight) * 0.008,
+            raised.y() - initial.y(),
+            1e-6,
+        )
+
+        done(env, fixture.first.teleport(Pos(2.0, 42.0, 4.0, 130f, 15f)))
+        assertTrue(
+            env.tickWhile({ checkNotNull(last).yaw() == raised.yaw() }, Duration.ofSeconds(2))
+        )
+        assertEquals(
+            checkNotNull(fixture.surface.geometry()).transform.bodyfrontYaw,
+            checkNotNull(last).yaw(),
+        )
+        assertEquals(raised.y(), checkNotNull(last).y(), 1e-6)
+        assertTrue(
+            fixture.displays().none {
+                fixture.first in it.viewers &&
+                    PlainTextComponentSerializer.plainText()
+                        .serialize((it.entityMeta as TextDisplayMeta).text)
+                        .contains("Mechanic")
+            }
+        )
+        done(env, handle.closeAsync())
+        assertTrue(closed)
+    }
+
+    @Test
+    fun fixedNpcDialogueKeepsTheSpeakerYawAcrossInitialAndFollowPlacement(env: Env) {
+        val fixture = Fixture(env, CompletableFuture.completedFuture(null))
+        fixture.bodyYaw = 35f
+        done(env, fixture.first.teleport(Pos(-2.0, 42.0, 4.0)))
+        val handle = fixture.open(env, mapOf("npcFaceViewer" to "false"))
+        try {
+            done(env, handle.replace(fixture.frame()))
+            assertEquals(35f, checkNotNull(fixture.surface.geometry()).transform.bodyfrontYaw)
+            done(env, fixture.first.teleport(Pos(2.0, 42.0, 4.0, 120f, 20f)))
+            // Force and observe a follow update instead of accepting the unchanged first frame.
+            fixture.feet.set(Vec(4.0, 42.0, 0.0))
+            assertTrue(
+                env.tickWhile(
+                    { checkNotNull(fixture.surface.geometry()).transform.origin.x() != 4.0 },
+                    Duration.ofSeconds(2),
+                )
+            )
+            assertEquals(35f, checkNotNull(fixture.surface.geometry()).transform.bodyfrontYaw)
+        } finally {
+            done(env, handle.closeAsync())
+        }
+    }
+
+    @Test
+    fun finiteSpeakerStartHeightRisesBeforeTheDialoguePanelAppears(env: Env) {
+        val time = AtomicLong()
+        val fixture = Fixture(env, CompletableFuture.completedFuture(null), time = time)
+        val handle = fixture.open(env, mapOf("npcSpeakerLabelStartHeight" to "2.0"))
+        try {
+            val opening = handle.replace(fixture.frame()).toCompletableFuture()
+            fun label() =
+                fixture.displays().singleOrNull {
+                    PlainTextComponentSerializer.plainText()
+                        .serialize((it.entityMeta as TextDisplayMeta).text)
+                        .contains("Mechanic")
+                }
+            assertTrue(env.tickWhile({ label() == null }, Duration.ofSeconds(2)))
+            val speaker = checkNotNull(label())
+            fun height() =
+                speaker.position.y() + (speaker.entityMeta as TextDisplayMeta).translation.y()
+            assertEquals(44.0, height(), 1e-6)
+            assertEquals(2, fixture.displays().count { fixture.first in it.viewers })
+            assertFalse(opening.isDone)
+            time.set(Duration.ofMillis(125).toNanos())
+            assertTrue(env.tickWhile({ height() <= 44.0 }, Duration.ofSeconds(2)))
+            val midHeight = height()
+            assertFalse(opening.isDone)
+            assertEquals(2, fixture.displays().count { fixture.first in it.viewers })
+            time.set(Duration.ofMillis(300).toNanos())
+            done(env, opening)
+            val finalHeight = height()
+            assertTrue(finalHeight > midHeight)
+            assertTrue(fixture.displays().count { fixture.first in it.viewers } > 2)
+            done(env, handle.replace(fixture.frame("Goodbye")))
+            assertEquals(finalHeight, height(), 1e-6)
+            assertTrue(fixture.displays().all { fixture.second !in it.viewers })
+        } finally {
+            done(env, handle.closeAsync())
+        }
+    }
+
+    @Test
+    fun reducedMotionBorrowsTheHostPoseImmediatelyAndClosesItOnce(env: Env) {
+        val fixture = Fixture(env, CompletableFuture.completedFuture(null))
+        var duration: Duration? = null
+        var closes = 0
+        fixture.moveNameplate = { _, requested ->
+            duration = requested
+            object : SceneNameplateMotion.Lease {
+                override fun update(position: Pos, duration: Duration) = Unit
+
+                override fun close() {
+                    closes++
+                }
+            }
+        }
+        fixture.hideNameplate = { error("A borrowed pose must not hide the host label") }
+        val handle =
+            fixture.open(env, mapOf("npcSpeakerLabelStartHeight" to "2.0"), reducedMotion = true)
+        done(env, handle.replace(fixture.frame()))
+        assertEquals(Duration.ZERO, duration)
+        assertNotNull(fixture.surface.geometry())
+        assertTrue(
+            fixture.displays().none {
+                fixture.first in it.viewers &&
+                    PlainTextComponentSerializer.plainText()
+                        .serialize((it.entityMeta as TextDisplayMeta).text)
+                        .contains("Mechanic")
+            }
+        )
+        done(env, handle.closeAsync())
+        done(env, handle.closeAsync())
+        assertEquals(1, closes)
+    }
+
+    @Test
+    fun closingDuringBorrowedLabelOpeningCancelsAcknowledgementAndRestoresAfterPanels(env: Env) {
+        val fixture = Fixture(env, CompletableFuture.completedFuture(null), time = AtomicLong())
+        var acquired = false
+        var closes = 0
+        fixture.moveNameplate = { _, _ ->
+            acquired = true
+            object : SceneNameplateMotion.Lease {
+                override fun update(position: Pos, duration: Duration) = Unit
+
+                override fun close() {
+                    assertTrue(
+                        fixture.displays().isEmpty(),
+                        "Native panels must retire before the host pose",
+                    )
+                    closes++
+                }
+            }
+        }
+        val handle = fixture.open(env, mapOf("npcSpeakerLabelStartHeight" to "2.0"))
+        val opening = handle.replace(fixture.frame()).toCompletableFuture()
+        assertTrue(env.tickWhile({ !acquired }, Duration.ofSeconds(2)))
+        assertFalse(opening.isDone)
+        done(env, handle.closeAsync())
+        assertTrue(opening.isCompletedExceptionally)
+        assertEquals(1, closes)
+        assertNull(fixture.surface.geometry())
+        assertNull(fixture.targets.current())
+        assertFalse(env.tickWhile({ true }, Duration.ofMillis(350)))
+        assertTrue(fixture.displays().isEmpty())
+    }
+
+    @Test
+    fun reentrantCloseDuringHostAcquisitionReleasesTheLateLeaseWithoutPublishing(env: Env) {
+        val fixture = Fixture(env, CompletableFuture.completedFuture(null))
+        lateinit var handle: DialogueSurface.SurfaceHandle
+        var closes = 0
+        var acquired = false
+        fixture.moveNameplate = { _, _ ->
+            acquired = true
+            handle.closeAsync()
+            object : SceneNameplateMotion.Lease {
+                override fun update(position: Pos, duration: Duration) =
+                    error("Closed acquisition updated")
+
+                override fun close() {
+                    closes++
+                }
+            }
+        }
+        handle = fixture.open(env, mapOf("npcSpeakerLabelStartHeight" to "2.0"))
+        val opening = handle.replace(fixture.frame()).toCompletableFuture()
+        assertTrue(env.tickWhile({ !acquired }, Duration.ofSeconds(2)))
+        done(env, handle.closeAsync())
+        assertTrue(opening.isCompletedExceptionally)
+        assertEquals(1, closes)
+        assertNull(fixture.surface.geometry())
+        assertTrue(fixture.displays().isEmpty())
+    }
+
+    @Test
+    fun missingPackDuringLabelOpeningNeverAcknowledgesOrPublishesTargets(env: Env) {
+        val fixture = Fixture(env, CompletableFuture.completedFuture(null))
+        var acquired = false
+        var closes = 0
+        fixture.moveNameplate = { _, _ ->
+            acquired = true
+            object : SceneNameplateMotion.Lease {
+                override fun update(position: Pos, duration: Duration) = Unit
+
+                override fun close() {
+                    closes++
+                }
+            }
+        }
+        val handle = fixture.open(env, mapOf("npcSpeakerLabelStartHeight" to "2.0"))
+        val opening = handle.replace(fixture.frame()).toCompletableFuture()
+        assertTrue(env.tickWhile({ !acquired }, Duration.ofSeconds(2)))
+        fixture.packs.forget(fixture.first)
+        assertThrows(CompletionException::class.java) { done(env, opening) }
+        assertNull(fixture.surface.geometry())
+        assertNull(fixture.targets.current())
+        done(env, handle.closeAsync())
+        assertEquals(1, closes)
+    }
+
+    @Test
+    fun rejectedForeignReplacementKeepsAcceptedHostLeaseAndGeometry(env: Env) {
+        val fixture = Fixture(env, CompletableFuture.completedFuture(null))
+        var closes = 0
+        var updates = 0
+        fixture.moveNameplate = { _, _ ->
+            object : SceneNameplateMotion.Lease {
+                override fun update(position: Pos, duration: Duration) {
+                    updates++
+                }
+
+                override fun close() {
+                    closes++
+                }
+            }
+        }
+        val handle =
+            fixture.open(env, mapOf("npcSpeakerLabelStartHeight" to "2.0"), reducedMotion = true)
+        done(env, handle.replace(fixture.frame()))
+        val accepted = checkNotNull(fixture.surface.geometry())
+        val before = updates
+        fixture.overriddenBinding =
+            MinestomSpeakerBinding("foreign", env.createFlatInstance()) {
+                error("A foreign anchor must not be inspected")
+            }
+        val rejected =
+            assertThrows(CompletionException::class.java) {
+                done(env, handle.replace(fixture.frame("Rejected")))
+            }
+        assertTrue(rejected.cause is DialogueSurface.FrameRejected)
+        assertSame(accepted, fixture.surface.geometry())
+        assertEquals(before, updates)
+        assertEquals(0, closes)
+        done(env, handle.closeAsync())
+        assertEquals(1, closes)
+    }
+
+    @Test
+    fun closeBeforeNativeSpawnCompletionNeverAcquiresAHostLabel(env: Env) {
+        val gate = CompletableFuture<Void>()
+        val fixture = Fixture(env, gate)
+        var acquisitions = 0
+        fixture.moveNameplate = { _, _ ->
+            acquisitions++
+            null
+        }
+        val handle = fixture.open(env, mapOf("npcSpeakerLabelStartHeight" to "2.0"))
+        val opening = handle.replace(fixture.frame()).toCompletableFuture()
+        assertTrue(env.tickWhile({ fixture.displays().isEmpty() }, Duration.ofSeconds(2)))
+        val closing = handle.closeAsync()
+        gate.complete(null)
+        done(env, closing)
+        assertTrue(opening.isCompletedExceptionally)
+        assertEquals(0, acquisitions)
+        assertTrue(fixture.displays().isEmpty())
     }
 
     @Test

@@ -25,6 +25,44 @@ import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer
 /** Native projection only. All wrapping, reveal and hit rectangles come from the presenter. */
 public class MinecraftWidgetEncoder {
     /**
+     * Encodes the standalone front of the native NPC speaker heading with identical pinned font,
+     * layout and theme styling. This pure operation borrows [bundle], creates no session/entity and
+     * throws the same fallback/failure as native heading encoding when text/assets cannot render.
+     * [speaker] is displayed as text in [localeTag]; the returned component needs the bundle's
+     * pack.
+     */
+    @OptIn(gg.grounds.dialogue.core.InternalDialogueApi::class)
+    public fun encodeSpeakerNameplate(
+        speaker: String,
+        localeTag: String,
+        theme: DialogueTheme,
+        bundle: AssetBundle,
+    ): Component {
+        val widget =
+            gg.grounds.dialogue.presentation.internal.NpcSpeakerHeading.compose(
+                speaker,
+                localeTag,
+                bundle.metrics,
+                gg.grounds.dialogue.presentation.LayoutProfile.npc(),
+                Duration.ZERO,
+            )
+        return encodePanelSide(widget, theme, bundle, prototype = false, letters = true)
+    }
+
+    private fun encodePanelSide(
+        widget: Widget,
+        theme: DialogueTheme,
+        bundle: AssetBundle,
+        prototype: Boolean,
+        letters: Boolean,
+    ): Component {
+        val canvas = Canvas(bundle, prototype)
+        draw(widget, theme, canvas, 0.0, 0.0, 0.0, letters, panels = !prototype)
+        canvas.move(widget.bounds.width)
+        return canvas.component
+    }
+
+    /**
      * Encodes a graphical widget frame using the validated bundle's pinned font/assets. Unsupported
      * geometry, raster values or missing glyph metadata throw before transport; this pure
      * conversion does not publish targets or acknowledge a native write.
@@ -51,12 +89,8 @@ public class MinecraftWidgetEncoder {
         val widgets = ArrayList<EncodedFrame.EncodedWidget>()
         for (widget in frame.widgets) {
             validate(widget.bounds)
-            val front = Canvas(bundle, prototype)
-            val back = Canvas(bundle, prototype)
-            draw(widget, frame.theme, front, 0.0, 0.0, 0.0, letters = true, panels = !prototype)
-            draw(widget, frame.theme, back, 0.0, 0.0, 0.0, letters = false, panels = !prototype)
-            front.move(widget.bounds.width)
-            back.move(widget.bounds.width)
+            val front = encodePanelSide(widget, frame.theme, bundle, prototype, letters = true)
+            val back = encodePanelSide(widget, frame.theme, bundle, prototype, letters = false)
             draw(
                 widget,
                 frame.theme,
@@ -71,8 +105,8 @@ public class MinecraftWidgetEncoder {
                 EncodedFrame.EncodedWidget(
                     widget.id,
                     widget.kind,
-                    front.component,
-                    back.component,
+                    front,
+                    back,
                     widget.bounds,
                     widget.choiceId,
                     widget.enabled,
