@@ -159,7 +159,7 @@ def reproduce_anchor(work, manifest, logs, version=None):
     for name, digest in pin['buildInputs'].items():
         if sha(source / name) != digest:
             raise ValueError('SIBLING_SOURCE_BUILD_INPUT_MISMATCH path=' + name)
-    command = [source / 'gradlew', '--no-parallel', '--max-workers=1']
+    command = [source / 'gradlew', '--no-daemon', '--no-parallel', '--max-workers=1']
     command += [':' + module + ':publishAllPublicationsToReviewRepository' for module in MODULES]
     if version is not None: command += ['-PversionOverride=' + version]
     run(command, logs / 'anchor-reproduction.log', cwd=source)
@@ -171,7 +171,7 @@ def dependencies(work, logs, project_source=None):
     shutil.copytree(project_source or ROOT / 'fixtures/sibling-linkage', project,
                     ignore=shutil.ignore_patterns('build', '.gradle', 'src'))
     output = work / 'third-party-classpath.txt'
-    run([ROOT / 'gradlew', '--no-parallel', '--max-workers=1', '-p', project,
+    run([ROOT / 'gradlew', '--no-daemon', '--no-parallel', '--max-workers=1', '-p', project,
          'writeProbeDependencies', '-PprobeClasspath=' + str(output)],
         logs / 'third-party-dependencies.log')
     jars = [Path(line).resolve() for line in output.read_text().splitlines() if line]

@@ -18,7 +18,7 @@ BASE_VERSION = '0.0.0-compat-e299b88-SNAPSHOT'
 FROZEN_CONSUMERS = Path('compatibility/consumers/e299b88-v1')
 FROZEN_SOURCE_COMMIT = 'f6772e81efd070cf8ca52a770061da5a90b67bf5'
 FROZEN_MANIFEST_SHA256 = '8fe1774803de03d9710dc8f6377eb4f932c759d2841d2860b8cb6f2028e5252a'
-GRADLE_FLAGS = ('--no-parallel', '--max-workers=1', '--refresh-dependencies')
+GRADLE_FLAGS = ('--no-daemon', '--no-parallel', '--max-workers=1', '--refresh-dependencies')
 MODULES = ('dialogue-core', 'dialogue-json', 'dialogue-presentation', 'dialogue-minestom')
 
 def jdk(name):
@@ -738,7 +738,7 @@ def run_release_consumers(reference, repository, version, evidence=None, languag
             if class_hashes(frozen) != spec['classHashes']: raise ValueError('RELEASE_BINARY_CLASS_HASH_FAILED')
             if (project / 'src').exists(): shutil.rmtree(project / 'src')
             if (project / 'build').exists(): shutil.rmtree(project / 'build')
-            command = [str(ROOT / 'gradlew'), '--no-daemon', *GRADLE_FLAGS, '-p', str(project), spec['task'],
+            command = [str(ROOT / 'gradlew'), *GRADLE_FLAGS, '-p', str(project), spec['task'],
                        '-PbinaryClassesDir=' + str(frozen), '-PdialogueRepository=' + Path(repository).resolve().as_uri(),
                        '-PdialogueVersion=' + version]
             if language == 'native': command += ['--init-script', str(project / 'frozen.gradle')]
@@ -789,7 +789,7 @@ def freeze_release_consumers(repository, version, destination, logs):
         project = destination / 'consumers' / language
         copy_release_project(ROOT / 'fixtures' / fixture, project)
         initial = {p.relative_to(project).as_posix(): p.read_bytes() for p in project.rglob('*') if p.is_file()}
-        command = [str(ROOT / 'gradlew'), '--no-daemon', *GRADLE_FLAGS, '-p', str(project), task,
+        command = [str(ROOT / 'gradlew'), *GRADLE_FLAGS, '-p', str(project), task,
                    '-PdialogueRepository=' + Path(repository).resolve().as_uri(), '-PdialogueVersion=' + version]
         result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
         logs.mkdir(parents=True, exist_ok=True)
