@@ -42,6 +42,32 @@ internal class JsonReaderBoundaryTest {
     }
 
     @Test
+    fun trailingDataKeepsItsCompleteDiagnosticAcrossDefinitionLocaleAndHost() {
+        // Strict Gson rejects the second root while peeking, before the explicit trailing-data
+        // check.
+        val secondLine =
+            "Use JsonReader.setStrictness(Strictness.LENIENT) to accept malformed JSON at line 2 column 2 path $\n" +
+                "See https://github.com/google/gson/blob/main/Troubleshooting.md#malformed-json"
+        val firstLine =
+            "Use JsonReader.setStrictness(Strictness.LENIENT) to accept malformed JSON at line 1 column 18 path $\n" +
+                "See https://github.com/google/gson/blob/main/Troubleshooting.md#malformed-json"
+        val codec = DialogueJsonCodec()
+        val context = codec.prepareContext(texts, host).context!!
+        assertEquals(
+            listOf(problem("JSON_INVALID", "dialogue.json", "/", secondLine)),
+            codec.decodeDefinition(bytes(DialogueJsonCodecTest.SOURCE + "{}"), context).problems,
+        )
+        assertEquals(
+            listOf(problem("JSON_INVALID", "texts/en.json", "/", firstLine)),
+            codec.prepareContext(mapOf("en" to bytes("""{"line":"Hello"}{}""")), host).problems,
+        )
+        assertEquals(
+            listOf(problem("JSON_INVALID", "context/host-catalog.json", "/", secondLine)),
+            codec.prepareContext(texts, bytes(DialogueJsonCodecTest.HOST + "{}")).problems,
+        )
+    }
+
+    @Test
     fun byteUnicodeAndNumberFailuresKeepTheirCompleteDiagnostic() {
         val codec = DialogueJsonCodec()
         val context = codec.prepareContext(texts, host).context!!
