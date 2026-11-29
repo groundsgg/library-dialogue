@@ -17,6 +17,7 @@ import gg.grounds.dialogue.minestom.asset.MinecraftPackProfile
 import gg.grounds.dialogue.minestom.asset.PackStateTracker
 import gg.grounds.dialogue.minestom.channel.LocalOutputChannels
 import gg.grounds.dialogue.minestom.geometry.NpcHitTest
+import gg.grounds.dialogue.minestom.input.ChatInputTokens
 import gg.grounds.dialogue.minestom.input.SurfaceInputTargets
 import gg.grounds.dialogue.minestom.internal.MinestomDialogueScheduler
 import gg.grounds.dialogue.presentation.DialoguePresenter
@@ -122,6 +123,7 @@ class NpcDialogueSurfaceTest {
         var hideNameplate: () -> AutoCloseable? = { null }
         var moveNameplate: (Pos, Duration) -> SceneNameplateMotion.Lease? = { _, _ -> null }
         var onDisplayTeleport: () -> Unit = {}
+        var onHudWrite: () -> Unit = {}
         val second: Player
         val targets = SurfaceInputTargets()
         val hud = ArrayList<Component>()
@@ -134,6 +136,7 @@ class NpcDialogueSurfaceTest {
             LocalOutputChannels(
                 { _, component ->
                     hud.add(component)
+                    onHudWrite()
                     hudGate
                 },
                 assets.profile.postEffects,
@@ -227,6 +230,12 @@ class NpcDialogueSurfaceTest {
                     )
                 ),
             )
+
+        fun restorePack() {
+            val id = UUID.randomUUID()
+            packs.expect(first, 1, id, assets.pin)
+            packs.observe(first, 1, id, assets.pin, ResourcePackStatus.SUCCESSFULLY_LOADED)
+        }
 
         fun frame(text: String = "Hello"): WidgetFrame {
             val frame = RenderFixtures.frame("npc", text, text.length)
@@ -1958,6 +1967,10 @@ class NpcDialogueSurfaceTest {
     fun queuedFollowCompletionRechecksScope(env: Env) = assertQueuedFollowInvalidation(env, "scope")
 
     @Test
+    fun queuedFollowCompletionRechecksInstance(env: Env) =
+        assertQueuedFollowInvalidation(env, "instance")
+
+    @Test
     fun queuedFollowCompletionRechecksCancellation(env: Env) =
         assertQueuedFollowInvalidation(env, "cancel")
 
@@ -1984,6 +1997,10 @@ class NpcDialogueSurfaceTest {
                 when (invalidation) {
                     "pack" -> fixture.packs.forget(fixture.first)
                     "scope" -> fixture.guard.invalidate()
+                    "instance" ->
+                        fixture.first
+                            .setInstance(env.createFlatInstance(), Pos(0.0, 42.0, 0.0))
+                            .join()
                     else -> fixture.token.cancel(DialogueEndReason.CANCELLED)
                 }
             }
@@ -1992,6 +2009,165 @@ class NpcDialogueSurfaceTest {
         assertTrue(env.tickWhile({ !invalidated }, Duration.ofSeconds(2)))
         assertFalse(env.tickWhile({ true }, Duration.ofMillis(150)))
         assertEquals(before, updates, "Queued movement completion must recheck $invalidation")
+        if (invalidation == "scope" || invalidation == "instance")
+            assertEquals(DialogueEndReason.HOST_CHANGED, fixture.token.reason())
+        done(env, handle.closeAsync())
+    }
+
+    @Test
+    fun queuedFramePackLossReportsMissingPackInsteadOfCancellation(env: Env) {
+        val fixture = Fixture(env, CompletableFuture.completedFuture(null))
+        val handle = fixture.open(env, mapOf("hideHud" to "true"))
+        var revoked = false
+        fixture.onHudWrite = {
+            revoked = true
+            fixture.packs.forget(fixture.first)
+        }
+        val failure =
+            assertThrows(CompletionException::class.java) {
+                done(env, handle.replace(fixture.frame()))
+            }
+        assertTrue(
+            revoked,
+            "HUD dispatch must revoke readiness after frame preflight and before queued positioning",
+        )
+        assertTrue(failure.cause is DialoguePresenter.FallbackRequired)
+        assertEquals("MISSING_PACK", (failure.cause as DialoguePresenter.FallbackRequired).code())
+        assertFalse(fixture.token.isCancelled())
+        done(env, handle.closeAsync())
+    }
+
+    @Test
+    fun queuedNativePackLossContinuesThroughTheRealRendererInChat(env: Env) {
+        val fixture = Fixture(env, CompletableFuture.completedFuture(null))
+        val chatOutput = ArrayList<Component>()
+        val statuses = ArrayList<PresentationStatus>()
+        val chat =
+            ChatDialogueSurface(
+                fixture.guard,
+                fixture.targets,
+                ChatInputTokens(fixture.guard, fixture.targets, System::nanoTime),
+                { component ->
+                    chatOutput.add(component)
+                    CompletableFuture.completedFuture(null)
+                },
+                gg.grounds.dialogue.presentation.UiLabelSource.defaults(),
+                DialoguePresenter.Controls.defaults(),
+                "/testinput",
+            )
+        val renderer =
+            MinestomDialogueRenderer(
+                fixture.guard,
+                mapOf(
+                    "npc" to
+                        DialoguePresenter.SurfaceProfile(
+                            fixture.surface,
+                            LayoutProfile.npc(),
+                            DialogueTheme.neutral(),
+                            RenderFixtures.ASSETS.metrics,
+                            false,
+                        ),
+                    "chat" to DialoguePresenter.SurfaceProfile.semantic(chat),
+                ),
+                MinestomDialogueScheduler(fixture.first.instance),
+                DialoguePresenter.Controls.defaults(),
+                gg.grounds.dialogue.presentation.UiLabelSource.defaults(),
+                fixture.targets,
+                statuses::add,
+            )
+        val presentation =
+            done(
+                env,
+                renderer.prepare(
+                    DialogueRenderer.PresentationRequest(
+                        RenderFixtures.SESSION,
+                        fixture.first.uuid.toString(),
+                        1,
+                        PresentationPreferences(
+                            "npc",
+                            Duration.ZERO,
+                            false,
+                            mapOf("hideHud" to "true"),
+                        ),
+                        fixture.token,
+                        Long.MAX_VALUE,
+                    )
+                ),
+            )
+        fixture.onHudWrite = { fixture.packs.forget(fixture.first) }
+        done(env, presentation.replace(RenderFixtures.view("Still chatting", 14)))
+        assertEquals("chat", statuses.last().effectiveSurface)
+        assertEquals("MISSING_PACK", statuses.last().diagnostic)
+        assertTrue(
+            chatOutput.any {
+                PlainTextComponentSerializer.plainText().serialize(it).contains("Still chatting")
+            }
+        )
+        assertFalse(fixture.token.isCancelled())
+        assertTrue(fixture.displays().isEmpty())
+        done(env, presentation.replace(RenderFixtures.view("Next chat frame", 15)))
+        assertTrue(
+            chatOutput.any {
+                PlainTextComponentSerializer.plainText().serialize(it).contains("Next chat frame")
+            }
+        )
+        done(env, presentation.closeAsync())
+    }
+
+    @Test
+    fun idleAcceptedFollowResumesAfterPackRecoveryWithoutReplacement(env: Env) =
+        assertFollowRecoversAfterPackLoss(env, "tick")
+
+    @Test
+    fun queuedFollowCompletionResumesAfterPackRecoveryWithoutReplacement(env: Env) =
+        assertFollowRecoversAfterPackLoss(env, "completion")
+
+    @Test
+    fun queuedFollowPositioningResumesAfterPackRecoveryWithoutReplacement(env: Env) =
+        assertFollowRecoversAfterPackLoss(env, "positioning")
+
+    private fun assertFollowRecoversAfterPackLoss(env: Env, boundary: String) {
+        val time = AtomicLong()
+        val fixture = Fixture(env, CompletableFuture.completedFuture(null), time = time)
+        var updates = 0
+        fixture.moveNameplate = { _, _ ->
+            object : SceneNameplateMotion.Lease {
+                override fun update(position: Pos, duration: Duration) {
+                    updates++
+                }
+
+                override fun close() = Unit
+            }
+        }
+        val effects = mapOf("npcSpeakerLabelStartHeight" to "2.0", "hideHud" to "true")
+        val handle = fixture.open(env, effects, reducedMotion = true)
+        done(env, handle.replace(fixture.frame()))
+        val before = updates
+        var revoked = false
+        fun revoke() {
+            if (!revoked) {
+                revoked = true
+                fixture.packs.forget(fixture.first)
+            }
+        }
+        when (boundary) {
+            "tick" -> revoke()
+            "completion" -> fixture.onDisplayTeleport = { revoke() }
+            else -> fixture.onHudWrite = { revoke() }
+        }
+        time.set(Duration.ofSeconds(2).toNanos())
+        fixture.feet.set(Vec(4.0, 42.0, 0.0))
+        assertTrue(env.tickWhile({ !revoked }, Duration.ofSeconds(2)))
+        assertFalse(env.tickWhile({ true }, Duration.ofMillis(150)))
+        assertEquals(before, updates, "No host pose writes while readiness is revoked at $boundary")
+        assertFalse(fixture.token.isCancelled())
+        fixture.restorePack()
+        fixture.feet.set(Vec(8.0, 42.0, 0.0))
+        assertTrue(
+            env.tickWhile({ updates == before }, Duration.ofSeconds(2)),
+            "Follow must resume after $boundary without another frame replacement",
+        )
+        assertEquals(8.0, checkNotNull(fixture.surface.geometry()).transform.origin.x(), 1e-6)
         done(env, handle.closeAsync())
     }
 

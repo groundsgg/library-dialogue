@@ -820,12 +820,18 @@ internal constructor(
             movement = result.minimalCompletionStage()
             previous.whenComplete { _, oldError ->
                 queue.execute {
-                    if (oldError != null) {
+                    if (oldError != null && !missingPack(oldError)) {
                         result.completeExceptionally(oldError)
                         return@execute
                     }
-                    if (closed.get() || !available() || context.cancellation.isCancelled()) {
+                    if (closed.get() || !scope.isCurrent() || context.cancellation.isCancelled()) {
                         result.completeExceptionally(CancellationException())
+                        return@execute
+                    }
+                    if (!available()) {
+                        result.completeExceptionally(
+                            DialoguePresenter.FallbackRequired("MISSING_PACK")
+                        )
                         return@execute
                     }
                     try {
@@ -896,12 +902,24 @@ internal constructor(
             pair.labelOffset = offset
         }
 
-        private fun followReady(followingEpoch: Long): Boolean =
-            !closed.get() &&
-                !context.cancellation.isCancelled() &&
-                followingEpoch == epoch &&
-                available() &&
-                binding?.instance === player.instance
+        private fun missingPack(error: Throwable): Boolean =
+            (OwnedScope.unwrap(error) as? DialoguePresenter.FallbackRequired)?.code() ==
+                "MISSING_PACK"
+
+        private fun followReady(followingEpoch: Long, verticalOffset: Double): Boolean {
+            if (closed.get() || context.cancellation.isCancelled() || followingEpoch != epoch)
+                return false
+            if (!scope.isCurrent() || binding?.instance !== player.instance) {
+                context.cancellation.cancel(DialogueEndReason.HOST_CHANGED)
+                return false
+            }
+            if (!available()) {
+                // The current owner keeps polling; revoked readiness never permits native writes.
+                startFollow(verticalOffset)
+                return false
+            }
+            return true
+        }
 
         private fun startFollow(verticalOffset: Double) {
             follow?.cancel()
@@ -909,19 +927,9 @@ internal constructor(
             follow =
                 clock.schedule(Duration.ofMillis(50)) {
                     queue.execute following@{
-                        if (
-                            closed.get() ||
-                                context.cancellation.isCancelled() ||
-                                followingEpoch != epoch
-                        )
-                            return@following
                         try {
+                            if (!followReady(followingEpoch, verticalOffset)) return@following
                             val anchor = checkNotNull(binding)
-                            if (!scope.isCurrent() || anchor.instance !== player.instance) {
-                                context.cancellation.cancel(DialogueEndReason.HOST_CHANGED)
-                                return@following
-                            }
-                            if (!available()) return@following
                             val snapshot = anchor.snapshot.get()
                             if (!snapshot.valid) {
                                 context.cancellation.cancel(DialogueEndReason.HOST_CHANGED)
@@ -936,9 +944,14 @@ internal constructor(
                                     .withFold(pose.fold)
                             positionDisplays(next.position()).whenComplete { _, error ->
                                 queue.execute movement@{
-                                    if (!followReady(followingEpoch)) return@movement
+                                    if (!followReady(followingEpoch, verticalOffset))
+                                        return@movement
                                     if (error != null) {
-                                        context.cancellation.cancel(DialogueEndReason.HOST_CHANGED)
+                                        if (missingPack(error)) startFollow(verticalOffset)
+                                        else
+                                            context.cancellation.cancel(
+                                                DialogueEndReason.HOST_CHANGED
+                                            )
                                         return@movement
                                     }
                                     transform = next
@@ -949,7 +962,8 @@ internal constructor(
                                             remainingNameplateRise(),
                                         )
                                     }
-                                    if (!followReady(followingEpoch)) return@movement
+                                    if (!followReady(followingEpoch, verticalOffset))
+                                        return@movement
                                     geometries.computeIfPresent(context.generation) { key, old ->
                                         Geometry(next, old.fronts, key, old.choiceBounds)
                                     }
