@@ -124,14 +124,14 @@ class AnonymousReleaseBindingTests(unittest.TestCase):
         cli_checksum=pages.cli_path('2.0.0')+'.sha256'
         with self.assertRaisesRegex(ValueError,'ANONYMOUS_CLI_CHECKSUM_IDENTITY'):
             self.run_download({**files,cli_checksum:files[cli_checksum].replace(b'  ',b' *')})
-        for mutation in ('path','tag','inventory','record'):
+        for mutation,reason in (('path','ANONYMOUS_MANIFEST_IDENTITY'),('tag','RELEASE_TAG'),('inventory','ANONYMOUS_MANIFEST_IDENTITY'),('record','ANONYMOUS_MANIFEST_RECORD')):
             broken=dict(files);relative='maven/_releases/2.0.0/manifest.json';value=json.loads(files[relative])
             if mutation=='path':value['cliChecksum']['path']='maven/../../secret'
             if mutation=='tag':value['tag']='v9.0.0'
             if mutation=='inventory':value['files'].pop(primary)
             if mutation=='record':value['files'][primary]['size']=True
-            broken[relative]=json.dumps(value).encode()
-            with self.subTest(mutation=mutation),self.assertRaises(ValueError):self.run_download(broken)
+            broken[relative]=pages.canonical_json(value)
+            with self.subTest(mutation=mutation),self.assertRaisesRegex(ValueError,reason):self.run_download(broken)
 
     def test_marker_requires_explicit_anonymous_mode(self):
         self.assertEqual('DIALOGUE_ANONYMOUS_REMOTE_CONSUMERS_OK',verifier.success_marker('anonymous'))
@@ -151,3 +151,15 @@ class ChildHomeOptionTest(unittest.TestCase):
             if os.name!='nt':self.assertEqual('C.UTF-8',env['LC_ALL'])
             with self.assertRaisesRegex(ValueError,'CHILD_HOME_PATH'):
                 child_environment(Path(temporary)/'injected" -javaagent:dummy', {'PATH':'/toolchain'})
+
+class CanonicalManifestTypeTest(unittest.TestCase):
+    def test_schema_version_requires_json_integer_one(self):
+        from dialogue_anonymous import read_manifest
+        from prepare_dialogue_pages import canonical_json, immutable_files
+        from prepare_dialogue_pages_test import offline_release
+        manifest=json.loads(immutable_files(offline_release())['maven/_releases/2.0.0/manifest.json'])
+        self.assertEqual(1,read_manifest(canonical_json(manifest),'2.0.0','a'*40)['schemaVersion'])
+        for invalid in (True,False,1.0,'1',None,2):
+            changed={**manifest,'schemaVersion':invalid}
+            with self.subTest(schemaVersion=invalid,type=type(invalid).__name__),self.assertRaisesRegex(ValueError,'ANONYMOUS_MANIFEST_IDENTITY'):
+                read_manifest(canonical_json(changed),'2.0.0','a'*40)

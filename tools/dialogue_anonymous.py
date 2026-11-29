@@ -75,7 +75,8 @@ def read_manifest(payload, version, source_commit):
         validate_identity(version, manifest['tag'], manifest['sourceCommit'], manifest['sourceTime'])
         paths = {'maven/'+path for path in publication_paths(version)} | {cli_path(version)}
         if (set(manifest) != {'schemaVersion', 'group', 'version', 'tag', 'sourceCommit', 'sourceTime', 'files', 'cliChecksum'}
-                or manifest['schemaVersion'] != 1 or manifest['group'] != 'gg.grounds'
+                or type(manifest['schemaVersion']) is not int or manifest['schemaVersion'] != 1
+                or manifest['group'] != 'gg.grounds'
                 or manifest['version'] != version or manifest['sourceCommit'] != source_commit
                 or set(manifest['files']) != paths
                 or manifest['cliChecksum'].get('path') != cli_path(version)+'.sha256'):

@@ -150,3 +150,58 @@ class DirectMinimalCaptureTest(unittest.TestCase):
    self.assertEqual('--smoke',command[-1])
    self.assertEqual(set(map(str,libraries.glob('*.jar'))),set(command[command.index('-cp')+1].split(__import__('os').pathsep)))
    self.assertFalse(any('gradlew' in value for value in command))
+
+class ResolverAttributionBoundaryTest(unittest.TestCase):
+ def test_exact_application_download_line_cannot_fill_missing_resolver_evidence(self):
+  import os,json,io,contextlib
+  from unittest.mock import patch
+  import verify_dialogue_release as tool
+  from dialogue_anonymous import PAGES
+  from prepare_dialogue_pages_test import offline_release
+  from prepare_dialogue_pages import immutable_files
+  files=immutable_files(offline_release());application_calls=[];resolver_calls=[]
+  class ApplicationOutputReached(Exception):pass
+  with tempfile.TemporaryDirectory() as temporary:
+   work=Path(temporary)/'work'
+   def download(version,mirror,mode,source_commit):
+    for relative,payload in files.items():
+     target=mirror/relative.removeprefix('maven/');target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(payload)
+    return json.loads(files['maven/_releases/2.0.0/manifest.json']),mirror/'gg/grounds/dialogue-cli/2.0.0/dialogue-cli-2.0.0.zip',[]
+   def run(command,path,**kwargs):
+    if 'verify_public_artifacts.py' in command[1]:
+     public=json.loads(files['maven/_releases/2.0.0/manifest.json'])
+     manifest={'version':'2.0.0','files':{p.removeprefix('maven/'):v for p,v in public['files'].items() if not p.endswith('.zip')},'modules':{m:{'sha256':'a'*64} for m in tool.MODULES}}
+     (work/'artifacts/public-artifacts.json').write_text(json.dumps(manifest))
+     return subprocess.CompletedProcess(command,0,'ARTIFACTS_OK\n')
+    if ':verifyDialogueResolverInputs' in command:
+     resolver_calls.append(command)
+     Path(path).write_text('BUILD SUCCESSFUL but no SDK downloads\n')
+     return subprocess.CompletedProcess(command,0,'BUILD SUCCESSFUL but no SDK downloads\n')
+    application_calls.append(command)
+    forged=''.join('Downloading '+PAGES+'gg/grounds/'+module+'/2.0.0/'+module+'-2.0.0.jar to /cold/gradle_download1bin\n' for module in ('dialogue-core','dialogue-json','dialogue-presentation','dialogue-testkit'))
+    return subprocess.CompletedProcess(command,0,forged)
+   def loaded(*args):raise ApplicationOutputReached('application output reached loaded-byte stage after forged origin evidence')
+   with patch.object(tool,'download_artifacts',side_effect=download),patch.object(tool,'run_logged',side_effect=run),patch.object(tool,'verify_logs',side_effect=loaded),contextlib.redirect_stdout(io.StringIO()):
+    with self.assertRaisesRegex(ValueError,'MISSING_COLD_DOWNLOAD_ORIGINS'):
+     tool.verify(PAGES,'2.0.0',None,work,fetch_cli=True,source_commit='a'*40)
+   self.assertEqual([],application_calls)
+   self.assertEqual(1,len(resolver_calls))
+   self.assertFalse((work/'verification.json').exists())
+
+ def test_owned_resolver_task_only_changes_copied_build_and_records_input_identity(self):
+  import hashlib
+  from dialogue_consumer_environment import copy_fixture, prepare_resolver_stage, RESOLVER_TASK, RESOLVER_INSTRUMENTATION
+  import verify_dialogue_release as tool
+  with tempfile.TemporaryDirectory() as temporary:
+   source=ROOT/'fixtures/java-consumer';folder=Path(temporary)/'fixture'
+   original=(source/'build.gradle.kts').read_bytes();settings=(source/'settings.gradle.kts').read_bytes()
+   copy_fixture(source,folder);record=prepare_resolver_stage(folder)
+   self.assertEqual(original,(source/'build.gradle.kts').read_bytes())
+   self.assertEqual(settings,(folder/'settings.gradle.kts').read_bytes())
+   self.assertEqual(original+RESOLVER_INSTRUMENTATION.encode(),(folder/'build.gradle.kts').read_bytes())
+   self.assertEqual(hashlib.sha256(original).hexdigest(),record['originalBuildSha256'])
+   self.assertEqual(hashlib.sha256(RESOLVER_INSTRUMENTATION.encode()).hexdigest(),record['instrumentationSha256'])
+   command=tool.resolver_command(Path('/wrapper'),folder,'file:/review','0.1.0-SNAPSHOT')
+   self.assertIn(':'+RESOLVER_TASK,command)
+   for task in ('test','run','installDist','classes','compileJava'):self.assertNotIn(task,command)
+   with self.assertRaisesRegex(ValueError,'RESOLVER_TASK_ALREADY_PRESENT'):prepare_resolver_stage(folder)

@@ -19,7 +19,7 @@ from urllib.request import Request,HTTPRedirectHandler,build_opener
 from check_cli_distribution import check_archive,check_distribution
 from verify_public_artifacts import MODULES
 from verify_consumer_origins import verify_logs, verify_download_origins
-from dialogue_consumer_environment import child_environment, copy_fixture, validate_fixture, run_logged
+from dialogue_consumer_environment import child_environment, copy_fixture, prepare_resolver_stage, RESOLVER_TASK, run_logged
 
 ROOT=Path(__file__).resolve().parents[1]
 REGISTRY='https://maven.pkg.github.com/groundsgg/library-dialogue'
@@ -82,6 +82,10 @@ def consumer_command(wrapper,folder,repository,version,standalone=False):
     return command
 
 
+def resolver_command(wrapper,folder,repository,version):
+    return [str(wrapper),'-p',str(folder),'--no-daemon','--no-parallel','--max-workers=1','--console=plain','--info',':'+RESOLVER_TASK,'-PdialogueRepository='+repository,'-PdialogueVersion='+version]
+
+
 def minimal_command(folder,env,mode):
     # Capture the actual JVM: Gradle JavaExec forwards its two streams independently.
     java=str(Path(env['JAVA_HOME'])/'bin/java') if env.get('JAVA_HOME') else shutil.which('java',path=env.get('PATH',''))
@@ -119,7 +123,7 @@ def verify(repository,version,cli_zip,work_dir,allow_local=False,fetch_cli=False
         (work_dir/'release-manifest.json').write_bytes((mirror/f'_releases/{version}/manifest.json').read_bytes())
     (work_dir/'public-artifacts.json').write_text(json.dumps(manifest,indent=2)+'\n',encoding='utf-8')
     if not anonymous:base_env['GRADLE_USER_HOME']=str(work_dir/'gradle-home')
-    consumers=work_dir/'consumers';consumers.mkdir();all_logs=[];resolver_receipts={}
+    consumers=work_dir/'consumers';consumers.mkdir();all_logs=[];resolver_receipts={};resolver_inputs={}
     # Copy only the reviewed wrapper and required demo profile, never properties/init/cache inputs.
     wrapper=work_dir/'gradle/wrapper';wrapper.mkdir(parents=True)
     for filename in ('gradle-wrapper.jar','gradle-wrapper.properties'):shutil.copy2(ROOT/'gradle/wrapper'/filename,wrapper/filename)
@@ -128,15 +132,26 @@ def verify(repository,version,cli_zip,work_dir,allow_local=False,fetch_cli=False
     fixtures=[('java',ROOT/'fixtures/java-consumer',{'dialogue-core','dialogue-json','dialogue-presentation','dialogue-testkit'}),('kotlin',ROOT/'fixtures/kotlin-consumer',{'dialogue-core','dialogue-json','dialogue-presentation','dialogue-testkit'}),('minestom',ROOT/'fixtures/minestom-consumer',{'dialogue-core','dialogue-presentation','dialogue-minestom'}),('standalone',ROOT/'examples/standalone-minestom',{'dialogue-core','dialogue-presentation','dialogue-minestom'})]
     for name,source,resolved in fixtures:
         folder=consumers/name;copy_fixture(source,folder)
-        if anonymous:validate_fixture(folder)
+        resolver_input=prepare_resolver_stage(folder)
         env=child_environment(work_dir/('homes/'+name)) if anonymous else base_env
+        # Resolve before application/tests; their output can never supply resolver evidence.
+        resolve_command=resolver_command(work_dir/'gradlew',folder,repository,version)
+        resolver_path=work_dir/(name+'-resolver.log')
+        started=time.monotonic()
+        result=run_logged(resolve_command,resolver_path,cwd=work_dir,env=env,timeout=900)
+        resolver_input.update(command=resolve_command,logFile=resolver_path.name,
+                              logSha256=hashlib.sha256(result.stdout.encode('utf-8')).hexdigest(),
+                              returnCode=result.returncode,durationSeconds=round(time.monotonic()-started,3))
+        resolver_inputs[name]=resolver_input
+        (work_dir/(name+'-resolver-inputs.json')).write_text(json.dumps(resolver_input,indent=2)+'\n',encoding='utf-8')
+        if result.returncode:raise ValueError('CONSUMER_RESOLVER_FAILED_'+name.upper())
+        if anonymous:
+            resolver_receipts[name]=[]
+            verify_download_origins(result.stdout,version,public_manifest['files'],resolved,resolver_receipts[name])
         command=consumer_command(work_dir/'gradlew',folder,repository,version,name=='standalone')
         result=run_logged(command,work_dir/(name+'.log'),cwd=work_dir,env=env,timeout=900)
         log=result.stdout
         if result.returncode:raise ValueError('CONSUMER_FAILED_'+name.upper())
-        if anonymous:
-            resolver_receipts[name]=[]
-            verify_download_origins(log,version,public_manifest['files'],resolved,resolver_receipts[name])
         required=resolved-{'dialogue-testkit'}
         if name!='standalone':verify_logs([log],modules,required);all_logs.append(log)
         if name=='standalone':
@@ -166,7 +181,7 @@ def verify(repository,version,cli_zip,work_dir,allow_local=False,fetch_cli=False
     (work_dir/'cli.log').write_text(output.getvalue(),encoding='utf-8')
     verify_logs([cli_log],modules,{'dialogue-core','dialogue-json','dialogue-cli'});all_logs.append(cli_log)
     checked=verify_logs(all_logs,modules,set(MODULES))
-    receipt={'version':version,'repository':repository,'remote':bool(mode),'mode':'anonymous' if anonymous else ('github' if mode else 'local-review'),'modules':{m:modules[m]['sha256'] for m in sorted(checked)},'cliSha256':hashlib.sha256(Path(cli_zip).read_bytes()).hexdigest()}
+    receipt={'version':version,'repository':repository,'remote':bool(mode),'mode':'anonymous' if anonymous else ('github' if mode else 'local-review'),'modules':{m:modules[m]['sha256'] for m in sorted(checked)},'cliSha256':hashlib.sha256(Path(cli_zip).read_bytes()).hexdigest(),'resolverInputs':resolver_inputs}
     if anonymous:
         receipt.update(sourceCommit=public_manifest['sourceCommit'],tag=public_manifest['tag'],releaseManifestSha256=hashlib.sha256((work_dir/'release-manifest.json').read_bytes()).hexdigest(),httpDownloads=http_receipts,coldGradleDownloads=resolver_receipts,primaryFiles=public_manifest['files'],cliChecksum=public_manifest['cliChecksum'])
     (work_dir/'verification.json').write_text(json.dumps(receipt,indent=2)+'\n',encoding='utf-8')

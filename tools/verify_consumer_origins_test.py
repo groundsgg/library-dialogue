@@ -52,3 +52,27 @@ class DownloadOriginsTests(unittest.TestCase):
         files={'maven/'+path:{'sha256':'a'*64}}
         log='Downloading '+PAGES+path+' to /cold/cache.jar\n'
         with self.assertRaises(ValueError):origins.verify_download_origins(log+log.replace(PAGES,'https://example.com/'),'2.0.0',files,{'dialogue-core'})
+
+class MixedSchemeDownloadOriginsTest(unittest.TestCase):
+    def test_mixed_valid_pages_and_non_pages_sdk_records_always_reject(self):
+        path='gg/grounds/dialogue-core/2.0.0/dialogue-core-2.0.0.jar'
+        files={'maven/'+path:{'sha256':'a'*64}}
+        good='Downloading '+PAGES+path+' to /cold/gradle_download1bin\n'
+        sources=('file:/tmp/repo/'+path, 'file:///tmp/repo/'+path,
+                 'jar:file:/tmp/dialogue-core-2.0.0.jar!/', 's3://bucket/'+path,
+                 '/tmp/repo/'+path, 'C:\\repo\\dialogue-core-2.0.0.jar',
+                 'https://foreign.invalid/'+path, 'http://groundsgg.github.io/library-dialogue/maven/'+path,
+                 'file:/tmp/repo/gg/grounds/%64ialogue-core/2.0.0/dialogue-core-2.0.0.jar')
+        for source in sources:
+            bad='Downloading '+source+' to /cold/gradle_download2bin\n'
+            with self.subTest(source=source), self.assertRaisesRegex(ValueError,'ANONYMOUS_URL_POLICY'):
+                origins.verify_download_origins(good+bad,'2.0.0',files,{'dialogue-core'})
+
+    def test_unrelated_file_and_other_scheme_dependencies_do_not_fill_or_break_sdk_gate(self):
+        path='gg/grounds/dialogue-core/2.0.0/dialogue-core-2.0.0.jar'
+        files={'maven/'+path:{'sha256':'a'*64}}
+        good='Downloading '+PAGES+path+' to /cold/gradle_download1bin\n'
+        unrelated='Downloading file:/tmp/dependencies/annotations-13.0.jar to /cold/file.jar\nDownloading s3://cache/org/example/library.jar to /cold/other.jar\n'
+        self.assertEqual({'dialogue-core'},origins.verify_download_origins(good+unrelated,'2.0.0',files,{'dialogue-core'}))
+        with self.assertRaisesRegex(ValueError,'MISSING_COLD_DOWNLOAD_ORIGINS'):
+            origins.verify_download_origins(unrelated,'2.0.0',files,{'dialogue-core'})

@@ -46,13 +46,14 @@ def verify_logs(logs, modules, required):
 
 
 def verify_download_origins(text, version, files, required, receipts=None):
-    """Require Gradle --info's real download records, never application success markers."""
+    """Validate the verifier-owned resolver-stage log against fixed Pages origins."""
     from dialogue_anonymous import PAGES, validate_url
     required = set(required)
     found = set()
-    for url in re.findall(r'^Downloading (https?://\S+) to .+$', text, re.M):
+    for url in re.findall(r'^Downloading (\S+) to .+$', text, re.M):
         uri = urlparse(url)
-        if '/gg/grounds/' not in unquote(uri.path) and 'dialogue-' not in unquote(uri.path):
+        path = unquote(uri.path).lower()
+        if '/gg/grounds/' not in path and 'dialogue-' not in path:
             continue
         validate_url(url)
         relative = url.removeprefix(PAGES)

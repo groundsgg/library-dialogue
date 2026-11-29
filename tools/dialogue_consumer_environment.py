@@ -1,4 +1,5 @@
 """Independent SDK consumer inputs and child-only anonymous toolchain homes."""
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -69,6 +70,37 @@ def validate_fixture(folder):
                                 'rootProject.name = "dialogue-minestom-consumer"',
                                 'rootProject.name = "standalone-dialogue-demo"'):
         raise ValueError('CONSUMER_REPOSITORY_POLICY')
+
+
+RESOLVER_TASK = 'verifyDialogueResolverInputs'
+RESOLVER_INSTRUMENTATION = """
+
+// Verifier-owned resolution boundary: no compilation, tests or application tasks.
+tasks.register("verifyDialogueResolverInputs") {
+    doLast {
+        listOf("compileClasspath", "runtimeClasspath", "testCompileClasspath", "testRuntimeClasspath")
+            .forEach { name -> configurations.getByName(name).resolve() }
+    }
+}
+"""
+
+
+def prepare_resolver_stage(folder):
+    """Instrument only the copied, validated SDK fixture, retaining exact input identity."""
+    folder = Path(folder)
+    build = folder/'build.gradle.kts'
+    original = build.read_bytes()
+    if RESOLVER_TASK.encode() in original:
+        raise ValueError('RESOLVER_TASK_ALREADY_PRESENT')
+    validate_fixture(folder)
+    instrumentation = RESOLVER_INSTRUMENTATION.encode('utf-8')
+    instrumented = original+instrumentation
+    build.write_bytes(instrumented)
+    return {'task': RESOLVER_TASK, 'originalBuildSha256': hashlib.sha256(original).hexdigest(),
+            'settingsSha256': hashlib.sha256((folder/'settings.gradle.kts').read_bytes()).hexdigest(),
+            'instrumentationSha256': hashlib.sha256(instrumentation).hexdigest(),
+            'instrumentedBuildSha256': hashlib.sha256(instrumented).hexdigest(),
+            'configurations': ['compileClasspath', 'runtimeClasspath', 'testCompileClasspath', 'testRuntimeClasspath']}
 
 
 def run_logged(command, log_path, **kwargs):
