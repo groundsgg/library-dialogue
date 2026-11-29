@@ -104,7 +104,8 @@ def class_metadata(data):
         else: raise ValueError('CLASSFILE_CONSTANT_INVALID')
         index += 1
     flags = u2()
-    pos += 4
+    this_class = u2()
+    u2()
     interface_count = u2()
     pos += 2 * interface_count
     members, table = {}, {}
@@ -123,7 +124,20 @@ def class_metadata(data):
                 u2()
                 size = struct.unpack_from('>I', data, pos)[0]
                 pos += 4 + size
+    inner_access = None
+    for _ in range(u2()):
+        attribute = cp[u2()]
+        size = struct.unpack_from('>I', data, pos)[0]; pos += 4
+        end = pos + size
+        if attribute == 'InnerClasses':
+            for _ in range(u2()):
+                inner = u2(); u2(); u2(); access = u2()
+                if inner == this_class:
+                    if inner_access is not None: raise ValueError('DUPLICATE_INNER_CLASS_IDENTITY')
+                    inner_access = access
+        pos = end
     result = ClassMetadata(flags=flags, members=members)
+    result.inner_access = inner_access
     result.member_table = table
     return result
 

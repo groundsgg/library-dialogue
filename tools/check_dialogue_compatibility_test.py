@@ -357,11 +357,13 @@ class AcceptedArchiveTests(unittest.TestCase):
         }
         for name, body in bodies.items():
             folder = cls.root / name; folder.mkdir()
-            source = folder / 'Api.java'; source.write_text('package sample; ' + body)
-            subprocess.run([tool.jdk('javac'), '-d', str(folder), str(source)], check=True, capture_output=True)
+            source = folder / 'Api.java'; body = body.replace('{', '{ public static class PublicNested {} protected static class ProtectedNested {} private static class PrivateNested {} ', 1)
+            source.write_text('package sample; ' + body)
+            second = folder / 'Second.java'; second.write_text('package sample; public class Second { public void other() {} }')
+            subprocess.run([tool.jdk('javac'), '-d', str(folder), str(source), str(second)], check=True, capture_output=True)
             jar = folder / 'api.jar'
             with zipfile.ZipFile(jar, 'w') as out:
-                out.write(folder / 'sample/Api.class', 'sample/Api.class')
+                for compiled in (folder/'sample').glob('*.class'): out.write(compiled, compiled.relative_to(folder))
                 for schema in json.loads((tool.ROOT / 'compatibility/baseline.json').read_text())['schemas']:
                     with zipfile.ZipFile(tool.artifact(tool.ROOT / '.evidence/maven/gg/grounds/dialogue-json/0.1.0-SNAPSHOT', 'dialogue-json', '0.1.0-SNAPSHOT', 'jar')) as actual:
                         out.writestr(schema, actual.read(schema))
@@ -400,19 +402,19 @@ class AcceptedArchiveTests(unittest.TestCase):
         consumers = {}
         for language in ('java', 'kotlin', 'native'):
             project = 'consumers/' + language
-            names = [project + '/build.gradle.kts', project + '/settings.gradle.kts', project + '/src/main/Consumer.java']
+            names = sorted(project + '/' + name for name in tool.RELEASE_CONSUMER_INPUTS[language])
             for name in names: write(name, b'synthetic review source')
-            if language == 'native':
-                write(project + '/frozen.gradle', b'synthetic review runner'); names.append(project + '/frozen.gradle')
+
             write('classes/' + language + '/sample/Api.class', classes)
             consumers[language] = {'project': project, 'classes': 'classes/' + language,
                                   'classHashes': {'sample/Api.class': hashlib.sha256(classes).hexdigest()},
-                                  'sourceFiles': names, 'requiredModules': ['dialogue-core'],
+                                  'sourceFiles': names, 'requiredModules': sorted(tool.RELEASE_CONSUMER_ORIGINS[language]),
                                   'task': 'runFrozenNativeCompatibility' if language == 'native' else 'runBinaryCompatibility'}
         import io
         jar = io.BytesIO()
         with zipfile.ZipFile(jar, 'w') as out: out.writestr('sample/Api.class', classes)
-        write('siblings/probe.jar', jar.getvalue()); write('siblings/project/Probe.java', b'synthetic review probe')
+        write('siblings/probe.jar', jar.getvalue())
+        for name in tool.RELEASE_SIBLING_INPUTS: write('siblings/project/' + name, b'synthetic review probe')
         anchor = {'schemaVersion': 1, 'role': 'release-api-sibling-reference', 'targetMajor': 2,
                   'source': dict(source, gitArchivePrefix='library-dialogue/', gitArchiveTarSha256=source['archiveSha256'],
                                  gzipArchiveSha256='4'*64, buildInputs={}, canonicalGitBuildInputs={}),
@@ -420,14 +422,22 @@ class AcceptedArchiveTests(unittest.TestCase):
                                   'sha256': modules[m]['publications']['jar']['sha256'],
                                   'pomSha256': modules[m]['publications']['pom']['sha256']}
                               for m in ('dialogue-core', 'dialogue-presentation', 'dialogue-minestom')},
-                  'probeSources': {'siblings/project/Probe.java': hashlib.sha256(b'synthetic review probe').hexdigest()},
+                  'probeSources': {'siblings/project/' + name: hashlib.sha256(b'synthetic review probe').hexdigest() for name in tool.RELEASE_SIBLING_INPUTS},
                   'probeClasses': {'sample/Api.class': hashlib.sha256(classes).hexdigest()},
                   'probeJarSha256': hashlib.sha256(jar.getvalue()).hexdigest()}
         write('siblings/anchor.json', anchor)
         write('evidence/pass.log', b'synthetic review receipt; not final source qualification')
+        runs = {}
+        for name in tool.SIBLING_COMBINATIONS:
+            report = 'evidence/sibling-origins/' + name + '.tsv'; write(report, b'synthetic review origins')
+            runs[name] = {'origins': {'file': report, 'sha256': hashlib.sha256(b'synthetic review origins').hexdigest()}}
+        write('evidence/siblings.json', {'runs': runs})
         write('qualification.json', {'format': 1, 'role': 'isolated-final-source-qualification-not-downloaded-release',
-              'sourceCommit': source['commit'], 'version': '2.0.0', 'checks': {k: {'file': 'evidence/pass.log',
+              'sourceCommit': source['commit'], 'version': '2.0.0', 'artifacts': {'modules': {m:entry['publications'] for m,entry in modules.items()}, 'cli': {'file':'dialogue-cli-2.0.0.zip','sha256':'9'*64}}, 'checks': {k: {'file': 'evidence/pass.log',
               'sha256': hashlib.sha256(b'synthetic review receipt; not final source qualification').hexdigest()} for k in tool.RELEASE_CHECKS}})
+        receipt = json.loads((archive/'qualification.json').read_text())
+        receipt['checks']['siblings'] = {'file': 'evidence/siblings.json', 'sha256': hashlib.sha256((archive/'evidence/siblings.json').read_bytes()).hexdigest()}
+        write('qualification.json', receipt)
         manifest = {'format': 1, 'role': tool.RELEASE_ROLE, 'origin': 'isolated-final-source-qualification-not-downloaded-release', 'targetMajor': 2, 'version': '2.0.0',
                     'policy': major.CANDIDATE_POLICY, 'source': source, 'tools': {'java': 25, 'kotlin': '2.4.0', 'gradle': '9.5.1'},
                     'reference': {'manifestSha256': major.REFERENCE_SHA256,
@@ -519,6 +529,8 @@ class AcceptedArchiveTests(unittest.TestCase):
                     var path=java.nio.file.Path.of(sample.Api.class.getProtectionDomain().getCodeSource().getLocation().toURI());
                     var sha=java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(java.nio.file.Files.readAllBytes(path)));
                     System.out.println("CONSUMER_JAR dialogue-core sha256="+sha);
+                    System.out.println("CONSUMER_JAR dialogue-json sha256="+sha);
+                    System.out.println("CONSUMER_JAR dialogue-presentation sha256="+sha);
                   }
                 }""")
             classes = root / 'compiled'
@@ -557,6 +569,143 @@ class AcceptedArchiveTests(unittest.TestCase):
             with self.assertRaises(subprocess.CalledProcessError) as failure:
                 tool.run_release_consumers(reference, repo, '2.0.0', languages=('java',))
             self.assertIn('NoSuchMethodError', failure.exception.stdout + failure.exception.stderr)
+
+    def rehash(self, archive, manifest):
+        manifest['files'] = {p.relative_to(archive).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in archive.rglob('*') if p.is_file() and p.name != 'manifest.json'}
+
+    def test_review_missing_application_and_native_origin_policy_are_independently_rejected(self):
+        import check_dialogue_compatibility as tool
+        for case in ('source', 'origin'):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
+                archive, repo, manifest = self.fixture(Path(directory))
+                if case == 'source':
+                    project = manifest['consumers']['java']['project']
+                    application = next(name for name in manifest['consumers']['java']['sourceFiles'] if '/src/' in name)
+                    (archive/application).unlink(); manifest['consumers']['java']['sourceFiles'].remove(application)
+                    code = 'CONSUMER_REQUIRED_INPUT'
+                else:
+                    manifest['consumers']['native']['requiredModules'] = ['dialogue-core']; code = 'CONSUMER_ORIGIN_POLICY'
+                self.rehash(archive, manifest)
+                with self.trusted(archive, manifest), self.assertRaisesRegex(ValueError, code): tool.load_release_reference(archive)
+
+    def test_review_reserved_inventory_and_complete_sibling_project_are_closed(self):
+        import check_dialogue_compatibility as tool
+        for case in ('seventh', 'script'):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
+                archive, repo, manifest = self.fixture(Path(directory))
+                if case == 'seventh':
+                    (archive/'jvm/seventh.json').write_bytes((archive/'jvm/dialogue-core.json').read_bytes()); code = 'RESERVED_FILES'
+                else:
+                    build = archive/'siblings/project/build.gradle.kts'; build.write_text('plugins { java }')
+                    anchor = json.loads((archive/'siblings/anchor.json').read_text())
+                    anchor['probeSources'].pop('siblings/project/build.gradle.kts', None)
+                    (archive/'siblings/anchor.json').write_text(json.dumps(anchor)); code = 'SIBLING_PROJECT_INVENTORY'
+                self.rehash(archive, manifest)
+                with self.trusted(archive, manifest), self.assertRaisesRegex(ValueError, code): tool.load_release_reference(archive)
+
+    def test_review_whole_public_owner_truncation_is_rejected(self):
+        import check_dialogue_compatibility as tool
+        value = json.loads(json.dumps(tool.release_inventory(self.jars['before'], 'dialogue-core')))
+        self.assertIn('sample.Second', value['classes'])
+        del value['raw']['sample.Second']; del value['api']['sample.Second']
+        value['members'] = [row for row in value['members'] if row['owner'] != 'sample.Second']
+        with self.assertRaisesRegex(ValueError, 'OWNER_COVERAGE'): tool.release_surface(value, 'dialogue-core')
+
+    def test_review_nested_visibility_keeps_the_existing_public_surface(self):
+        import check_dialogue_compatibility as tool
+        value = tool.release_inventory(self.jars['before'], 'dialogue-core')
+        surface = tool.release_surface(json.loads(json.dumps(value)), 'dialogue-core')
+        self.assertIn('sample.Api$PublicNested', surface)
+        self.assertIn('sample.Api$ProtectedNested', surface)
+        self.assertNotIn('sample.Api$PrivateNested', surface)
+
+    def test_review_qualified_cohort_accepts_exact_publications_and_cli(self):
+        import check_dialogue_compatibility as tool
+        with tempfile.TemporaryDirectory() as directory:
+            source, repo, cli, commit, receipt = self.capture_fixture(Path(directory))
+            expected = json.loads(receipt.read_text())['artifacts']
+            actual, contents = tool.snapshot_qualified_cohort(repo, cli, '2.0.0', expected)
+            self.assertEqual(expected, actual); self.assertEqual(31, len(contents))
+            with patch.object(tool, 'ROOT', source): self.assertTrue(tool.immutable_capture_source(commit))
+
+    def test_review_contract_java_major_must_match_java25_manifest(self):
+        import check_dialogue_compatibility as tool
+        with tempfile.TemporaryDirectory() as directory:
+            archive, repo, manifest = self.fixture(Path(directory))
+            path = archive/'supported-source.json'; value=json.loads(path.read_text()); value['provenance']['javaVersion']='21.0.7'
+            path.write_text(json.dumps(value)); self.rehash(archive, manifest)
+            with self.trusted(archive, manifest), self.assertRaisesRegex(ValueError, 'JDK_PROVENANCE'): tool.load_release_reference(archive)
+
+    def capture_fixture(self, folder):
+        import check_dialogue_compatibility as tool
+        archive, repo, manifest = self.fixture(folder)
+        source = folder/'source'; source.mkdir()
+        (source/'.gitignore').write_text('build/\n')
+        (source/'marker').write_text('committed source')
+        for command in (['git','init','-q'],['git','add','.'],['git','-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','test: synthetic source']):
+            subprocess.run(command,cwd=source,check=True,capture_output=True)
+        commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=source,text=True).strip()
+        cli=source/'dialogue-cli/build/distributions/dialogue-cli-2.0.0.zip';cli.parent.mkdir(parents=True)
+        with zipfile.ZipFile(cli,'w') as out:out.writestr('version.txt','synthetic 2.0.0 review CLI')
+        for module,entry in manifest['modules'].items():
+            binary=repo/'gg/grounds'/module/'2.0.0'/(module+'-2.0.0.jar')
+            for publication in entry['publications'].values():
+                if publication['file']!=binary.name:shutil.copyfile(binary,binary.parent/publication['file'])
+        receipt=json.loads((archive/'qualification.json').read_text());receipt['sourceCommit']=commit
+        for record in receipt['checks'].values():
+            record['file']='evidence/pass.log'; record['sha256']=hashlib.sha256((archive/'evidence/pass.log').read_bytes()).hexdigest()
+        receipt['artifacts']={'modules':{m:entry['publications'] for m,entry in manifest['modules'].items()},
+                              'cli':{'file':cli.name,'sha256':hashlib.sha256(cli.read_bytes()).hexdigest()}}
+        q=archive/'qualification.json';q.write_text(json.dumps(receipt))
+        return source,repo,cli,commit,q
+
+    def test_review_qualified_sources_jar_or_cli_replacement_fails_before_work(self):
+        import check_dialogue_compatibility as tool
+        for case in ('sources','cli'):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
+                root=Path(directory);source,repo,cli,commit,receipt=self.capture_fixture(root)
+                target=cli if case=='cli' else repo/'gg/grounds/dialogue-core/2.0.0/dialogue-core-2.0.0-sources.jar'
+                with zipfile.ZipFile(target,'a') as out:out.writestr('changed-after-qualification','mutant')
+                real_run=tool.subprocess.run
+                def guard(command,*args,**kwargs):
+                    if command[0]=='git':return real_run(command,*args,**kwargs)
+                    raise AssertionError('collection child ran')
+                with patch.object(tool,'ROOT',source), patch.object(tool.subprocess,'run',side_effect=guard):
+                    with self.assertRaisesRegex(ValueError,'QUALIFICATION_COHORT_MISMATCH'):
+                        tool.capture_release_reference(commit,root/'output',repo,'2.0.0',receipt)
+
+    def test_review_untracked_checker_source_stops_before_child(self):
+        import check_dialogue_compatibility as tool
+        for ignored in (False, True):
+            with self.subTest(ignored=ignored), tempfile.TemporaryDirectory() as directory:
+                root=Path(directory);source,repo,cli,commit,receipt=self.capture_fixture(root)
+                injected=source/'tools/src/main/kotlin/Injected.kt';injected.parent.mkdir(parents=True);injected.write_text('fun injected() = 1')
+                if ignored: (source/'.git/info/exclude').write_text('tools/src/\n')
+                real_run=tool.subprocess.run
+                def guard(command,*args,**kwargs):
+                    if command[0]=='git':return real_run(command,*args,**kwargs)
+                    raise AssertionError('untracked checker child ran')
+                with patch.object(tool,'ROOT',source),patch.object(tool.subprocess,'run',side_effect=guard):
+                    with self.assertRaisesRegex(ValueError,'SOURCE_NOT_IMMUTABLE'):
+                        tool.capture_release_reference(commit,root/'output',repo,'2.0.0',receipt)
+
+    def test_review_archived_origin_reports_survive_matrix_directory_deletion(self):
+        import check_dialogue_compatibility as tool
+        self.assertTrue(hasattr(tool,'archive_sibling_origins'),'durable sibling origin archiving is missing')
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);work=root/'matrix';work.mkdir();stage=root/'archive';stage.mkdir()
+            runs={}
+            for name in ('old-only','old-presentation-new-core','old-minestom-new-presentation-core'):
+                path=work/(name+'-origins.tsv');path.write_text(name+'\tactual class origin\n');runs[name]={'origins':str(path)}
+            receipt={'runs':runs};tool.archive_sibling_origins(work,stage,receipt)
+            shutil.rmtree(work)
+            contents={p.relative_to(stage).as_posix():p.read_bytes() for p in stage.rglob('*') if p.is_file()}
+            tool.validate_sibling_origins(receipt,contents)
+            for run in receipt['runs'].values():
+                self.assertFalse(Path(run['origins']['file']).is_absolute())
+                self.assertEqual(run['origins']['sha256'],hashlib.sha256(contents[run['origins']['file']]).hexdigest())
+            contents[next(iter(contents))]=b'truncated'
+            with self.assertRaisesRegex(ValueError,'SIBLING_ORIGIN'):tool.validate_sibling_origins(receipt,contents)
 
 
 class AcceptedRuntimeDispatchTests(unittest.TestCase):

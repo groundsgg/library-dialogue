@@ -208,7 +208,18 @@ class MajorCandidateTests(unittest.TestCase):
     def test_current_six_jars_empty_manifest_and_kotlin_defaults(self):
         tool = self.tool()
         repository = ROOT / '.evidence/maven'
-        tool.check(repository, '0.1.0-SNAPSHOT', ROOT / 'compatibility')
+        import check_dialogue_compatibility as release
+        from unittest.mock import patch
+        original_snapshot = tool.snapshot
+        def qualified_snapshot(jar, module='dialogue-core', exclusions=frozenset()):
+            value = original_snapshot(jar, module, exclusions)
+            # Reuse the one actual classfile read for accepted visibility coverage too.
+            with patch.object(tool, 'snapshot', return_value=value):
+                archived = release.release_inventory(jar, module)
+            release.release_surface(json.loads(json.dumps(archived)), module)
+            return value
+        with patch.object(tool, 'snapshot', side_effect=qualified_snapshot):
+            tool.check(repository, '0.1.0-SNAPSHOT', ROOT / 'compatibility')
         core = tool.snapshot(tool.artifact(repository / 'gg/grounds/dialogue-core/0.1.0-SNAPSHOT', 'dialogue-core', '0.1.0-SNAPSHOT', 'jar'))
         surface = '\n'.join(core['api'].values())
         self.assertIn('$default(', surface)

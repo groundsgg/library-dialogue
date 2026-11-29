@@ -247,7 +247,7 @@ def verify(repository, version, work, anchor_repository=None, probe_jar=None, ba
     return _verify(repository, version, work, anchor_repository, probe_jar)
 
 
-def _verify(repository, version, work, anchor_repository=None, probe_jar=None, reference=None, private=None):
+def _verify(repository, version, work, anchor_repository=None, probe_jar=None, reference=None, private=None, anchor_storage=None):
     manifest = major.load(private / reference.manifest['siblings']['anchor']) if reference else major.load(MANIFEST)
     archive_prefix(manifest)
     if work.is_symlink() or (work.exists() and not work.is_dir()):
@@ -265,6 +265,17 @@ def _verify(repository, version, work, anchor_repository=None, probe_jar=None, r
     else:
         active_runtime = verify_pins(manifest)
     old = select_anchor(anchor_repository.resolve(), manifest) if anchor_repository else reproduce_anchor(work, manifest, logs, '2.0.0' if reference else None)
+    if reference:
+        frozen = anchor_storage or private / '.accepted-anchor'; frozen.mkdir()
+        pinned = {}
+        for module, path in old.items():
+            payload = path.read_bytes()
+            expected = manifest['modules'][module]['sha256']
+            if hashlib.sha256(payload).hexdigest() != expected: raise ValueError('SIBLING_ANCHOR_DIGEST_MISMATCH module=' + module)
+            target = frozen / (module + '.jar'); target.write_bytes(payload)
+            if sha(target) != expected: raise ValueError('SIBLING_ANCHOR_DIGEST_MISMATCH module=' + module)
+            pinned[module] = target
+        old = pinned
     new = {module: artifact(repository / 'gg/grounds' / module / version, module, version, 'jar').resolve()
            for module in MODULES}
     for owner in HELPERS:
