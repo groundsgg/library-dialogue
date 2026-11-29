@@ -304,14 +304,17 @@ def immutable_capture_source(commit):
         if '/src/' in name:
             projects.add(PurePosixPath(name.split('/src/', 1)[0]).parts)
     projects.update(project + ('buildSrc',) for project in list(projects))
+    source_roots = {project + ('src',) for project in projects}
     ignored = subprocess.check_output(['git', 'ls-files', '--others', '--ignored', '--exclude-standard', '-z'], cwd=ROOT)
     for name in filter(None, ignored.decode().split('\0')):
         parts = PurePosixPath(name).parts
+        # Source/resource trees win over every cache/output-name exception.
+        if any(parts[:len(root)] == root for root in source_roots): return False
         # The deepest project wins, so a participating project inside an output
         # namespace cannot hide an alternate script behind its ancestor's cache.
         project = max((root for root in projects if parts[:len(root)] == root), key=len)
         relative = parts[len(project):]
-        if '__pycache__' in relative[:-1]: continue
+        if '__pycache__' in relative[:-1] and PurePosixPath(name).suffix == '.pyc': continue
         if len(relative) > 1 and relative[0] in ('build', '.gradle', '.kotlin'): continue
         if not project and len(relative) > 1 and relative[0] in ('.evidence', '.superpowers', '.idea'): continue
         return False

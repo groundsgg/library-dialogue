@@ -688,7 +688,15 @@ class AcceptedArchiveTests(unittest.TestCase):
                  ('build.gradle', True), ('settings.gradle', True),
                  ('buildSrc/build.gradle', True), ('buildSrc/settings.gradle', True),
                  ('buildSrc/libs/injected.jar', True),
-                 ('tools/configuration.local', True)]
+                 ('tools/configuration.local', True),
+                 ('tools/src/main/kotlin/__pycache__/Extra.kt', True),
+                 ('tools/src/main/java/__pycache__/Extra.java', True),
+                 ('tools/src/main/resources/__pycache__/manifest.json', True),
+                 ('tools/src/main/resources/__pycache__/cache.pyc', True),
+                 ('buildSrc/src/main/kotlin/__pycache__/Plugin.kt', True),
+                 ('buildSrc/src/main/groovy/__pycache__/Plugin.groovy', True),
+                 ('buildSrc/src/main/resources/__pycache__/services.txt', True),
+                 ('tools/__pycache__/build.gradle', True)]
         for name, ignored in cases:
             with self.subTest(name=name,ignored=ignored), tempfile.TemporaryDirectory() as directory:
                 root=Path(directory);source,repo,cli,commit,receipt=self.capture_fixture(root)
@@ -716,11 +724,14 @@ class AcceptedArchiveTests(unittest.TestCase):
                 output=source/name;output.parent.mkdir(parents=True,exist_ok=True);output.write_bytes(b'generated output')
             with patch.object(tool,'ROOT',source):
                 self.assertTrue(tool.immutable_capture_source(commit))
-                override=source/'tools/build.gradle';override.write_text('uncommitted Groovy override')
-                with (source/'.git/info/exclude').open('a') as exclude:exclude.write('tools/build.gradle\n')
-                self.assertFalse(tool.immutable_capture_source(commit))
-                override.unlink()
-                self.assertTrue(tool.immutable_capture_source(commit))
+                for name in ('tools/build.gradle', 'tools/src/main/kotlin/__pycache__/Late.kt',
+                             'buildSrc/src/main/resources/__pycache__/late.properties'):
+                    with self.subTest(late=name):
+                        override=source/name;override.parent.mkdir(parents=True,exist_ok=True);override.write_text('uncommitted late input')
+                        with (source/'.git/info/exclude').open('a') as exclude:exclude.write(name+'\n')
+                        self.assertFalse(tool.immutable_capture_source(commit))
+                        override.unlink()
+                        self.assertTrue(tool.immutable_capture_source(commit))
 
     def test_review_archived_origin_reports_survive_matrix_directory_deletion(self):
         import check_dialogue_compatibility as tool
