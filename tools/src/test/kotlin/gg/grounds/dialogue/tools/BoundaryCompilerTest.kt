@@ -4,6 +4,8 @@ import java.io.ByteArrayOutputStream
 import java.io.PrintStream
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.jar.JarEntry
+import java.util.jar.JarOutputStream
 import javax.tools.ToolProvider
 import org.jetbrains.kotlin.cli.jvm.K2JVMCompiler
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -72,6 +74,24 @@ internal object CompilerFixtures {
                     file.toString(),
                 )
         return Compiled(classes, output.toString(), if (result == 0) "OK" else "ERROR")
+    }
+
+    fun jar(compiled: Compiled): Path {
+        assertEquals("OK", compiled.result, compiled.diagnostics)
+        val target = compiled.directory.parent.resolve("fixture.jar")
+        JarOutputStream(Files.newOutputStream(target)).use { output ->
+            Files.walk(compiled.directory).use { paths ->
+                paths.filter(Files::isRegularFile).sorted().forEach { file ->
+                    val entry =
+                        JarEntry(compiled.directory.relativize(file).toString().replace('\\', '/'))
+                    entry.time = 0
+                    output.putNextEntry(entry)
+                    Files.copy(file, output)
+                    output.closeEntry()
+                }
+            }
+        }
+        return target
     }
 
     fun run(compiled: Compiled, main: String, jars: List<Path> = listOf(core)): String {
@@ -235,5 +255,136 @@ class BoundaryCompilerTest {
             CompilerFixtures.run(result, "ExternalJava")
                 .contains("JAVA_IMPLEMENTATION_BYTECODE_REMAINS_AVAILABLE")
         )
+    }
+
+    @Test
+    fun retainedKotlinSourceFormsAndJavaExtensionCallsCompileFromActualJars() {
+        val source =
+            """
+            @file:JvmName("ApiExtensions")
+            package gg.grounds.dialogue.fixture
+            class Api(val label: String = "ok") { fun value(text: String = "default"): String = label + text }
+            fun Api.describe(prefix: String): String = prefix + label
+            """
+                .trimIndent()
+        for (api in listOf(source, source + "\nclass Extra")) {
+            val jar = CompilerFixtures.jar(CompilerFixtures.kotlin(api, "Api"))
+            val kotlin =
+                CompilerFixtures.kotlin(
+                    """
+                    import gg.grounds.dialogue.fixture.*
+                    fun main() {
+                        val api = Api(label = "ok")
+                        check(api.label == "ok")
+                        check(api.value() == "okdefault")
+                        check(api.value(text = "named") == "oknamed")
+                        val reference: (Api, String) -> String = Api::value
+                        check(reference(api, "ref") == "okref")
+                        check(api.describe(prefix = "ext") == "extok")
+                        println("SOURCE_CONSUMER_OK")
+                    }
+                    """
+                        .trimIndent(),
+                    jars = listOf(jar),
+                )
+            assertEquals("OK", kotlin.result, kotlin.diagnostics)
+            assertTrue(
+                CompilerFixtures.run(kotlin, "ExternalKt", listOf(jar))
+                    .contains("SOURCE_CONSUMER_OK")
+            )
+            val java =
+                CompilerFixtures.java(
+                    """
+                    import gg.grounds.dialogue.fixture.*;
+                    public class ExternalJava {
+                        public static void main(String[] args) {
+                            if (!ApiExtensions.describe(new Api(), "ext").equals("extok")) throw new AssertionError();
+                            System.out.println("JAVA_EXTENSION_OK");
+                        }
+                    }
+                    """
+                        .trimIndent(),
+                    jars = listOf(jar),
+                )
+            assertEquals("OK", java.result, java.diagnostics)
+            assertTrue(
+                CompilerFixtures.run(java, "ExternalJava", listOf(jar))
+                    .contains("JAVA_EXTENSION_OK")
+            )
+        }
+    }
+
+    @Test
+    fun realCompilerRejectsMetadataChangesAndNewAmbiguousOverloads() {
+        data class Case(val old: String, val changed: String, val client: String)
+        val cases =
+            listOf(
+                Case(
+                    "@get:JvmName(\"stable\") val old: String get() = \"ok\"",
+                    "@get:JvmName(\"stable\") val renamed: String get() = \"ok\"",
+                    "val value: String = old",
+                ),
+                Case(
+                    "fun value(text: String = \"ok\"): String = text",
+                    "fun value(renamed: String = \"ok\"): String = renamed",
+                    "val value: String = value(text = \"named\")",
+                ),
+                Case(
+                    "fun value(text: String = \"ok\"): String = text",
+                    "fun value(text: String): String = text",
+                    "val value: String = value()",
+                ),
+                Case(
+                    "fun value(): String = \"ok\"",
+                    "fun value(): String? = null",
+                    "val value: String = value()",
+                ),
+                Case(
+                    "@JvmName(\"stable\") fun old(text: String): String = text",
+                    "@JvmName(\"stable\") fun renamed(text: String): String = text",
+                    "val reference: (String) -> String = ::old",
+                ),
+                Case(
+                    "fun pick(text: String?): String = \"old\"",
+                    "fun pick(text: String?): String = \"old\"; fun pick(text: Int?): String = \"new\"",
+                    "val value = pick(null)",
+                ),
+                Case(
+                    "fun pick(text: String?): String = \"old\"",
+                    "fun pick(text: String?): String = \"old\"; fun pick(text: Int?): String = \"new\"",
+                    "val reference = ::pick",
+                ),
+                Case(
+                    "fun interface Api { fun value(): String }",
+                    "interface Api { fun value(): String }",
+                    "val value = Api { \"ok\" }",
+                ),
+                Case(
+                    "operator fun String.invoke(): String = this",
+                    "fun String.invoke(): String = this",
+                    "val value = \"ok\"()",
+                ),
+                Case(
+                    "infix fun String.join(other: String): String = this + other",
+                    "fun String.join(other: String): String = this + other",
+                    "val value = \"a\" join \"b\"",
+                ),
+            )
+        cases.forEachIndexed { index, case ->
+            fun jar(api: String) =
+                CompilerFixtures.jar(
+                    CompilerFixtures.kotlin("package gg.grounds.dialogue.fixture\n" + api, "Api")
+                )
+            val client = "import gg.grounds.dialogue.fixture.*\n" + case.client
+            val old = CompilerFixtures.kotlin(client, jars = listOf(jar(case.old)))
+            assertEquals("OK", old.result, "case=$index " + old.diagnostics)
+            val changed = CompilerFixtures.kotlin(client, jars = listOf(jar(case.changed)))
+            assertNotEquals("OK", changed.result, "case=$index " + changed.diagnostics)
+            if (index in 5..6)
+                assertTrue(
+                    changed.diagnostics.contains("OVERLOAD_RESOLUTION_AMBIGUITY"),
+                    changed.diagnostics,
+                )
+        }
     }
 }

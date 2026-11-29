@@ -60,6 +60,8 @@ object SupportedSignatureChecker {
         try {
             val artifacts = linkedMapOf<String, Path>()
             var audit: Path? = null
+            var captureContract: Path? = null
+            var compareContract: Path? = null
             val kotlinOutputs = linkedMapOf<String, MutableList<Path>>()
             val javaOutputs = linkedMapOf<String, MutableList<Path>>()
             require(args.size % 3 == 0) { "Arguments require option, module and path triples" }
@@ -68,6 +70,15 @@ object SupportedSignatureChecker {
                     "--audit" -> {
                         require(module == "all" && audit == null)
                         audit = Path.of(path)
+                    }
+                    "--capture-contract",
+                    "--compare-contract" -> {
+                        require(module == "all") { "Contract option requires module all" }
+                        require(captureContract == null && compareContract == null) {
+                            "Contract options are mutually exclusive and cannot be repeated"
+                        }
+                        if (option == "--capture-contract") captureContract = Path.of(path)
+                        else compareContract = Path.of(path)
                     }
                     "--artifact" ->
                         require(artifacts.put(module, Path.of(path)) == null) {
@@ -81,6 +92,14 @@ object SupportedSignatureChecker {
                 }
             }
             require(artifacts.isNotEmpty()) { "No artifact paths supplied" }
+            val contractPath = captureContract ?: compareContract
+            require(
+                contractPath == null ||
+                    audit?.toAbsolutePath()?.normalize() !=
+                        contractPath.toAbsolutePath().normalize()
+            ) {
+                "Audit and contract paths must differ"
+            }
             val index =
                 Index(
                     artifacts.map { (module, jar) ->
@@ -100,6 +119,21 @@ object SupportedSignatureChecker {
             if (issues.isNotEmpty()) {
                 issues.forEach(System.err::println)
                 kotlin.system.exitProcess(1)
+            }
+            if (contractPath != null) {
+                val contract = index.contract()
+                captureContract?.let {
+                    SupportedSourceContract.capture(contract, it)
+                    println("SUPPORTED_SOURCE_CONTRACT_CAPTURED path=" + it)
+                }
+                compareContract?.let {
+                    val changes = SupportedSourceContract.compare(contract, it)
+                    if (changes.isNotEmpty()) {
+                        changes.forEach(System.err::println)
+                        kotlin.system.exitProcess(1)
+                    }
+                    println("SUPPORTED_SOURCE_CONTRACT_OK path=" + it)
+                }
             }
             println(
                 "SUPPORTED_SIGNATURES_OK modules=" +
@@ -124,7 +158,7 @@ object SupportedSignatureChecker {
         val javaOutputs: List<Path>,
     )
 
-    private data class Key(
+    internal data class Key(
         val module: String,
         val owner: String,
         val kind: String,
@@ -135,7 +169,7 @@ object SupportedSignatureChecker {
             module + ":" + owner + ":" + kind + ":" + name + descriptor
     }
 
-    private data class Owner(
+    internal data class Owner(
         val artifact: Artifact,
         val model: ClassModel,
         val name: String,
@@ -155,7 +189,7 @@ object SupportedSignatureChecker {
                 }
     }
 
-    private data class Declaration(
+    internal data class Declaration(
         val key: Key,
         val supported: Boolean,
         val label: String,
@@ -165,12 +199,15 @@ object SupportedSignatureChecker {
         val visibility: Visibility? = null,
         val parameterNames: List<String> = emptyList(),
         val parameterNonNull: List<Boolean> = emptyList(),
+        val sourceOwner: String = key.owner,
     )
 
     private data class Alias(val owner: Owner, val declaration: KmTypeAlias, val name: String)
 
     @OptIn(kotlin.metadata.ExperimentalAnnotationsInMetadata::class)
     class Index(private val artifacts: List<Artifact>) {
+        private var checked = false
+        private var validated = false
         private val owners = linkedMapOf<String, Owner>()
         private val sourceNames = hashMapOf<String, String>()
         private val aliases = hashMapOf<String, Alias>()
@@ -309,6 +346,23 @@ object SupportedSignatureChecker {
             }
         }
 
+        internal fun contract(): Map<String, Any?> {
+            check(validated) { "CONTRACT_REQUIRES_SUCCESSFUL_CHECK" }
+            return SupportedSourceContract.create(
+                artifacts,
+                owners.values,
+                owners.keys.filter { supported(it) }.toSet(),
+                declarations,
+                aliases.values
+                    .filter { supported(it.owner.name) && accessible(it.declaration.visibility) }
+                    .map { it.name }
+                    .toSet(),
+                verifiedSources.filter { (key, declaration) ->
+                    key in verifiedInterop && key !in dispatchers && declaration.supported
+                },
+            )
+        }
+
         fun audit(): List<String> =
             declarations.values.map {
                 it.key.toString() +
@@ -330,6 +384,8 @@ object SupportedSignatureChecker {
                 }
 
         fun check(): List<String> {
+            check(!checked) { "INDEX_CHECK_ALREADY_RUN" }
+            checked = true
             validateMultifileAssociations()
             owners.values.forEach { validateReferences(it) }
             owners.values.forEach { source(it) }
@@ -421,6 +477,7 @@ object SupportedSignatureChecker {
                             }
                     }
                 }
+            validated = issues.isEmpty()
             return issues.toList()
         }
 
@@ -1113,6 +1170,7 @@ object SupportedSignatureChecker {
                         visibleProperty && visible(field.flags().flagsMask()),
                         value.name + " field",
                         visibility = value.visibility,
+                        sourceOwner = owner.name,
                     ),
                 )
             }

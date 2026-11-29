@@ -39,3 +39,51 @@ class BoundaryDocumentationTests(unittest.TestCase):
                                'MinestomConnectionScope SpawnOperation'}, 'dialogue-minestom')
         with self.assertRaisesRegex(ValueError, 'DOKKA_PUBLIC_OVERRIDE_MISSING'):
             self.check(pages | {prefix + 'asset/MinecraftFontMetrics.html': ''}, 'dialogue-minestom')
+
+
+class BoundaryContractDispatchTests(unittest.TestCase):
+    def test_explicit_contract_and_directory_baselines_reach_the_checker_and_default_stays_unchanged(self):
+        import json
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repository = root / 'repository'
+            version = '2.0.0'
+            for module in boundary.MODULES:
+                folder = repository / 'gg/grounds' / module / version
+                folder.mkdir(parents=True)
+                (folder / f'{module}-{version}.jar').write_bytes(b'route-only fixture')
+                with zipfile.ZipFile(folder / f'{module}-{version}-javadoc.jar', 'w') as archive:
+                    if module == 'dialogue-core':
+                        archive.writestr('gg/grounds/dialogue/core/InternalDialogueApi.html', 'public')
+                    if module == 'dialogue-minestom':
+                        for page, text in {
+                            'MinestomConnectionScope.html': 'public',
+                            'input/DialogueInputSource.html': 'public',
+                            'input/PrivateInteractionCatcher.html': 'public',
+                            'render/NpcDialogueSurface.html': 'MinestomConnectionScope',
+                            'MinestomDialogueHost.html': 'public',
+                            'asset/MinecraftFontMetrics.html': 'lineHeight',
+                        }.items():
+                            archive.writestr('gg/grounds/dialogue/minestom/' + page, text)
+            gradle = root / 'gradlew'
+            gradle.write_text('#!/usr/bin/env python3\nimport json,sys\nfrom pathlib import Path\n'
+                              'Path("arguments.json").write_text(json.dumps(sys.argv))\n')
+            gradle.chmod(0o755)
+            baseline = root / 'baseline'
+            baseline.mkdir()
+            contract = baseline / 'supported-source.json'
+            contract.write_text('{}')
+            with patch.object(boundary, 'ROOT', root):
+                for explicit in (None, contract, baseline):
+                    boundary.verify(repository, version, root / 'evidence', baseline=explicit)
+                    command = json.loads((root / 'arguments.json').read_text())
+                    arguments = command[-1].split('\x1f')
+                    if explicit is None:
+                        self.assertNotIn('--compare-contract', arguments)
+                    else:
+                        at = arguments.index('--compare-contract')
+                        self.assertEqual(['--compare-contract', 'all', str(contract)], arguments[at:at + 3])
+                    self.assertIn('--audit', arguments)
+                with self.assertRaisesRegex(ValueError, 'CONTRACT_BASELINE_MISSING'):
+                    boundary.verify(repository, version, root / 'evidence', baseline=root / 'missing.json')

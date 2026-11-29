@@ -50,7 +50,13 @@ def documentation(jar, module):
                 raise ValueError('DOKKA_SUPPORTED_PAGE_MISSING entry=' + name)
 
 
-def verify(repository, version, evidence):
+def verify(repository, version, evidence, baseline=None):
+    contract = None
+    if baseline is not None:
+        contract = baseline / 'supported-source.json' if baseline.is_dir() else baseline
+        if not contract.is_file() or contract.is_symlink():
+            raise ValueError('CONTRACT_BASELINE_MISSING path=' + str(contract))
+        contract = contract.resolve()
     evidence.mkdir(parents=True, exist_ok=True)
     args = []
     for module in MODULES:
@@ -63,7 +69,9 @@ def verify(repository, version, evidence):
             args += ['--java-output', module, str(java)]
         documentation(artifact(directory, module, version, 'jar', 'javadoc'), module)
     args += ['--audit', 'all', str(evidence.resolve() / 'source-signatures.tsv')]
-    command = [str(ROOT / 'gradlew'), '--no-parallel', '--max-workers=1',
+    if contract is not None:
+        args += ['--compare-contract', 'all', str(contract)]
+    command = [str(ROOT / 'gradlew'), '--no-daemon', '--no-parallel', '--max-workers=1',
                ':tools:checkSupportedSignatures', '-PboundaryArguments=' + '\x1f'.join(args)]
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
     log = evidence / 'supported-signatures.log'
@@ -78,9 +86,10 @@ def main():
     p.add_argument('--repository', type=Path, required=True)
     p.add_argument('--version', required=True)
     p.add_argument('--evidence', type=Path, required=True)
+    p.add_argument('--baseline', type=Path, help='Explicit supported-source contract JSON or directory containing supported-source.json')
     a = p.parse_args()
     try:
-        verify(a.repository.resolve(), a.version, a.evidence)
+        verify(a.repository.resolve(), a.version, a.evidence, a.baseline)
     except (ValueError, OSError, zipfile.BadZipFile) as error:
         print('DIALOGUE_BOUNDARY_FAILED: ' + str(error), file=sys.stderr)
         return 1
