@@ -27,9 +27,9 @@ def offline_release(version='2.0.0', source_time=1700000000):
         base = f'dialogue-cli-{version}'
         for name in ('bin/dialogue', 'bin/dialogue.bat', 'LICENSE', 'NOTICE',
                      'licenses/Apache-2.0.txt', 'licenses/DEPENDENCIES.txt'):
-            archive.writestr(base + '/' + name, 'OFFLINE SYNTHETIC')
+            archive.writestr(zipfile.ZipInfo(base + '/' + name, (2000, 1, 1, 0, 0, 0)), 'OFFLINE SYNTHETIC')
         for module in ('dialogue-core', 'dialogue-json', 'dialogue-cli'):
-            archive.writestr(f'{base}/lib/{module}-{version}.jar',
+            archive.writestr(zipfile.ZipInfo(f'{base}/lib/{module}-{version}.jar', (2000, 1, 1, 0, 0, 0)),
                              publications[f'gg/grounds/{module}/{version}/{module}-{version}.jar'])
     return pages.assemble_release(version, 'v' + version, 'a' * 40, source_time,
                                   publications, payload.getvalue())
@@ -388,8 +388,9 @@ class OfflineReleaseCollectionTest(unittest.TestCase):
             args = ['--version', '0.1.0-SNAPSHOT', '--tag', 'v0.1.0-SNAPSHOT',
                     '--source-commit', 'a' * 40, '--source-repository', str(root),
                     '--cli-zip', str(root / 'unused.zip'), '--cli-checksum', str(root / 'unused.sha256'),
-                    '--previous-site', str(root / 'prior'), '--output', str(root / 'output'),
-                    '--evidence', str(root / 'evidence.json')]
+                    '--output', str(root / 'output'),
+                    '--evidence', str(root / 'evidence.json'), '--initial-site',
+                    '--publisher', 'offline-fixture', '--run-id', '123', '--run-attempt', '1']
             result = subprocess.run([sys.executable, str(Path(pages.__file__)), *args],
                                     capture_output=True, text=True, timeout=10)
             self.assertEqual(1, result.returncode)
@@ -417,8 +418,10 @@ class OfflineReleaseCollectionTest(unittest.TestCase):
                           '2.0.0-foo1', '2.0.0-foo2', '2.0.0-2'],
                          sorted(versions, key=pages.version_key))
         for alias in ('2.0.0-final', '2.0.0-GA', '2.0.0-release'):
-            with self.subTest(alias=alias), self.assertRaisesRegex(ValueError, 'RELEASE_ORDER'):
-                pages.update_metadata({'2.0.0': offline_release(), alias: offline_release(alias)})
+            with self.subTest(alias=alias):
+                metadata = pages.update_metadata({'2.0.0': offline_release(), alias: offline_release(alias)})
+                index = ET.fromstring(metadata['maven/gg/grounds/dialogue-core/maven-metadata.xml'])
+                self.assertEqual({'2.0.0', alias}, {e.text for e in index.findall('./versioning/versions/version')})
 
     def test_remote_tag_is_rechecked_with_peeled_commit_without_configurable_destination(self):
         for remote in ('a' * 40 + '\trefs/tags/v2.0.0',
@@ -449,6 +452,290 @@ class OfflineReleaseCollectionTest(unittest.TestCase):
             self.assertNotIn('DIALOGUE_REMOTE_CONSUMERS_OK', result.stdout + result.stderr)
             self.assertNotIn('Traceback', result.stderr)
             self.assertIn('usage:', result.stdout + result.stderr)
+
+
+class ReviewedProductionBoundaryTest(unittest.TestCase):
+    """Offline committed Git fixtures, never SDK release/publication proof."""
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory(prefix='offline-pages-review-')
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        self.source = self.root / 'source'
+        self.source_commit = self.commit(self.source, {'OFFLINE-SOURCE.txt': b'OFFLINE synthetic source\n'})
+        self.previous = self.root / 'previous'
+        self.previous_commit = self.commit(self.previous, {
+            'CNAME': b'committed.invalid\n', 'docs/public-build.log': b'OFFLINE public transcript\n'})
+        self.release = offline_release()
+        self.release['sourceCommit'] = self.source_commit
+
+    def git(self, repository, *args):
+        return subprocess.check_output(['git', '-C', str(repository), *args], text=True).strip()
+
+    def commit(self, repository, files):
+        repository.mkdir(parents=True, exist_ok=True)
+        if not (repository / '.git').exists():
+            self.git(repository, 'init', '-q')
+        for name, payload in files.items():
+            path = repository / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(payload)
+        self.git(repository, 'add', '--all')
+        self.git(repository, '-c', 'user.name=Offline Fixture', '-c', 'user.email=offline@example.invalid',
+                 'commit', '-qm', 'test: offline synthetic committed site')
+        return self.git(repository, 'rev-parse', 'HEAD')
+
+    def arguments(self, output=None, evidence=None, initial=False, attempt='1'):
+        args = ['prepare_dialogue_pages.py', '--version', '2.0.0', '--tag', 'v2.0.0',
+                '--source-commit', self.source_commit, '--source-repository', str(self.source),
+                '--cli-zip', str(self.root / 'unused.zip'), '--cli-checksum', str(self.root / 'unused.sha256'),
+                '--output', str(output or self.root / 'out'), '--evidence', str(evidence or self.root / 'receipt.json'),
+                '--publisher', 'offline-fixture', '--run-id', '123', '--run-attempt', attempt]
+        if initial:
+            return args + ['--initial-site']
+        return args + ['--previous-site', str(self.previous), '--previous-commit', self.previous_commit]
+
+    def run_command(self, args):
+        import contextlib
+        output, error = io.StringIO(), io.StringIO()
+        with patch.object(pages, 'collect_release', return_value=self.release) as collect, \
+                patch.object(pages, 'verify_tag', return_value=1700000000), \
+                patch.object(sys, 'argv', args), contextlib.redirect_stdout(output), contextlib.redirect_stderr(error):
+            result = pages.main()
+        return result, output.getvalue(), error.getvalue(), collect.call_count
+
+    def test_production_reads_identified_committed_blobs_not_worktree_index_or_untracked(self):
+        (self.previous / 'CNAME').write_bytes(b'OFFLINE dirty CNAME\n')
+        (self.previous / 'docs/public-build.log').unlink()
+        (self.previous / 'staged.txt').write_bytes(b'OFFLINE staged, never committed\n')
+        self.git(self.previous, 'add', '--all')
+        (self.previous / 'untracked.txt').write_bytes(b'OFFLINE untracked\n')
+        (self.previous / '.env').write_bytes(b'OFFLINE untracked private input\n')
+        before = tree(self.previous)
+        result, output, error, _ = self.run_command(self.arguments())
+        self.assertEqual(0, result, error)
+        final = tree(self.root / 'out')
+        self.assertEqual(b'committed.invalid\n', final['CNAME'])
+        self.assertEqual(b'OFFLINE public transcript\n', final['docs/public-build.log'])
+        self.assertNotIn('staged.txt', final)
+        self.assertNotIn('untracked.txt', final)
+        self.assertNotIn('.env', final)
+        self.assertEqual(before, tree(self.previous))
+        receipt = json.loads((self.root / 'receipt.json').read_bytes())
+        self.assertEqual(self.previous_commit, receipt['previousSite']['commit'])
+        self.assertFalse(receipt['previousSite']['initial'])
+        self.assertNotIn('DIALOGUE_REMOTE_CONSUMERS_OK', output)
+
+    def test_forbidden_committed_payload_fails_explicitly_before_collection_or_staging(self):
+        for name in ('.env', 'private-stories/private.json', '__pycache__/cache.pyc', 'voice-bank/paid.bin'):
+            with self.subTest(name=name):
+                commit = self.commit(self.previous, {name: b'OFFLINE forbidden tracked payload'})
+                args = self.arguments()
+                args[args.index('--previous-commit') + 1] = commit
+                result, _, error, calls = self.run_command(args)
+                self.assertEqual(1, result)
+                self.assertIn(name, error)
+                self.assertIn('SITE_FORBIDDEN_PAYLOAD', error)
+                self.assertEqual(0, calls)
+                self.assertFalse((self.root / 'out').exists())
+                self.assertFalse((self.root / 'receipt.json').exists())
+                self.git(self.previous, 'reset', '--hard', self.previous_commit)
+
+    def test_committed_symlink_is_rejected_even_if_worktree_file_is_regular(self):
+        link = self.previous / 'link'
+        link.symlink_to('CNAME')
+        self.git(self.previous, 'add', 'link')
+        self.git(self.previous, '-c', 'user.name=Offline Fixture', '-c', 'user.email=offline@example.invalid',
+                 'commit', '-qm', 'test: offline symlink fixture')
+        commit = self.git(self.previous, 'rev-parse', 'HEAD')
+        link.unlink()
+        link.write_bytes(b'OFFLINE regular replacement')
+        with self.assertRaisesRegex(ValueError, 'SITE_FILE_TYPE.*link'):
+            pages.read_committed_site(self.previous, commit)
+
+    def test_initial_empty_site_is_explicit_and_not_guessed_from_directory_contents(self):
+        import contextlib
+        args = self.arguments()
+        offset = args.index('--previous-commit')
+        del args[offset:offset + 2]
+        with patch.object(sys, 'argv', args), contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as caught:
+                pages.main()
+        self.assertEqual(2, caught.exception.code)
+        result, _, error, _ = self.run_command(self.arguments(initial=True))
+        self.assertEqual(0, result, error)
+        receipt = json.loads((self.root / 'receipt.json').read_bytes())
+        self.assertEqual({'initial': True, 'commit': None}, receipt['previousSite'])
+
+    def test_separate_object_stores_are_measured_and_bind_both_selected_histories(self):
+        history = pages.repository_history(self.source, self.source_commit,
+                                           self.previous, self.previous_commit)
+        self.assertEqual(2, len(history['stores']))
+        self.assertGreater(history['bytes'], 0)
+        self.assertEqual(sum(s['bytes'] for s in history['stores']), history['bytes'])
+        checked = {commit for store in history['stores'] for commit in store['checkedCommits']}
+        self.assertEqual({self.source_commit, self.previous_commit}, checked)
+        self.assertTrue(all(store['complete'] and store['reachableObjectCount'] > 0 for store in history['stores']))
+        with self.assertRaisesRegex(ValueError, 'HISTORY_COMMIT'):
+            pages.repository_history(self.source, self.previous_commit)
+
+    def test_shared_object_store_roles_are_checked_once(self):
+        history = pages.repository_history(self.source, self.source_commit, self.source, self.source_commit)
+        self.assertEqual(1, len(history['stores']))
+        self.assertEqual(['source', 'persistence'], history['stores'][0]['roles'])
+
+    def test_shared_clone_alternates_and_environment_alternates_are_rejected(self):
+        shared = self.root / 'shared'
+        subprocess.run(['git', 'clone', '--shared', '--quiet', str(self.source), str(shared)], check=True)
+        with self.assertRaisesRegex(ValueError, 'HISTORY_ALTERNATES'):
+            pages.repository_history(shared, self.source_commit)
+        with self.assertRaisesRegex(ValueError, 'HISTORY_ALTERNATES'):
+            pages.repository_history(self.source, self.source_commit, shared, self.source_commit)
+        with patch.dict(os.environ, {'GIT_ALTERNATE_OBJECT_DIRECTORIES': str(self.source / '.git/objects')}):
+            with self.assertRaisesRegex(ValueError, 'HISTORY_ALTERNATES'):
+                pages.repository_history(self.previous, self.previous_commit)
+
+    def test_missing_history_object_fails_before_prepared_products(self):
+        commit = self.previous_commit
+        (self.previous / '.git/objects' / commit[:2] / commit[2:]).unlink()
+        result, _, error, _ = self.run_command(self.arguments())
+        self.assertEqual(1, result)
+        self.assertNotIn('Traceback', error)
+        self.assertFalse((self.root / 'out').exists())
+        self.assertFalse((self.root / 'receipt.json').exists())
+
+    def test_evidence_parent_failure_leaves_no_output_and_same_request_can_retry(self):
+        blocker = self.root / 'receipt-parent'
+        blocker.write_bytes(b'OFFLINE file, not directory')
+        evidence = blocker / 'receipt.json'
+        args = self.arguments(evidence=evidence)
+        result, _, _, calls = self.run_command(args)
+        self.assertEqual(1, result)
+        self.assertEqual(0, calls)
+        self.assertFalse((self.root / 'out').exists())
+        blocker.unlink()
+        result, _, error, _ = self.run_command(args)
+        self.assertEqual(0, result, error)
+        self.assertTrue(evidence.is_file())
+        self.assertTrue((self.root / 'out').is_dir())
+
+    def test_late_receipt_finalization_failure_rolls_back_only_owned_products_then_retries(self):
+        args = self.arguments()
+        prior = tree(self.previous)
+        with patch('os.link', side_effect=OSError('OFFLINE injected evidence finalization failure')):
+            result, _, _, _ = self.run_command(args)
+        self.assertEqual(1, result)
+        self.assertFalse((self.root / 'out').exists())
+        self.assertFalse((self.root / 'receipt.json').exists())
+        self.assertEqual(prior, tree(self.previous))
+        result, _, error, _ = self.run_command(args)
+        self.assertEqual(0, result, error)
+
+    def test_staged_receipt_cleanup_failure_also_rolls_back_final_products(self):
+        args = self.arguments()
+        original = Path.unlink
+        failed = False
+        def unlink(path, *arguments, **kwargs):
+            nonlocal failed
+            if path.name.startswith('.dialogue-pages-evidence-') and not failed:
+                failed = True
+                raise OSError('OFFLINE injected staged receipt cleanup failure')
+            return original(path, *arguments, **kwargs)
+        with patch.object(Path, 'unlink', unlink):
+            result, _, _, _ = self.run_command(args)
+        self.assertEqual(1, result)
+        self.assertFalse((self.root / 'out').exists())
+        self.assertFalse((self.root / 'receipt.json').exists())
+        result, _, error, _ = self.run_command(args)
+        self.assertEqual(0, result, error)
+
+    def test_receipts_bind_distinct_attempts_without_changing_any_site_bytes(self):
+        for attempt in ('1', '2'):
+            result, _, error, _ = self.run_command(self.arguments(
+                output=self.root / ('out-' + attempt), evidence=self.root / ('receipt-' + attempt + '.json'),
+                attempt=attempt))
+            self.assertEqual(0, result, error)
+        self.assertEqual(tree(self.root / 'out-1'), tree(self.root / 'out-2'))
+        receipts = [json.loads((self.root / ('receipt-' + a + '.json')).read_bytes()) for a in ('1', '2')]
+        self.assertEqual(['1', '2'], [r['publisher']['runAttempt'] for r in receipts])
+        self.assertEqual('offline-fixture', receipts[0]['publisher']['actor'])
+        self.assertEqual('123', receipts[0]['publisher']['runId'])
+        self.assertEqual('groundsgg/library-dialogue', receipts[0]['publisher']['repository'])
+        self.assertEqual(receipts[0]['treeSha256'], receipts[1]['treeSha256'])
+        self.assertNotEqual(pages.canonical_json(receipts[0]), pages.canonical_json(receipts[1]))
+        manifest = json.loads((self.root / 'out-1/maven/_releases/2.0.0/manifest.json').read_bytes())
+        self.assertNotIn('publisher', manifest)
+        self.assertNotIn('runId', manifest)
+
+    def test_publisher_identity_accepts_the_workflow_bot_actor_form(self):
+        args = self.arguments()
+        args[args.index('--publisher') + 1] = 'github-actions[bot]'
+        result, _, error, _ = self.run_command(args)
+        self.assertEqual(0, result, error)
+        receipt = json.loads((self.root / 'receipt.json').read_bytes())
+        self.assertEqual('github-actions[bot]', receipt['publisher']['actor'])
+
+    def test_destination_overlap_or_input_path_fails_without_changing_prior(self):
+        before = tree(self.previous)
+        for evidence in (self.root / 'out/receipt.json', self.previous / 'receipt.json', self.source / 'receipt.json'):
+            result, _, _, _ = self.run_command(self.arguments(evidence=evidence))
+            self.assertEqual(1, result)
+            self.assertFalse((self.root / 'out').exists())
+        self.assertEqual(before, tree(self.previous))
+
+
+class MavenAndFixtureRegressionTest(unittest.TestCase):
+    def test_bare_digit_followed_aliases_separators_and_equivalence_match_maven_3_9_16(self):
+        # Derived once from cached Maven ComparableVersion 3.9.16, no JVM/network in these tests.
+        cases = [('a', '', 1), ('b', '', 1), ('m', '', 1), ('a1', 'alpha1', 0),
+                 ('b2', 'beta2', 0), ('m3', 'milestone3', 0), ('a.1', 'alpha1', 1),
+                 ('a-1', 'alpha1', 1), ('rc1', 'rc-1', 0), ('rc.1', 'rc-1', 1),
+                 ('alpha1', 'alpha.1', -1), ('foo1', 'foo-1', 0), ('foo.1', 'foo1', 1),
+                 ('1-1', '1.1', -1), ('a0', 'alpha', 0), ('GA', '', 0), ('0', '', 0)]
+        for left, right, expected in cases:
+            a = '2.0.0' + ('-' + left if left else '')
+            b = '2.0.0' + ('-' + right if right else '')
+            with self.subTest(left=a, right=b):
+                ka, kb = pages.version_key(a), pages.version_key(b)
+                self.assertEqual(expected, int(ka > kb) - int(ka < kb))
+        metadata = pages.update_metadata({v: offline_release(v) for v in ('2.0.0-alpha', '2.0.0-a', '2.0.0')})
+        index = ET.fromstring(metadata['maven/gg/grounds/dialogue-core/maven-metadata.xml'])
+        self.assertEqual('2.0.0-a', index.findtext('./versioning/latest'))
+
+    def test_comparator_equivalent_literal_versions_preserve_distinct_paths_in_both_orders(self):
+        for a, b in (('2.0.0', '2.0.0-final'), ('2.0.0-a1', '2.0.0-alpha1'), ('02.0.0', '2.0.0')):
+            with self.subTest(a=a, b=b), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                prior = root / 'prior'
+                prior.mkdir()
+                release_a, release_b = offline_release(a), offline_release(b)
+                pages.merge_site(prior, release_a, root / 'first', history_bytes=0)
+                before = tree(root / 'first')
+                pages.merge_site(root / 'first', release_b, root / 'ab', history_bytes=0)
+                for name, payload in before.items():
+                    if 'maven-metadata.xml' not in name:
+                        self.assertEqual(payload, (root / 'ab' / name).read_bytes())
+                for version in (a, b):
+                    self.assertTrue((root / f'ab/maven/_releases/{version}/manifest.json').is_file())
+                    self.assertTrue((root / f'ab/maven/gg/grounds/dialogue-core/{version}/dialogue-core-{version}.jar').is_file())
+                pages.merge_site(prior, release_b, root / 'reverse-first', history_bytes=0)
+                pages.merge_site(root / 'reverse-first', release_a, root / 'ba', history_bytes=0)
+                self.assertEqual(tree(root / 'ab'), tree(root / 'ba'))
+                metadata = ET.fromstring((root / 'ab/maven/gg/grounds/dialogue-core/maven-metadata.xml').read_bytes())
+                latest = metadata.findtext('./versioning/latest')
+                self.assertEqual(0, int(pages.version_key(latest) > pages.version_key(a))
+                                 - int(pages.version_key(latest) < pages.version_key(a)))
+
+    def test_release_schema_retains_existing_numeric_and_qualifier_forms(self):
+        for version in ('02.0.0', '2.0.0-alpha-', '2.0.0-.alpha', '2.0.0-foo--1'):
+            with self.subTest(version=version):
+                pages.validate_identity(version, 'v' + version, 'a' * 40, 1700000000)
+
+    def test_synthetic_zip_bytes_are_independent_of_wallclock_dos_timestamp(self):
+        with patch('zipfile.time.localtime', return_value=(2023, 11, 14, 22, 13, 20, 1, 318, 0)):
+            a = offline_release()
+        with patch('zipfile.time.localtime', return_value=(2023, 11, 14, 22, 13, 22, 1, 318, 0)):
+            b = offline_release()
+        self.assertEqual(a, b)
 
 
 if __name__ == '__main__':

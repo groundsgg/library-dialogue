@@ -10,6 +10,9 @@ from datetime import datetime, timezone
 import hashlib
 import io
 import json
+from functools import cmp_to_key
+from itertools import zip_longest
+import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
@@ -46,8 +49,8 @@ def file_record(payload):
 
 def validate_identity(version, tag, source_commit, source_time):
     require(isinstance(version, str) and re.fullmatch(
-        r'(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?', version)
-        and 'snapshot' not in version.lower(), 'RELEASE_VERSION_REQUIRED', str(version))
+        r'[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?', version)
+        and not version.upper().endswith('-SNAPSHOT'), 'RELEASE_VERSION_REQUIRED', str(version))
     require(tag == 'v' + version, 'RELEASE_TAG', str(tag))
     require(isinstance(source_commit, str) and re.fullmatch(r'[0-9a-f]{40}', source_commit),
             'SOURCE_COMMIT', str(source_commit))
@@ -130,8 +133,16 @@ def assemble_release(version, tag, source_commit, source_time, publications, cli
             'sourceTime': source_time, 'primaryFiles': files, 'cliChecksum': cli_checksum}
 
 
+def git_bytes(repository, *arguments):
+    env = os.environ.copy()
+    env['GIT_NO_REPLACE_OBJECTS'] = '1'
+    return subprocess.check_output(['git', '-C', str(repository), *arguments], env=env, timeout=60)
+
+
 def git(repository, *arguments):
-    result = subprocess.run(['git', '-C', str(repository), *arguments],
+    env = os.environ.copy()
+    env['GIT_NO_REPLACE_OBJECTS'] = '1'
+    result = subprocess.run(['git', '-C', str(repository), *arguments], env=env,
                             capture_output=True, text=True, check=True, timeout=60)
     return result.stdout.strip()
 
@@ -240,7 +251,7 @@ def read_tree(root, exclude=True):
             require(stat.S_ISREG(mode) or stat.S_ISDIR(mode), 'SITE_FILE_TYPE', relative)
             lower = path.name.lower()
             if exclude and not relative.startswith('maven/') and (lower in EXCLUDED or lower.startswith('.env')
-                            or lower.endswith(('.pyc', '.pyo', '.log'))):
+                            or lower.endswith(('.pyc', '.pyo'))):
                 continue
             if stat.S_ISDIR(mode):
                 visit(path)
@@ -292,31 +303,100 @@ def retained_releases(files):
     return versions, immutable
 
 
-def version_key(version):
-    """Maven qualifier order for the validated three-number release coordinates.
+def maven_items(version):
+    """Parse the admitted SDK coordinates using Maven's numeric/string/list rules.
 
-    Maven aliases alpha/a, beta/b, milestone/m, rc/cr, final/ga/release and
-    numeric qualifier segments are normalized; aliases with equal ordering are
-    rejected by update_metadata instead of choosing a retry-dependent winner.
+    Hyphens and digit/letter transitions introduce nested lists. Bare a/b/m
+    remain unknown qualifiers; those shorthands expand only before a digit.
     """
-    core, _, qualifier = version.partition('-')
-    aliases = {'a': 'alpha', 'b': 'beta', 'm': 'milestone', 'cr': 'rc',
-               'ga': '', 'final': '', 'release': ''}
-    ranks = {'alpha': 0, 'beta': 1, 'milestone': 2, 'rc': 3, '': 5, 'sp': 6}
-    tokens = re.findall(r'[a-z]+|[0-9]+', qualifier.lower())
-    while tokens and tokens[-1].isdigit() and int(tokens[-1]) == 0:
-        tokens.pop()
-    first = aliases.get(tokens[0], tokens[0]) if tokens else ''
-    rank = 8 if first.isdigit() else ranks.get(first, 7)
-    tail = tokens[1:] if tokens and not tokens[0].isdigit() else tokens
-    return (tuple(map(int, core.split('.'))), rank, first if rank == 7 else '',
-            tuple((1, int(t)) if t.isdigit() else (0, t) for t in tail))
+    root = []
+    current = root
+    stack = [root]
+    start, digit = 0, False
+    version = version.lower()
+    def descend():
+        nonlocal current
+        nested = []
+        current.append(nested)
+        current = nested
+        stack.append(nested)
+    def item(text, numeric=False, followed_by_digit=False):
+        if numeric:
+            return int(text)
+        if followed_by_digit:
+            text = {'a': 'alpha', 'b': 'beta', 'm': 'milestone'}.get(text, text)
+        return {'ga': '', 'final': '', 'release': '', 'cr': 'rc'}.get(text, text)
+    for offset, char in enumerate(version):
+        if char in '.-':
+            current.append(0 if offset == start else item(version[start:offset], digit))
+            start = offset + 1
+            if char == '-':
+                descend()
+        elif char.isdigit():
+            if not digit and offset > start:
+                if current:
+                    descend()
+                current.append(item(version[start:offset], followed_by_digit=True))
+                start = offset
+                descend()
+            digit = True
+        else:
+            if digit and offset > start:
+                current.append(item(version[start:offset], numeric=True))
+                start = offset
+                descend()
+            digit = False
+    if start < len(version):
+        if not digit and current:
+            descend()
+        current.append(item(version[start:], digit))
+    for entries in reversed(stack):
+        for offset in range(len(entries) - 1, -1, -1):
+            entry = entries[offset]
+            if entry in (0, '', []):
+                del entries[offset]
+            elif not isinstance(entry, list):
+                break
+    return root
+
+
+def compare_maven_items(left, right):
+    def sign(a, b):
+        return (a > b) - (a < b)
+    def qualifier(value):
+        known = ('alpha', 'beta', 'milestone', 'rc', 'snapshot', '', 'sp')
+        return (known.index(value), '') if value in known else (len(known), value)
+    if left is None:
+        return 0 if right is None else -compare_maven_items(right, None)
+    if isinstance(left, int):
+        return sign(left, 0) if right is None else (sign(left, right) if isinstance(right, int) else 1)
+    if isinstance(left, str):
+        if right is None:
+            return sign(qualifier(left), qualifier(''))
+        return sign(qualifier(left), qualifier(right)) if isinstance(right, str) else -1
+    if right is None:
+        for entry in left:
+            result = compare_maven_items(entry, None)
+            if result:
+                return result
+        return 0
+    if not isinstance(right, list):
+        return 1 if isinstance(right, str) else -1
+    for a, b in zip_longest(left, right):
+        result = compare_maven_items(a, b)
+        if result:
+            return result
+    return 0
+
+
+def version_key(version):
+    return cmp_to_key(compare_maven_items)(maven_items(version))
 
 
 def update_metadata(releases):
-    versions = sorted(releases, key=version_key)
-    require(len({version_key(v) for v in versions}) == len(versions),
-            'RELEASE_ORDER', 'ambiguous Maven version aliases')
+    # Distinct literal GAVs remain distinct even when Maven compares them equal.
+    # The literal tie-break gives one deterministic union index in either order.
+    versions = sorted(releases, key=lambda version: (version_key(version), version))
     timestamp = datetime.fromtimestamp(max(r['sourceTime'] for r in releases.values()), timezone.utc).strftime('%Y%m%d%H%M%S')
     files = {}
     for module in MODULES:
@@ -334,25 +414,110 @@ def update_metadata(releases):
     return write_checksums(files)
 
 
-def repository_history(repository):
-    require(git(repository, 'rev-parse', '--is-shallow-repository') == 'false',
-            'HISTORY_INCOMPLETE', 'full Git history is required')
-    promisor = subprocess.run(['git', '-C', str(repository), 'config', '--get-regexp', r'(remote\..*\.(promisor|partialclonefilter)|extensions\.partialclone)'],
-                              capture_output=True, text=True)
-    require(promisor.returncode == 1, 'HISTORY_INCOMPLETE', 'partial clones are unsupported')
-    # count-objects includes reachable/unreachable loose storage and all local packs.
-    counts = dict(line.split(': ', 1) for line in git(repository, 'count-objects', '-v').splitlines())
-    return (int(counts['size']) + int(counts['size-pack'])) * 1024
+def validate_public_paths(files):
+    """A committed public file is either retained exactly or rejected explicitly."""
+    for relative, payload in files.items():
+        safe_path(relative)
+        require(isinstance(payload, bytes), 'SITE_FILE_TYPE', relative)
+        parts = relative.split('/')
+        forbidden = any(part.lower() in EXCLUDED or part.lower().startswith('.env')
+                        or part.lower().endswith(('.pyc', '.pyo')) for part in parts)
+        require(not forbidden, 'SITE_FORBIDDEN_PAYLOAD', relative)
+        require(parts[0] not in ('settings.gradle.kts', 'gradlew', '.release-please-manifest.json'),
+                'SITE_SOURCE_CHECKOUT', relative)
+
+
+def read_committed_site(repository, commit):
+    require(isinstance(commit, str) and re.fullmatch('[0-9a-f]{40}', commit), 'PERSISTENCE_COMMIT', str(commit))
+    require(git(repository, 'rev-parse', '--verify', commit + '^{commit}') == commit,
+            'PERSISTENCE_COMMIT', commit)
+    entries = git_bytes(repository, 'ls-tree', '-r', '-z', '--full-tree', commit).split(b'\0')
+    files = {}
+    total = 0
+    for entry in entries:
+        if not entry:
+            continue
+        header, raw_path = entry.split(b'\t', 1)
+        try:
+            relative = raw_path.decode('utf-8')
+        except UnicodeError as error:
+            raise ValueError('SITE_PATH: non-UTF-8 committed path') from error
+        safe_path(relative)
+        mode, kind, object_id = header.decode('ascii').split()
+        require(mode in ('100644', '100755') and kind == 'blob', 'SITE_FILE_TYPE', relative)
+        # Check forbidden tracked paths before reading their potentially private bytes.
+        validate_public_paths({relative: b''})
+        size = int(git(repository, 'cat-file', '-s', object_id))
+        total += size
+        require(total <= CAP_BYTES, 'SITE_CAPACITY', str(total))
+        files[relative] = git_bytes(repository, 'cat-file', 'blob', object_id)
+    return files
+
+
+def repository_history(repository, source_commit=None, previous_repository=None, previous_commit=None):
+    """Measure every relevant complete local object store; alternates fail closed."""
+    require(not os.environ.get('GIT_ALTERNATE_OBJECT_DIRECTORIES')
+            and not os.environ.get('GIT_OBJECT_DIRECTORY'), 'HISTORY_ALTERNATES', 'environment object stores')
+    requested = [('source', Path(repository), source_commit)]
+    if previous_repository is not None or previous_commit is not None:
+        require(previous_repository is not None and previous_commit is not None,
+                'HISTORY_COMMIT', 'persistence repository and commit are both required')
+        requested.append(('persistence', Path(previous_repository), previous_commit))
+    stores = {}
+    for role, repo, commit in requested:
+        require(git(repo, 'rev-parse', '--is-shallow-repository') == 'false',
+                'HISTORY_INCOMPLETE', 'full Git history is required')
+        promisor = subprocess.run(['git', '-C', str(repo), 'config', '--get-regexp',
+                                  r'(remote\..*\.(promisor|partialclonefilter)|extensions\.partialclone)'],
+                                 capture_output=True, text=True)
+        require(promisor.returncode == 1, 'HISTORY_INCOMPLETE', 'partial clones are unsupported')
+        objects = Path(git(repo, 'rev-parse', '--path-format=absolute', '--git-path', 'objects')).resolve()
+        grafts = Path(git(repo, 'rev-parse', '--path-format=absolute', '--git-path', 'info/grafts'))
+        require(not (objects / 'info/alternates').exists(), 'HISTORY_ALTERNATES', role)
+        require(not grafts.exists(), 'HISTORY_INCOMPLETE', 'grafted history is unsupported')
+        require(isinstance(commit, str) and re.fullmatch('[0-9a-f]{40}', commit), 'HISTORY_COMMIT', role)
+        try:
+            require(git(repo, 'cat-file', '-t', commit) == 'commit', 'HISTORY_COMMIT', role)
+            reachable = git(repo, 'rev-list', '--objects', '--missing=print', commit).splitlines()
+        except subprocess.CalledProcessError as error:
+            raise ValueError('HISTORY_COMMIT: missing ' + role + ' commit/history') from error
+        require(reachable and not any(line.startswith('?') for line in reachable),
+                'HISTORY_INCOMPLETE', role + ' objects are missing')
+        if objects not in stores:
+            counts = dict(line.split(': ', 1) for line in git(repo, 'count-objects', '-v').splitlines())
+            require('alternate' not in counts, 'HISTORY_ALTERNATES', role)
+            counted = sum(int(counts.get(key, 0)) for key in ('size', 'size-pack', 'size-garbage')) * 1024
+            # Include object DB support/index files and allocated filesystem blocks,
+            # not only count-objects' compressed object lengths.
+            allocated = 0
+            for path in objects.rglob('*'):
+                status = path.lstat()
+                require(stat.S_ISREG(status.st_mode) or stat.S_ISDIR(status.st_mode),
+                        'HISTORY_FILE_TYPE', role)
+                allocated += max(status.st_size, getattr(status, 'st_blocks', 0) * 512)
+            stores[objects] = {'roles': [], 'bytes': max(counted, allocated), 'checkedCommits': [],
+                               'reachableObjectCount': 0, 'complete': True}
+        store = stores[objects]
+        store['roles'].append(role)
+        if commit not in store['checkedCommits']:
+            store['checkedCommits'].append(commit)
+            store['reachableObjectCount'] += len(reachable)
+    return {'bytes': sum(store['bytes'] for store in stores.values()), 'stores': list(stores.values()),
+            'sourceCommit': source_commit, 'persistenceCommit': previous_commit, 'alternatesAccepted': False}
 
 
 def merge_site(previous_site, release, output, *, history_bytes, source_repository=None):
-    previous_site, output = Path(previous_site), Path(output)
-    prior, target = previous_site.resolve(), output.resolve()
-    require(not output.exists() and not output.is_symlink()
-            and not target.is_relative_to(prior) and not prior.is_relative_to(target),
-            'OUTPUT_NOT_SEPARATE', str(output))
+    output = Path(output)
+    require(not output.exists() and not output.is_symlink(), 'OUTPUT_NOT_SEPARATE', str(output))
+    if isinstance(previous_site, dict):
+        previous = dict(previous_site)
+        validate_public_paths(previous)
+    else:
+        prior, target = Path(previous_site).resolve(), output.resolve()
+        require(not target.is_relative_to(prior) and not prior.is_relative_to(target),
+                'OUTPUT_NOT_SEPARATE', str(output))
+        previous = read_tree(previous_site)  # Explicit offline-fixture helper seam.
     require(type(history_bytes) is int and history_bytes >= 0, 'HISTORY_SIZE', str(history_bytes))
-    previous = read_tree(previous_site)
     versions, previous_immutable = retained_releases(previous)
     incoming = immutable_files(release)
     version = release['version']
@@ -384,7 +549,7 @@ def merge_site(previous_site, release, output, *, history_bytes, source_reposito
     require(projected_history <= CAP_BYTES, 'HISTORY_CAPACITY', str(projected_history))
     inventory = {p: file_record(b) for p, b in sorted(combined.items())}
     evidence = {'version': version, 'tag': release['tag'], 'sourceCommit': release['sourceCommit'],
-                'identicalRetry': retry, 'preservedVersions': sorted(set(versions) - {version}, key=version_key),
+                'identicalRetry': retry, 'preservedVersions': sorted(set(versions) - {version}, key=lambda v: (version_key(v), v)),
                 'previousImmutableBytesUnchanged': True, 'siteBytes': size, 'capBytes': CAP_BYTES,
                 'historyBytes': history_bytes, 'historyObjectOverheadBytes': overhead,
                 'historyAddedBytesUpperBound': added_bytes,
@@ -408,6 +573,102 @@ def merge_site(previous_site, release, output, *, history_bytes, source_reposito
     return evidence
 
 
+def validate_product_paths(output, evidence, inputs):
+    output, evidence = Path(output).absolute(), Path(evidence).absolute()
+    require(not output.exists() and not output.is_symlink(), 'OUTPUT_EXISTS', str(output))
+    require(not evidence.exists() and not evidence.is_symlink(), 'EVIDENCE_EXISTS', str(evidence))
+    resolved_output, resolved_evidence = output.resolve(), evidence.resolve()
+    require(not resolved_output.is_relative_to(resolved_evidence)
+            and not resolved_evidence.is_relative_to(resolved_output), 'OUTPUT_EVIDENCE_OVERLAP', str(evidence))
+    for product in (output, evidence):
+        for parent in product.parents:
+            require(not parent.is_symlink() and (not parent.exists() or parent.is_dir()),
+                    'PRODUCT_PARENT', str(parent))
+        for source in inputs:
+            resolved_source = Path(source).resolve()
+            require(not product.resolve().is_relative_to(resolved_source)
+                    and not resolved_source.is_relative_to(product.resolve()), 'OUTPUT_INPUT_OVERLAP', str(product))
+    return output, evidence
+
+
+def finalize_products(staged_site, output, evidence, receipt, before_persist):
+    """Finalize both owned products or remove both, preserving all prior state."""
+    evidence_stage = None
+    site_owned = evidence_owned = False
+    try:
+        descriptor, name = tempfile.mkstemp(prefix='.dialogue-pages-evidence-', dir=evidence.parent)
+        evidence_stage = Path(name)
+        with os.fdopen(descriptor, 'wb') as stream:
+            stream.write(canonical_json(receipt))
+            stream.flush()
+            os.fsync(stream.fileno())
+        before_persist()
+        require(not output.exists() and not output.is_symlink(), 'OUTPUT_EXISTS', str(output))
+        require(not evidence.exists() and not evidence.is_symlink(), 'EVIDENCE_EXISTS', str(evidence))
+        staged_site.rename(output)
+        site_owned = True
+        # A link creates only an absent destination, so a raced external receipt
+        # can never be overwritten. The staged file is already durable.
+        os.link(evidence_stage, evidence)
+        evidence_owned = True
+        evidence_stage.unlink()
+        evidence_stage = None
+    except BaseException:
+        if evidence_owned:
+            evidence.unlink()
+        if site_owned:
+            shutil.rmtree(output)
+        raise
+    finally:
+        if evidence_stage is not None and evidence_stage.exists():
+            evidence_stage.unlink()
+
+
+def prepare_site(args):
+    validate_identity(args.version, args.tag, args.source_commit, 0)
+    require(bool(args.initial_site) != bool(args.previous_commit), 'PREVIOUS_SITE_MODE', 'select initial or committed site')
+    require((args.initial_site and args.previous_site is None)
+            or (not args.initial_site and args.previous_site is not None),
+            'PREVIOUS_SITE_MODE', 'persistence repository is required only for a committed previous site')
+    require(len(args.publisher) <= 100 and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*(?:\[bot\])?', args.publisher)
+            and re.fullmatch('[1-9][0-9]*', args.run_id)
+            and re.fullmatch('[1-9][0-9]*', args.run_attempt), 'PUBLISHER_IDENTITY', 'invalid actor/run/attempt')
+    inputs = [args.source_repository] + ([args.previous_site] if args.previous_site is not None else [])
+    output, evidence_path = validate_product_paths(args.output, args.evidence, inputs)
+    history = repository_history(args.source_repository, args.source_commit, args.previous_site, args.previous_commit)
+    previous = {} if args.initial_site else read_committed_site(args.previous_site, args.previous_commit)
+    publisher = {'actor': args.publisher, 'repository': 'groundsgg/library-dialogue',
+                 'runId': args.run_id, 'runAttempt': args.run_attempt}
+    missing_parents = {parent for product in (output, evidence_path) for parent in product.parents if not parent.exists()}
+    finalized = False
+    try:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        evidence_path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='.dialogue-pages-prepare-', dir=output.parent) as temporary:
+            temporary = Path(temporary)
+            release = collect_release(args.version, args.tag, args.source_commit, args.source_repository,
+                                      args.cli_zip, args.cli_checksum, temporary / 'collection')
+            receipt = merge_site(previous, release, temporary / 'site', history_bytes=history['bytes'])
+            receipt.update({'publisher': publisher, 'history': history,
+                            'previousSite': {'initial': args.initial_site, 'commit': args.previous_commit}})
+            def before_persist():
+                require(verify_tag(args.source_repository, args.version, args.tag, args.source_commit) == release['sourceTime'],
+                        'SOURCE_TIMESTAMP', args.version)
+            finalize_products(temporary / 'site', output, evidence_path, receipt, before_persist)
+            finalized = True
+        return receipt
+    except BaseException:
+        if finalized:
+            evidence_path.unlink()
+            shutil.rmtree(output)
+        for parent in sorted(missing_parents, key=lambda p: len(p.parts), reverse=True):
+            try:
+                parent.rmdir()
+            except OSError:
+                pass
+        raise
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--version', required=True)
@@ -416,22 +677,19 @@ def main():
     parser.add_argument('--source-repository', required=True, type=Path)
     parser.add_argument('--cli-zip', required=True, type=Path)
     parser.add_argument('--cli-checksum', required=True, type=Path)
-    parser.add_argument('--previous-site', required=True, type=Path)
+    parser.add_argument('--previous-site', type=Path, help='Git repository containing the selected persistence commit')
+    previous = parser.add_mutually_exclusive_group(required=True)
+    previous.add_argument('--previous-commit', help='Exact committed persistence tree; working directory/index files are ignored')
+    previous.add_argument('--initial-site', action='store_true', help='Explicit first publication with no prior site')
+    parser.add_argument('--publisher', required=True, help='Publisher actor supplied by the calling workflow')
+    parser.add_argument('--run-id', required=True, help='Publisher workflow run ID, stored only in external evidence')
+    parser.add_argument('--run-attempt', required=True)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--evidence', required=True, type=Path)
     args = parser.parse_args()
     try:
-        for root in (args.previous_site, args.output):
-            require(not args.evidence.resolve().is_relative_to(root.resolve()), 'EVIDENCE_INSIDE_SITE', str(root))
-        require(not args.evidence.exists(), 'EVIDENCE_EXISTS', str(args.evidence))
-        with tempfile.TemporaryDirectory(prefix='dialogue-pages-collection-') as temporary:
-            release = collect_release(args.version, args.tag, args.source_commit, args.source_repository,
-                                      args.cli_zip, args.cli_checksum, Path(temporary) / 'collection')
-            evidence = merge_site(args.previous_site, release, args.output, history_bytes=repository_history(args.source_repository),
-                                  source_repository=args.source_repository)
-        args.evidence.parent.mkdir(parents=True, exist_ok=True)
-        args.evidence.write_bytes(canonical_json(evidence))
-        print(f'Prepared Pages tree successfully (version={args.version}, files={len(evidence["files"])}, sizeBytes={evidence["siteBytes"]})')
+        receipt = prepare_site(args)
+        print(f'Prepared Pages tree successfully (version={args.version}, files={len(receipt["files"])}, sizeBytes={receipt["siteBytes"]})')
     except (ValueError, OSError, subprocess.SubprocessError, zipfile.BadZipFile, ET.ParseError) as error:
         print('Pages preparation failed (reason=' + (str(error) if isinstance(error, ValueError)
                                                    else type(error).__name__) + ')', file=sys.stderr)
