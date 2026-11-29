@@ -110,6 +110,8 @@ def main():
     parser.add_argument('--client', type=Path, help='Optional exact installed client JAR metadata check')
     parser.add_argument('--java')
     parser.add_argument('--artifact-manifest', type=Path, default=ROOT / '.evidence/public-artifacts.json')
+    parser.add_argument('--project-dir', type=Path, help='Independent selected consumer installDist')
+    parser.add_argument('--evidence-dir', type=Path)
     args = parser.parse_args()
     minimal = args.entry == 'minimal'
     if minimal and (args.profile != 'public-26.2' or args.consumer != 'basic' or args.active_shutdown):
@@ -118,6 +120,10 @@ def main():
     if args.client:
         subprocess.run(['python3', str(ROOT / 'tools/check_client_profiles.py'), '--client', str(args.client), '--profile', args.profile], check=True)
     project = ROOT / ('examples/standalone-minestom' if args.consumer == 'basic' else 'fixtures/npc-dialogue-consumer')
+    if args.project_dir is not None:
+        if args.consumer != 'basic' or args.profile != 'public-26.2':
+            parser.error('Independent project requires public-26.2/basic')
+        project = args.project_dir.resolve()
     distribution = 'standalone-dialogue-demo' if args.consumer == 'basic' else 'personal-npc-dialogue-consumer'
     libraries = sorted((project / 'build/install' / distribution / 'lib').glob('*.jar'))
     if not libraries:
@@ -150,8 +156,8 @@ def main():
     command.extend(['-cp', os.pathsep.join(map(str, classpath)), main_class])
     if args.active_shutdown:
         command.append('--shutdown-probe')
-    evidence = ROOT / '.evidence'
-    evidence.mkdir(exist_ok=True)
+    evidence = args.evidence_dir or ROOT / '.evidence'
+    evidence.mkdir(parents=True, exist_ok=True)
     evidence_name = 'smoke-' + args.profile + '-' + args.consumer + ('-minimal' if minimal else '')
     log_path = evidence / (evidence_name + '.log')
     report = {'profile': args.profile, 'consumer': args.consumer, 'visual_client_verified': False, 'libraries': origins, 'runtime': [{'name': p.name, 'sha256': sha256(p)} for p in runtime]}

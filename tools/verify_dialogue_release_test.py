@@ -93,3 +93,60 @@ class RedirectCredentialRegressions(unittest.TestCase):
   import verify_dialogue_release as verifier
   from urllib.request import Request
   with self.assertRaisesRegex(ValueError,'HTTPS_REDIRECT_REQUIRED'):verifier.OriginScopedRedirectHandler().redirect_request(Request('https://registry.invalid/artifact'),None,302,'Found',{},'http://registry.invalid/artifact')
+
+class AnonymousOrchestrationRegressions(unittest.TestCase):
+ def test_forged_consumer_marker_cannot_replace_cold_download_records(self):
+  import os,json,io,contextlib
+  from unittest.mock import patch
+  import verify_dialogue_release as tool
+  from dialogue_anonymous import PAGES
+  from prepare_dialogue_pages_test import offline_release
+  from prepare_dialogue_pages import immutable_files
+  release=offline_release();files=immutable_files(release);calls=[]
+  with tempfile.TemporaryDirectory() as temporary:
+   root=Path(temporary);work=root/'work'
+   def download(version,mirror,mode,source_commit):
+    for relative,payload in files.items():
+     target=mirror/relative.removeprefix('maven/');target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(payload)
+    return json.loads(files['maven/_releases/2.0.0/manifest.json']),mirror/'gg/grounds/dialogue-cli/2.0.0/dialogue-cli-2.0.0.zip',[]
+   def run(command,path,**kwargs):
+    calls.append((command,kwargs));env=kwargs['env']
+    for name in ('GITHUB_TOKEN','GITHUB_ACTOR','GH_TOKEN','GRADLE_OPTS','JDK_JAVA_OPTIONS','HTTPS_PROXY','ORG_GRADLE_PROJECT_dialogueRepository'):self.assertNotIn(name,env)
+    self.assertTrue(env['JAVA_TOOL_OPTIONS'].startswith('-Duser.home="'+str(work)))
+    if 'verify_public_artifacts.py' in command[1]:
+     public=json.loads(files['maven/_releases/2.0.0/manifest.json'])
+     manifest={'version':'2.0.0','files':{p.removeprefix('maven/'):v for p,v in public['files'].items() if not p.endswith('.zip')},'modules':{m:{'sha256':'a'*64} for m in tool.MODULES}}
+     (work/'artifacts/public-artifacts.json').write_text(json.dumps(manifest))
+     return subprocess.CompletedProcess(command,0,'ARTIFACTS_OK\n')
+    return subprocess.CompletedProcess(command,0,'CONSUMER_JAR dialogue-core sha256='+'a'*64+'\nDIALOGUE_ANONYMOUS_REMOTE_CONSUMERS_OK\n')
+   output=io.StringIO()
+   with patch.object(tool,'download_artifacts',side_effect=download),patch.object(tool,'run_logged',side_effect=run),patch.dict(os.environ,{'GITHUB_TOKEN':'DUMMY','GITHUB_ACTOR':'dummy','GH_TOKEN':'DUMMY','GRADLE_OPTS':'-I /dummy','JDK_JAVA_OPTIONS':'-javaagent:/dummy','HTTPS_PROXY':'http://dummy:dummy@invalid','ORG_GRADLE_PROJECT_dialogueRepository':'file:/dummy'}),contextlib.redirect_stdout(output):
+    with self.assertRaisesRegex(ValueError,'MISSING_COLD_DOWNLOAD_ORIGINS'):
+     tool.verify(PAGES,'2.0.0',None,work,fetch_cli=True,source_commit='a'*40)
+   self.assertEqual('',output.getvalue());self.assertFalse((work/'verification.json').exists())
+   self.assertEqual(2,len(calls));self.assertIn('--info',calls[-1][0])
+   self.assertNotEqual(calls[0][1]['env']['GRADLE_USER_HOME'],calls[1][1]['env']['GRADLE_USER_HOME'])
+   self.assertEqual([],list((work/'homes/java/gradle').iterdir()))
+
+class StandaloneTaskOptionTest(unittest.TestCase):
+ def test_smoke_option_belongs_to_run_not_install_task(self):
+  import verify_dialogue_release as tool
+  command=tool.consumer_command(Path('/wrapper'),Path('/fixture'),'file:/review','0.1.0-SNAPSHOT',True)
+  # Gradle binds task-specific options to the last preceding task on the command line.
+  before=command[:command.index('--args=--smoke')]
+  task=next(value for value in reversed(before) if value in ('test','run','installDist'))
+  self.assertEqual('run',task)
+  self.assertIn('installDist',command)
+
+class DirectMinimalCaptureTest(unittest.TestCase):
+ def test_minimal_modes_capture_the_java_process_and_selected_distribution(self):
+  import verify_dialogue_release as tool
+  with tempfile.TemporaryDirectory() as temporary:
+   root=Path(temporary);libraries=root/'build/install/standalone-dialogue-demo/lib';libraries.mkdir(parents=True)
+   for name in ('standalone-dialogue-demo.jar','dialogue-core-2.0.0.jar','minestom-2026.10.07-26.2.jar'):(libraries/name).touch()
+   command=tool.minimal_command(root,{'JAVA_HOME':'/selected-jdk','PATH':'/ambient'},'smoke')
+   self.assertEqual('/selected-jdk/bin/java',command[0])
+   self.assertEqual('example.MinimalDialogueDemo',command[-2])
+   self.assertEqual('--smoke',command[-1])
+   self.assertEqual(set(map(str,libraries.glob('*.jar'))),set(command[command.index('-cp')+1].split(__import__('os').pathsep)))
+   self.assertFalse(any('gradlew' in value for value in command))
