@@ -434,9 +434,14 @@ private constructor(
         override fun status(): PresentationStatus = status
 
         fun status(value: PresentationStatus) {
-            synchronized(lock) {
-                if (!settled && value.surfaceGeneration >= status.surfaceGeneration) status = value
-            }
+            val owner =
+                synchronized(lock) {
+                    if (!settled && value.surfaceGeneration >= status.surfaceGeneration) {
+                        status = value
+                        session
+                    } else null
+                }
+            owner?.presentationChanged(value)
         }
 
         fun ready(value: DialogueStartResult) {
