@@ -104,16 +104,34 @@ public data class NpcPanelTransform(
          * tracks body-front with a bounded viewer offset; an invalid anchor throws before output.
          */
         @JvmStatic
-        public fun from(anchor: AnchorSnapshot, eye: Point): NpcPanelTransform {
+        public fun from(anchor: AnchorSnapshot, eye: Point): NpcPanelTransform =
+            from(anchor, eye, true)
+
+        /**
+         * Keeps exact body-front yaw when [faceViewer] is false; otherwise uses bounded tracking.
+         */
+        @JvmStatic
+        public fun from(
+            anchor: AnchorSnapshot,
+            eye: Point,
+            faceViewer: Boolean,
+        ): NpcPanelTransform {
             if (!anchor.valid) throw IllegalArgumentException("Invalid anchor")
             val origin = anchor.feet.add(0.0, 1.9, 0.0)
-            val toward = eye.sub(origin)
-            val bearing =
-                if (Math.hypot(toward.x(), toward.z()) < 1e-9) anchor.bodyYaw.toDouble()
-                else Math.toDegrees(Math.atan2(-toward.x(), toward.z()))
-            val offset =
-                Math.clamp(Math.IEEEremainder(bearing - anchor.bodyYaw, 360.0) * .25, -15.0, 15.0)
-            val yaw = (anchor.bodyYaw + offset).toFloat()
+            val yaw =
+                if (faceViewer) {
+                    val toward = eye.sub(origin)
+                    val bearing =
+                        if (Math.hypot(toward.x(), toward.z()) < 1e-9) anchor.bodyYaw.toDouble()
+                        else Math.toDegrees(Math.atan2(-toward.x(), toward.z()))
+                    val offset =
+                        Math.clamp(
+                            Math.IEEEremainder(bearing - anchor.bodyYaw, 360.0) * .25,
+                            -15.0,
+                            15.0,
+                        )
+                    (anchor.bodyYaw + offset).toFloat()
+                } else anchor.bodyYaw
             val angle = Math.toRadians(yaw.toDouble())
             return NpcPanelTransform(
                 origin,

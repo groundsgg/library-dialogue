@@ -4,6 +4,7 @@ import gg.grounds.dialogue.core.InternalDialogueApi
 import gg.grounds.dialogue.core.internal.OwnedScope
 import gg.grounds.dialogue.core.internal.SerialCommandQueue
 import gg.grounds.dialogue.core.port.DialogueScheduler
+import gg.grounds.dialogue.core.port.OwnedResource
 import gg.grounds.dialogue.core.runtime.DialogueEndReason
 import gg.grounds.dialogue.core.runtime.DialogueFailure
 import gg.grounds.dialogue.core.runtime.DialogueView
@@ -11,6 +12,7 @@ import gg.grounds.dialogue.core.runtime.PresentationPreferences
 import gg.grounds.dialogue.minestom.MinestomConnectionScope
 import gg.grounds.dialogue.minestom.MinestomSpeakerBinding
 import gg.grounds.dialogue.minestom.NpcPanelOptions
+import gg.grounds.dialogue.minestom.SceneNameplateMotion
 import gg.grounds.dialogue.minestom.asset.AssetBundle
 import gg.grounds.dialogue.minestom.asset.PackStateTracker
 import gg.grounds.dialogue.minestom.channel.DIALOGUE_VIGNETTE_KEYS
@@ -32,6 +34,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.function.Consumer
 import java.util.function.Function
+import java.util.function.Supplier
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -69,6 +72,26 @@ internal constructor(
     private val diagnostic: Consumer<String>,
     private val spawn: SpawnOperation,
 ) : DialogueSurface {
+    private var hideSceneNameplate: Supplier<AutoCloseable?>? = null
+    private var sceneNameplateMotion: SceneNameplateMotion? = null
+
+    internal constructor(
+        scope: MinestomConnectionScope,
+        packs: PackStateTracker,
+        assets: AssetBundle,
+        channels: OutputChannels,
+        targets: SurfaceInputTargets,
+        clock: DialogueScheduler,
+        speaker: Function<DialogueView, MinestomSpeakerBinding?>,
+        diagnostic: Consumer<String>,
+        spawn: SpawnOperation,
+        hideSceneNameplate: Supplier<AutoCloseable?>?,
+        sceneNameplateMotion: SceneNameplateMotion?,
+    ) : this(scope, packs, assets, channels, targets, clock, speaker, diagnostic, spawn) {
+        this.hideSceneNameplate = hideSceneNameplate
+        this.sceneNameplateMotion = sceneNameplateMotion
+    }
+
     private val player = scope.player
     private val generation = scope.generation
 
@@ -182,6 +205,17 @@ internal constructor(
         else CompletableFuture.failedFuture(DialoguePresenter.FallbackRequired("MISSING_PACK"))
     }
 
+    private data class SpeakerLabelRise(val startHeight: Double, val startedAt: Long) {
+        fun offset(now: Long, finalHeight: Double, reducedMotion: Boolean): Double {
+            val start = startHeight - finalHeight
+            val end = maxOf(0.0, start + 0.25)
+            val progress =
+                if (reducedMotion) 1.0
+                else ((now - startedAt) / SPEAKER_RISE.toNanos().toDouble()).coerceIn(0.0, 1.0)
+            return end + (start - end) * (1.0 - progress) * (1.0 - progress)
+        }
+    }
+
     private data class PanelSlot(val kind: WidgetFrame.Kind, val key: String)
 
     private fun panelSlots(frame: EncodedFrame): Map<PanelSlot, EncodedFrame.EncodedWidget> {
@@ -245,6 +279,17 @@ internal constructor(
         private var nextHudRefresh = 0L
         private var hudRefreshing = false
         private var movement: CompletionStage<Void> = CompletableFuture.completedFuture(null)
+        private var sceneNameplate: OwnedResource? = null
+        private var sceneNameplatePose: SceneNameplateMotion.Lease? = null
+        private var sceneSpeakerWidget: EncodedFrame.EncodedWidget? = null
+        private var sceneNameplateStartedAt = 0L
+        private var sceneNameplateHeightOffset = 0.0
+        private var visibleOutputRetirement: CompletionStage<Void>? = null
+        private val movingSceneNameplate: Boolean
+            get() = sceneNameplatePose != null
+
+        private var labelOpening: CompletableFuture<Void>? = null
+        private var labelOpeningTask: DialogueScheduler.ScheduledTask? = null
 
         private val panelOutput =
             NpcPanelOutput(player, scope.instance, displayCount, queue, resources, spawn)
@@ -259,6 +304,8 @@ internal constructor(
 
             var shown = false
             var choice: String? = null
+            var labelRise: SpeakerLabelRise? = null
+            var labelOffset = 0.0
 
             fun release(): CompletionStage<Void> = output.release()
         }
@@ -356,7 +403,7 @@ internal constructor(
                     .minOfOrNull { it.bounds.x } ?: 320.0
             hingePosition = hinge
             val pose =
-                NpcPanelTransform.from(snapshot, eye())
+                panelPose(snapshot)
                     .withVerticalOffset(verticalOffset)
                     .withSpeechHeight(height)
                     .withChoiceFold(hinge, NpcPanelOptions.from(preferences).choiceAngle)
@@ -464,6 +511,7 @@ internal constructor(
                                     focus,
                                     vignette,
                                     verticalOffset,
+                                    pose.origin.y() - snapshot.feet.y(),
                                     result,
                                 )
                             }
@@ -500,6 +548,7 @@ internal constructor(
             focus: Boolean,
             vignette: Boolean,
             verticalOffset: Double,
+            heightAboveFeet: Double,
             result: CompletableFuture<Void>,
         ) {
             val outputs = ArrayList<CompletableFuture<*>>()
@@ -519,32 +568,138 @@ internal constructor(
             }
             CompletableFuture.allOf(*outputs.toTypedArray()).whenComplete { _, error ->
                 queue.execute {
-                    if (writeReady(operation, error, result)) {
-                        nextHudRefresh = clock.nanoTime() + HUD_REFRESH_NANOS
-                        apply(slots, pose)
-                        publish(frame, pose)
-                        startFollow(verticalOffset)
-                        if (native) {
-                            updateNativeVignette(vignette)
-                        } else {
-                            if (nativeBank != null) switchToLegacyVignette(vignette)
-                            retargetEffects(vignette)
-                            scheduleFade()
+                    if (!writeReady(operation, error, result)) return@execute
+                    val speakerSlots = slots.filterKeys { it.kind == WidgetFrame.Kind.SPEAKER }
+                    val startHeight = speakerLabelStartHeight()
+                    if (startHeight != null) {
+                        sceneSpeakerWidget = speakerSlots.values.singleOrNull()
+                        sceneSpeakerWidget?.let { heading ->
+                            val lease = sceneNameplatePose
+                            if (lease != null) {
+                                lease.update(
+                                    nameplatePosition(heading, pose),
+                                    remainingNameplateRise(),
+                                )
+                            } else if (sceneNameplate == null) {
+                                val duration =
+                                    if (preferences.reducedMotion) Duration.ZERO else SPEAKER_RISE
+                                val startY = pose.origin.y() - heightAboveFeet + startHeight
+                                val target = nameplatePosition(heading, pose, heightOffset = 0.0)
+                                val heightOffset = (startY + 0.25 - target.y()).coerceAtLeast(0.0)
+                                sceneNameplateMotion
+                                    ?.rise(target.add(0.0, heightOffset, 0.0), duration)
+                                    ?.let { motion ->
+                                        sceneNameplatePose = motion
+                                        sceneNameplateHeightOffset = heightOffset
+                                        sceneNameplateStartedAt = clock.nanoTime()
+                                        ownSceneNameplate(motion)
+                                    }
+                            }
                         }
-                        result.complete(null)
+                    }
+                    if (!writeReady(operation, null, result)) return@execute
+                    if (
+                        labelOpening == null &&
+                            !preferences.reducedMotion &&
+                            speakerSlots.isNotEmpty() &&
+                            speakerSlots.keys.none { panels.getValue(it).shown } &&
+                            startHeight != null
+                    ) {
+                        if (!movingSceneNameplate)
+                            apply(speakerSlots, pose, heightAboveFeet, openingLabel = true)
+                        val opening = CompletableFuture<Void>()
+                        labelOpening = opening
+                        labelOpeningTask =
+                            clock.schedule(SPEAKER_RISE.plusMillis(50)) {
+                                queue.execute { opening.complete(null) }
+                            }
+                    }
+                    if (labelOpening?.isDone == false) startFollow(verticalOffset)
+                    val opened = labelOpening ?: CompletableFuture.completedFuture(null)
+                    opened.whenComplete { _, openingError ->
+                        queue.execute reveal@{
+                            if (!writeReady(operation, openingError, result)) return@reveal
+                            val currentPose = transform ?: pose
+                            nextHudRefresh = clock.nanoTime() + HUD_REFRESH_NANOS
+                            val visibleSlots =
+                                if (movingSceneNameplate) slots - speakerSlots.keys else slots
+                            apply(visibleSlots, currentPose, heightAboveFeet)
+                            if (!writeReady(operation, null, result)) return@reveal
+                            publish(frame, currentPose)
+                            startFollow(verticalOffset)
+                            if (native) updateNativeVignette(vignette)
+                            else {
+                                if (nativeBank != null) switchToLegacyVignette(vignette)
+                                retargetEffects(vignette)
+                                scheduleFade()
+                            }
+                            result.complete(null)
+                        }
                     }
                 }
             }
         }
+
+        private fun speakerLabelStartHeight(): Double? =
+            preferences.effects["npcSpeakerLabelStartHeight"]
+                ?.toDoubleOrNull()
+                ?.takeIf(Double::isFinite)
+
+        private fun ownSceneNameplate(lease: AutoCloseable) {
+            val resource = OwnedResource {
+                lease.close()
+                CompletableFuture.completedFuture(null)
+            }
+            sceneNameplate = resource
+            resources.prepare { CompletableFuture.completedFuture(resource) }
+        }
+
+        private fun remainingNameplateRise(): Duration =
+            if (preferences.reducedMotion || labelOpening?.isDone != false) Duration.ZERO
+            else
+                SPEAKER_RISE.minusNanos(
+                        (clock.nanoTime() - sceneNameplateStartedAt).coerceAtLeast(0)
+                    )
+                    .coerceAtLeast(Duration.ZERO)
+
+        private fun nameplatePosition(
+            widget: EncodedFrame.EncodedWidget,
+            pose: NpcPanelTransform,
+            heightOffset: Double = sceneNameplateHeightOffset,
+        ): Pos {
+            val bounds = widget.bounds
+            val x =
+                (bounds.x + bounds.width / 2 - 160 - widget.visualScale) * NpcPanelTransform.UNIT
+            val point =
+                pose.origin
+                    .add(pose.right.mul(x))
+                    .add(
+                        0.0,
+                        panelOutput.translationY(widget, pose) + heightOffset,
+                        0.0,
+                    )
+            return Pos(point.x(), point.y(), point.z(), pose.bodyfrontYaw, 0f)
+        }
+
+        private fun panelPose(anchor: MinestomSpeakerBinding.AnchorSnapshot): NpcPanelTransform =
+            NpcPanelTransform.from(anchor, eye(), preferences.effects["npcFaceViewer"] != "false")
 
         private fun eye(): Point = player.position.add(0.0, player.eyeHeight, 0.0)
 
         private fun apply(
             slots: Map<PanelSlot, EncodedFrame.EncodedWidget>,
             pose: NpcPanelTransform,
+            heightAboveFeet: Double,
+            openingLabel: Boolean = false,
         ) {
             player.sendPacket(BundlePacket())
             try {
+                if (
+                    sceneNameplate == null && slots.keys.any { it.kind == WidgetFrame.Kind.SPEAKER }
+                ) {
+                    hideSceneNameplate?.get()?.let(::ownSceneNameplate)
+                }
+                if (closed.get() || context.cancellation.isCancelled() || !available()) return
                 for ((slot, pair) in panels) {
                     if (slot !in slots && pair.shown) {
                         panelOutput.hide(pair.output)
@@ -559,7 +714,27 @@ internal constructor(
                 for ((slot, widget) in slots) {
                     val pair = panels.getValue(slot)
                     val contentChanged = !pair.shown || pair.choice != widget.choiceId
-                    panelOutput.paint(pair.output, widget, pose, poseChanged, contentChanged)
+                    if (slot.kind == WidgetFrame.Kind.SPEAKER) {
+                        if (!pair.shown)
+                            pair.labelRise =
+                                speakerLabelStartHeight()?.let {
+                                    SpeakerLabelRise(it, clock.nanoTime())
+                                }
+                        pair.labelOffset =
+                            pair.labelRise?.offset(
+                                clock.nanoTime(),
+                                heightAboveFeet + panelOutput.translationY(widget, pose),
+                                !openingLabel,
+                            ) ?: 0.0
+                    }
+                    panelOutput.paint(
+                        pair.output,
+                        widget,
+                        pose,
+                        poseChanged,
+                        contentChanged,
+                        pair.labelOffset,
+                    )
                 }
                 for ((slot, widget) in slots) {
                     val pair = panels.getValue(slot)
@@ -568,6 +743,7 @@ internal constructor(
                 }
                 appliedAngle = nextAngle
                 appliedHinge = hingePosition
+                if (openingLabel) return
                 backdrop?.displays?.forEachIndexed { side, display ->
                     val entity = checkNotNull(display).entity
                     val back = side == 1
@@ -604,7 +780,26 @@ internal constructor(
             val choiceBounds = LinkedHashMap<String, WidgetFrame.Rect>()
             val fronts = ArrayList<WidgetFrame.Rect>()
             for (widget in frame.widgets) {
-                if (widget.kind != WidgetFrame.Kind.HINT) fronts.add(widget.hitRect())
+                if (
+                    widget.kind != WidgetFrame.Kind.HINT &&
+                        (!movingSceneNameplate || widget.kind != WidgetFrame.Kind.SPEAKER)
+                ) {
+                    val bounds = widget.hitRect()
+                    val labelOffset =
+                        if (widget.kind == WidgetFrame.Kind.SPEAKER)
+                            panels[PanelSlot(widget.kind, widget.id)]?.labelOffset ?: 0.0
+                        else 0.0
+                    fronts.add(
+                        if (labelOffset == 0.0) bounds
+                        else
+                            WidgetFrame.Rect(
+                                bounds.x,
+                                bounds.y - labelOffset / NpcPanelTransform.UNIT,
+                                bounds.width,
+                                bounds.height,
+                            )
+                    )
+                }
                 if (widget.kind == WidgetFrame.Kind.CHOICE) {
                     choiceBounds[checkNotNull(widget.choiceId)] = widget.hitRect()
                     if (widget.enabled) choices[checkNotNull(widget.choiceId)] = widget.hitRect()
@@ -625,12 +820,18 @@ internal constructor(
             movement = result.minimalCompletionStage()
             previous.whenComplete { _, oldError ->
                 queue.execute {
-                    if (oldError != null) {
+                    if (oldError != null && !missingPack(oldError)) {
                         result.completeExceptionally(oldError)
                         return@execute
                     }
                     if (closed.get() || !scope.isCurrent() || context.cancellation.isCancelled()) {
                         result.completeExceptionally(CancellationException())
+                        return@execute
+                    }
+                    if (!available()) {
+                        result.completeExceptionally(
+                            DialoguePresenter.FallbackRequired("MISSING_PACK")
+                        )
                         return@execute
                     }
                     try {
@@ -689,43 +890,80 @@ internal constructor(
             }
         }
 
+        private fun advanceSpeakerLabel(heightAboveFeet: Double) {
+            if (labelOpening?.isDone != false) return
+            val pair = panels[PanelSlot(WidgetFrame.Kind.SPEAKER, "speaker")] ?: return
+            val rise = pair.labelRise ?: return
+            val front = pair.displays.first()?.entity?.entityMeta as? TextDisplayMeta ?: return
+            val finalHeight = heightAboveFeet + front.translation.y() - pair.labelOffset
+            val offset = rise.offset(clock.nanoTime(), finalHeight, preferences.reducedMotion)
+            if (kotlin.math.abs(offset - pair.labelOffset) < 1e-6) return
+            panelOutput.translateY(pair.output, offset - pair.labelOffset)
+            pair.labelOffset = offset
+        }
+
+        private fun missingPack(error: Throwable): Boolean =
+            (OwnedScope.unwrap(error) as? DialoguePresenter.FallbackRequired)?.code() ==
+                "MISSING_PACK"
+
+        private fun followReady(followingEpoch: Long, verticalOffset: Double): Boolean {
+            if (closed.get() || context.cancellation.isCancelled() || followingEpoch != epoch)
+                return false
+            if (!scope.isCurrent() || binding?.instance !== player.instance) {
+                context.cancellation.cancel(DialogueEndReason.HOST_CHANGED)
+                return false
+            }
+            if (!available()) {
+                // The current owner keeps polling; revoked readiness never permits native writes.
+                startFollow(verticalOffset)
+                return false
+            }
+            return true
+        }
+
         private fun startFollow(verticalOffset: Double) {
             follow?.cancel()
             val followingEpoch = epoch
             follow =
                 clock.schedule(Duration.ofMillis(50)) {
                     queue.execute following@{
-                        if (
-                            closed.get() ||
-                                context.cancellation.isCancelled() ||
-                                followingEpoch != epoch
-                        )
-                            return@following
                         try {
+                            if (!followReady(followingEpoch, verticalOffset)) return@following
                             val anchor = checkNotNull(binding)
-                            if (
-                                !scope.isCurrent() ||
-                                    anchor.instance !== player.instance ||
-                                    !anchor.snapshot.get().valid
-                            ) {
+                            val snapshot = anchor.snapshot.get()
+                            if (!snapshot.valid) {
                                 context.cancellation.cancel(DialogueEndReason.HOST_CHANGED)
                                 return@following
                             }
                             renewHudIfDue()
                             val pose = checkNotNull(transform)
                             val next =
-                                NpcPanelTransform.from(anchor.snapshot.get(), eye())
+                                panelPose(snapshot)
                                     .withVerticalOffset(verticalOffset)
                                     .withSpeechHeight(pose.speechHeight)
                                     .withFold(pose.fold)
                             positionDisplays(next.position()).whenComplete { _, error ->
                                 queue.execute movement@{
-                                    if (closed.get() || followingEpoch != epoch) return@movement
+                                    if (!followReady(followingEpoch, verticalOffset))
+                                        return@movement
                                     if (error != null) {
-                                        context.cancellation.cancel(DialogueEndReason.HOST_CHANGED)
+                                        if (missingPack(error)) startFollow(verticalOffset)
+                                        else
+                                            context.cancellation.cancel(
+                                                DialogueEndReason.HOST_CHANGED
+                                            )
                                         return@movement
                                     }
                                     transform = next
+                                    advanceSpeakerLabel(next.origin.y() - snapshot.feet.y())
+                                    sceneSpeakerWidget?.let { heading ->
+                                        sceneNameplatePose?.update(
+                                            nameplatePosition(heading, next),
+                                            remainingNameplateRise(),
+                                        )
+                                    }
+                                    if (!followReady(followingEpoch, verticalOffset))
+                                        return@movement
                                     geometries.computeIfPresent(context.generation) { key, old ->
                                         Geometry(next, old.fronts, key, old.choiceBounds)
                                     }
@@ -948,6 +1186,8 @@ internal constructor(
                     epoch++
                     writes.forEach { it.completeExceptionally(CancellationException()) }
                     writes.clear()
+                    labelOpeningTask?.cancel()
+                    labelOpening?.completeExceptionally(CancellationException())
                     follow?.cancel()
                     targets.clear(context.generation)
                     geometries.remove(context.generation)
@@ -978,34 +1218,69 @@ internal constructor(
             return cleanupView
         }
 
-        private fun releaseVisibleOutput() {
-            panels.values.forEach { pair ->
-                pair.displays.filterNotNull().forEach(resources::release)
+        private fun releaseVisibleOutput(): CompletionStage<Void> {
+            visibleOutputRetirement?.let {
+                return it
             }
+            val result = CompletableFuture<Void>()
+            visibleOutputRetirement = result.minimalCompletionStage()
+            val removals = ArrayList<CompletableFuture<*>>()
+            fun retire(pair: PanelPair) {
+                if (pair.ready.isDone && !pair.ready.isCompletedExceptionally)
+                    removals.add(pair.release().toCompletableFuture())
+                else {
+                    // Pending or rejected preparations retain the scope's existing late cleanup.
+                    pair.displays.filterNotNull().forEach {
+                        removals.add(resources.release(it).toCompletableFuture())
+                    }
+                }
+            }
+            panels.values.forEach(::retire)
             panels.clear()
-            releaseBackdrop()
+            backdrop?.let(::retire)
+            backdrop = null
             hud?.let(resources::release)
             hud = null
+            CompletableFuture.allOf(*removals.toTypedArray()).whenComplete { _, error ->
+                queue.execute {
+                    releaseSceneNameplate()
+                    if (error == null) result.complete(null)
+                    else result.completeExceptionally(error)
+                }
+            }
+            return checkNotNull(visibleOutputRetirement)
+        }
+
+        private fun releaseSceneNameplate() {
+            sceneNameplate?.let(resources::release)
+            sceneNameplate = null
+            sceneNameplatePose = null
+            sceneNameplateHeightOffset = 0.0
+            sceneSpeakerWidget = null
         }
 
         private fun finishCleanup(fadeError: Throwable? = null) {
             nativeBank = null
             effectRevision++
             cancelFadeTask()
-            panels.clear()
-            binding = null
-            transform = null
-            val retirement =
-                nativeCleanupDeadline?.let(resources::closeBy) ?: resources.closeAsync()
-            retirement.whenComplete { _, error ->
-                val failure = error ?: fadeError
-                if (failure == null) cleanup.complete(null)
-                else cleanup.completeExceptionally(failure)
+            releaseVisibleOutput().whenComplete { _, visibleError ->
+                queue.execute {
+                    binding = null
+                    transform = null
+                    val retirement =
+                        nativeCleanupDeadline?.let(resources::closeBy) ?: resources.closeAsync()
+                    retirement.whenComplete { _, error ->
+                        val failure = error ?: visibleError ?: fadeError
+                        if (failure == null) cleanup.complete(null)
+                        else cleanup.completeExceptionally(failure)
+                    }
+                }
             }
         }
     }
 
     private companion object {
+        val SPEAKER_RISE = Duration.ofMillis(250)
         val FADE_TICK = Duration.ofMillis(50)
         val NATIVE_FADE = Duration.ofMillis(250)
         val NATIVE_CLOSE_GRACE = Duration.ofMillis(500)

@@ -12,12 +12,15 @@ import gg.grounds.dialogue.core.validation.ValidationLimits
 import gg.grounds.dialogue.minestom.DialogueServices
 import gg.grounds.dialogue.minestom.MinestomDialogueRequest
 import gg.grounds.dialogue.minestom.MinestomDialogueSpeechListener
+import gg.grounds.dialogue.minestom.SceneNameplateMotion
 import gg.grounds.dialogue.minestom.input.InputProfile
 import gg.grounds.dialogue.presentation.DialoguePresenter
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
+import java.time.Duration
 import java.util.HexFormat
+import java.util.function.Supplier
 import net.minestom.server.coordinate.Pos
 import net.minestom.testing.Env
 import net.minestom.testing.EnvTest
@@ -91,9 +94,43 @@ class RequestPropertiesConsumerTest {
         assertEquals(4L, request.openingImpulse)
         assertSame(MinestomDialogueSpeechListener.NO_OP, request.speechListener)
         LegacyRequestConsumer.verify(request)
+        var returned = 0
+        val motion = SceneNameplateMotion { _, _ ->
+            object : SceneNameplateMotion.Lease {
+                override fun update(position: Pos, duration: Duration) = Unit
+
+                override fun close() {
+                    returned++
+                }
+            }
+        }
+        val withHooks =
+            MinestomDialogueRequest(
+                requestId = request.requestId,
+                player = request.player,
+                hostGeneration = request.hostGeneration,
+                content = request.content,
+                services = request.services,
+                context = request.context,
+                locale = request.locale,
+                preferences = request.preferences,
+                speakers = request.speakers,
+                actors = request.actors,
+                controls = request.controls,
+                openingImpulse = request.openingImpulse,
+                hideSceneNameplate = Supplier { AutoCloseable { returned++ } },
+                sceneNameplateMotion = motion,
+            )
+        assertSame(MinestomDialogueSpeechListener.NO_OP, withHooks.speechListener)
+        assertSame(motion, withHooks.sceneNameplateMotion)
+        withHooks.hideSceneNameplate!!.get()!!.close()
+        withHooks.sceneNameplateMotion!!.rise(Pos.ZERO, Duration.ZERO)!!.close()
+        assertEquals(2, returned)
+        LegacyRequestConsumer.verify(withHooks)
         val origins =
             listOf(
                     MinestomDialogueRequest::class.java,
+                    SceneNameplateMotion::class.java,
                     PresentationPreferences::class.java,
                     DialoguePresenter::class.java,
                 )

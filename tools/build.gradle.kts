@@ -11,6 +11,17 @@ kotlin {
 }
 
 val signatureRuntime by configurations.creating
+val boundaryCompilerVersion = providers.provider {
+    configurations["kotlinCompilerClasspath"]
+        .resolvedConfiguration
+        .resolvedArtifacts
+        .single {
+            it.moduleVersion.id.name == "kotlin-compiler-embeddable"
+        }
+        .moduleVersion
+        .id
+        .version
+}
 
 dependencies {
     implementation(project(":dialogue-core"))
@@ -24,6 +35,7 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    doFirst { systemProperty("boundary.compilerVersion", boundaryCompilerVersion.get()) }
     dependsOn(":dialogue-core:jar")
     systemProperty(
         "boundary.toolClasspath",
@@ -76,6 +88,7 @@ tasks.register<JavaExec>("checkSupportedSignatures") {
     description = "Checks supported Kotlin/Java declarations in explicitly selected SDK artifacts."
     classpath = sourceSets.main.get().output + signatureRuntime
     mainClass.set("gg.grounds.dialogue.tools.SupportedSignatureChecker")
+    doFirst { systemProperty("boundary.compilerVersion", boundaryCompilerVersion.get()) }
     args(
         providers
             .gradleProperty("boundaryArguments")

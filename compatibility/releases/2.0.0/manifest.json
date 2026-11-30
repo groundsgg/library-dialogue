@@ -1,0 +1,365 @@
+{
+  "cli": {
+    "file": "dialogue-cli-2.0.0.zip",
+    "sha256": "1de34bf96cacf7b66f5f539610c9f2cfa682a06dd1e3b1db8225fb661e607dbc"
+  },
+  "consumers": {
+    "java": {
+      "classHashes": {
+        "example/Consumer$1.class": "7cc280c50c5239bf67988f4520a0a311369ec85668029616f6727b2caa9e5a00",
+        "example/Consumer$2.class": "ccdc80ffadced1af84321b8a7200663b13e02899eef8e8d3ab5b434b71186de7",
+        "example/Consumer.class": "22c232ecd0d7c6722ceb55302f5d36d36bd30be32f90c908c8267c714804cde1"
+      },
+      "classes": "classes/java",
+      "project": "consumers/java",
+      "requiredModules": [
+        "dialogue-core",
+        "dialogue-json",
+        "dialogue-presentation"
+      ],
+      "sourceFiles": [
+        "consumers/java/build.gradle.kts",
+        "consumers/java/settings.gradle.kts",
+        "consumers/java/src/main/java/example/Consumer.java",
+        "consumers/java/src/test/java/example/PublicTestkitTest.java"
+      ],
+      "task": "runBinaryCompatibility"
+    },
+    "kotlin": {
+      "classHashes": {
+        "example/ConsumerKt.class": "12674b85419831bcb5989ae33df30a82b3f31ab7f18f7c71bb31e9490bd726b9"
+      },
+      "classes": "classes/kotlin",
+      "project": "consumers/kotlin",
+      "requiredModules": [
+        "dialogue-core",
+        "dialogue-json",
+        "dialogue-presentation"
+      ],
+      "sourceFiles": [
+        "consumers/kotlin/build.gradle.kts",
+        "consumers/kotlin/settings.gradle.kts",
+        "consumers/kotlin/src/main/kotlin/example/Consumer.kt",
+        "consumers/kotlin/src/test/kotlin/example/PublicTestkitTest.kt"
+      ],
+      "task": "runBinaryCompatibility"
+    },
+    "native": {
+      "classHashes": {
+        "example/Consumer$1.class": "57e1c7c47dff2b089212f36946c310b7c69f2262e86d8679b1d2feb3993795c9",
+        "example/Consumer.class": "eb7deac0222de3a651e80a4119689bc0e2f80ea57eaf99ec7f34e731eaea012a",
+        "example/ConsumerTest.class": "4abfb31cb6a30fe56692fcced5a5e9c6dff9d2a5bba2b46c4bb5c990dc627746",
+        "example/KotlinNativeOptionsConsumerTest.class": "697bd7c9b5136bf875ce88702f41fc67954cd8a966a1439741413fecf3bf7e99",
+        "example/KotlinNativePipelineConsumerTest.class": "0bcd8aca849a8923eaa2282e9061a75f8f9ed0de6b34d507b0fa9f445f45569a",
+        "example/LegacyRequestConsumer$1.class": "1a2546b610b7dcebc192920023df89f7e8d7adf4094ef0b5224c96187f32979f",
+        "example/LegacyRequestConsumer.class": "6b3ca053e8c85c2e769ac51c5e2cabee5ef2521fae745707af4ed3c9cf9d6006",
+        "example/NativeOptionsConsumerTest.class": "72a3d0887d41b739836da2dadf5e99ad0e1aa9409c5df0c529dc85eeb92d9583",
+        "example/NativePipeline$1.class": "b74b67a0d70ed80bd3edc8a4d220657e5b09ba06f11a5c680d9a55bec8a31d1f",
+        "example/NativePipeline$2.class": "af2c4503b866c2d30b43e8f004dd8053fe4170254b6807048cdf9f08bc0ed897",
+        "example/NativePipeline$Wiring.class": "55d583cda4fa25f41099cb8a6be500784a4ebe63d3ff58d19ca1e322eab32ffa",
+        "example/NativePipeline.class": "914c45265dcc54b5c9557e91ba927aded680a4e96f6b62ca0e427abd090b13ab",
+        "example/NativePipelineConsumerTest.class": "1cee2fe2589a01736eb36b49cd72d328be038564851a54e15c0b9b08b18f7186",
+        "example/RequestPropertiesConsumerTest$kotlinPropertiesAndListenerDefaultLinkWithLegacyJavaAgainstPublishedJars$motion$1$1.class": "40af51b8fb222001ea2324064535b1ee00cd14534dabdaa1f5df95dcdfa9606f",
+        "example/RequestPropertiesConsumerTest.class": "d79f818eef5bf09dee8d16a891b34a04cf64eab4517e122879a9f09398d05f8a"
+      },
+      "classes": "classes/native",
+      "project": "consumers/native",
+      "requiredModules": [
+        "dialogue-core",
+        "dialogue-presentation",
+        "dialogue-minestom"
+      ],
+      "sourceFiles": [
+        "consumers/native/build.gradle.kts",
+        "consumers/native/frozen.gradle",
+        "consumers/native/settings.gradle.kts",
+        "consumers/native/src/main/java/example/Consumer.java",
+        "consumers/native/src/test/java/example/ConsumerTest.java",
+        "consumers/native/src/test/java/example/LegacyRequestConsumer.java",
+        "consumers/native/src/test/java/example/NativeOptionsConsumerTest.java",
+        "consumers/native/src/test/java/example/NativePipeline.java",
+        "consumers/native/src/test/java/example/NativePipelineConsumerTest.java",
+        "consumers/native/src/test/kotlin/example/KotlinNativeOptionsConsumerTest.kt",
+        "consumers/native/src/test/kotlin/example/NativePipelineConsumerTest.kt",
+        "consumers/native/src/test/kotlin/example/RequestPropertiesConsumerTest.kt"
+      ],
+      "task": "runFrozenNativeCompatibility"
+    }
+  },
+  "files": {
+    "classes/java/example/Consumer$1.class": "7cc280c50c5239bf67988f4520a0a311369ec85668029616f6727b2caa9e5a00",
+    "classes/java/example/Consumer$2.class": "ccdc80ffadced1af84321b8a7200663b13e02899eef8e8d3ab5b434b71186de7",
+    "classes/java/example/Consumer.class": "22c232ecd0d7c6722ceb55302f5d36d36bd30be32f90c908c8267c714804cde1",
+    "classes/kotlin/example/ConsumerKt.class": "12674b85419831bcb5989ae33df30a82b3f31ab7f18f7c71bb31e9490bd726b9",
+    "classes/native/example/Consumer$1.class": "57e1c7c47dff2b089212f36946c310b7c69f2262e86d8679b1d2feb3993795c9",
+    "classes/native/example/Consumer.class": "eb7deac0222de3a651e80a4119689bc0e2f80ea57eaf99ec7f34e731eaea012a",
+    "classes/native/example/ConsumerTest.class": "4abfb31cb6a30fe56692fcced5a5e9c6dff9d2a5bba2b46c4bb5c990dc627746",
+    "classes/native/example/KotlinNativeOptionsConsumerTest.class": "697bd7c9b5136bf875ce88702f41fc67954cd8a966a1439741413fecf3bf7e99",
+    "classes/native/example/KotlinNativePipelineConsumerTest.class": "0bcd8aca849a8923eaa2282e9061a75f8f9ed0de6b34d507b0fa9f445f45569a",
+    "classes/native/example/LegacyRequestConsumer$1.class": "1a2546b610b7dcebc192920023df89f7e8d7adf4094ef0b5224c96187f32979f",
+    "classes/native/example/LegacyRequestConsumer.class": "6b3ca053e8c85c2e769ac51c5e2cabee5ef2521fae745707af4ed3c9cf9d6006",
+    "classes/native/example/NativeOptionsConsumerTest.class": "72a3d0887d41b739836da2dadf5e99ad0e1aa9409c5df0c529dc85eeb92d9583",
+    "classes/native/example/NativePipeline$1.class": "b74b67a0d70ed80bd3edc8a4d220657e5b09ba06f11a5c680d9a55bec8a31d1f",
+    "classes/native/example/NativePipeline$2.class": "af2c4503b866c2d30b43e8f004dd8053fe4170254b6807048cdf9f08bc0ed897",
+    "classes/native/example/NativePipeline$Wiring.class": "55d583cda4fa25f41099cb8a6be500784a4ebe63d3ff58d19ca1e322eab32ffa",
+    "classes/native/example/NativePipeline.class": "914c45265dcc54b5c9557e91ba927aded680a4e96f6b62ca0e427abd090b13ab",
+    "classes/native/example/NativePipelineConsumerTest.class": "1cee2fe2589a01736eb36b49cd72d328be038564851a54e15c0b9b08b18f7186",
+    "classes/native/example/RequestPropertiesConsumerTest$kotlinPropertiesAndListenerDefaultLinkWithLegacyJavaAgainstPublishedJars$motion$1$1.class": "40af51b8fb222001ea2324064535b1ee00cd14534dabdaa1f5df95dcdfa9606f",
+    "classes/native/example/RequestPropertiesConsumerTest.class": "d79f818eef5bf09dee8d16a891b34a04cf64eab4517e122879a9f09398d05f8a",
+    "consumers/java/build.gradle.kts": "dc13b9c826e847beecc1b551dc9cabd2466dcd7bc9f74841a00af40bf71edc85",
+    "consumers/java/settings.gradle.kts": "9d5b8be75757128e1033e57b20cb9416a19ac2cab2c3db30b9c7515333084da1",
+    "consumers/java/src/main/java/example/Consumer.java": "2d0afe964cb7085ff7878ed8b20d3b8d690da5497acb21561af430ca84537253",
+    "consumers/java/src/test/java/example/PublicTestkitTest.java": "25b075bbf8d253d75ccd3ddc95d9621780e22faeadc0598fbba0c54c92f5d604",
+    "consumers/kotlin/build.gradle.kts": "f3d398832f848bb04bab4bb2d981e65f6a3c68848b437367a7d4e0ad1bbf6971",
+    "consumers/kotlin/settings.gradle.kts": "5600c1b8850842cfc95f8368f78b7c16e0486accc25121a63ac7978f7bc74be5",
+    "consumers/kotlin/src/main/kotlin/example/Consumer.kt": "d4e3ce0e8366c5feec105dc39ee1bad3a23c35ceee41881016976c7783464112",
+    "consumers/kotlin/src/test/kotlin/example/PublicTestkitTest.kt": "a9da7f9468783323a6ac36076aa296daee74ee9294255e5644a02b56ea3a748d",
+    "consumers/native/build.gradle.kts": "f12660d620705d40257d30adbaa4c8496138201293c9ad7c7f23321d13f03ff6",
+    "consumers/native/frozen.gradle": "ef70e603c0b4176b7cf22194ac7eb333ffad1331a23d1a5a8b99dd91899b4cac",
+    "consumers/native/settings.gradle.kts": "eb924ca0a559ead6dc6295df9d00de6474f800c3d8d00dd0976b978b6b7995ab",
+    "consumers/native/src/main/java/example/Consumer.java": "6d899ec749eb95a56c60b85a0fc0852ea9458197bcf196bbf7eef5b539dccb1a",
+    "consumers/native/src/test/java/example/ConsumerTest.java": "bb346311d76b8abc270989191ae74ad04c3179d6f77e3acc4b0a5a352b7e800e",
+    "consumers/native/src/test/java/example/LegacyRequestConsumer.java": "7f3ecf6ab554c03f299437252a2a522db7249ece9501eca7061d7014a977b302",
+    "consumers/native/src/test/java/example/NativeOptionsConsumerTest.java": "2c1600e135d241edcd9ef769a28b26cc2bc4269d1cbf9834d04388a8419807bf",
+    "consumers/native/src/test/java/example/NativePipeline.java": "8440a9902320f88d7b5531dfad97bc039fd447b0efd319171791d250f5765523",
+    "consumers/native/src/test/java/example/NativePipelineConsumerTest.java": "2bbe09c3b255c07334ec8c0e46c390b845ec75953b02bb3e9940e5a2280b10a6",
+    "consumers/native/src/test/kotlin/example/KotlinNativeOptionsConsumerTest.kt": "70bfb29b47f7e933b0b2051567f0334d25eff7ef48c22b3ae0690979d96c3a53",
+    "consumers/native/src/test/kotlin/example/NativePipelineConsumerTest.kt": "b4acf0e0089fd4d3a0f9823163a09b0269586c1a4df14ca431dc48606a9db4a9",
+    "consumers/native/src/test/kotlin/example/RequestPropertiesConsumerTest.kt": "89d8f065dd06f55010ce55ab1261ee02f6f06b437981111c08f4647413501667",
+    "evidence/boundary/source-signatures.tsv": "b62dcb4209443f71b2f3f861ff940c025982c43de6f3b54aaccfd2a1a9125643",
+    "evidence/boundary/supported-signatures.log": "cf94ca8bd5ddf04f2a7adbc310030f1bca1ce0dbee51ddbce1ad2888309c5140",
+    "evidence/freeze-java.log": "3180f5fd0de51d89d6a3a7f90862524617b2698a930b1e652c6885cf49434c17",
+    "evidence/freeze-kotlin.log": "54223e0384a4167ebf5db36e077c2bd0db29b88e32fa293b8cfe01e9bd1f599f",
+    "evidence/freeze-native.log": "535765ddfeb2d9d56300146f8bcaf0ea57a30a2fdf2006dde4161aeade60a467",
+    "evidence/frozen-runtime.json": "1acc1dfa35c7da999908fb9de7016a4f52a5ac2c87c63328d92041d8950c5f78",
+    "evidence/frozen-runtime/java.log": "f626f76b248c5e07f181b6a0a05b6b8e2af0061e7d7578b980e09766abde40e3",
+    "evidence/frozen-runtime/kotlin.log": "5a6cb5b5bf61d9c2d4f7dea4c97d73c46f6b8b98a8e02b46a4ac1208c3065275",
+    "evidence/frozen-runtime/native.log": "d98c51720b337161da5a0a3b174ba23d9931777ecbfda6fbfbf8530ea0d75f07",
+    "evidence/probe-compile-old-only.log": "fb9a453fe59b59e160dea75ac2dc99babd1a224889f5c3e3c91eead78b88e38f",
+    "evidence/sibling-origins/old-minestom-new-presentation-core.tsv": "c53ed5aa4c0af64d2a6c4f6172238dbc484917c2c365ab3925993a5094b251a6",
+    "evidence/sibling-origins/old-only.tsv": "3aeab9326a946e191557d5324a6a00cb73baa49d77de023d561c8e9243512a9a",
+    "evidence/sibling-origins/old-presentation-new-core.tsv": "14d59d8515bd2af4c055ffc537a5bac68b9f348c71d535f4097f4da4909eb484",
+    "evidence/siblings.json": "3845f72ea47f23d55d7e711c700d01ecfedc74a48849c6c444d2a084123faed1",
+    "evidence/siblings/helper-contracts.log": "dbb6cdcce3fa8f886de8339d83773dc9a5a6da48b4f58350dc85a3d2c235090c",
+    "evidence/siblings/missing-helper-negative.log": "7fea150828652c97d1b8d8a46bbc52ed07a322a4652afb6a9c719d9a3799bca7",
+    "evidence/siblings/old-minestom-new-presentation-core.log": "049a300b4641d8209f7212c967455f6b585ba126e42454083a9fdbc590e44979",
+    "evidence/siblings/old-only.log": "eb677b380ace475c530badc4cbac78c0204d10a72dc5f239a6d3e9e9938dd994",
+    "evidence/siblings/old-presentation-new-core.log": "f30dbd626f1ac7df43f1d6bf78aaa3c4a14bff7e95c57c042c76f24ff501f9a8",
+    "evidence/siblings/third-party-dependencies.log": "0018b76e1df4fa4d503636903d6d15a9c158b55bc1dbf0250fcda08c1076c324",
+    "evidence/third-party-dependencies.log": "1d0d711769b14c106c905d2eebee0434721b44922b831fcc0e3a6263975c605b",
+    "jvm/dialogue-cli.json": "17914cb38b6a615f108efb262b467c87271a65e7c001e840897ecfc26a12a58e",
+    "jvm/dialogue-core.json": "0a15528b1b7f62e1a8af5899e0d58bda50b6359a64bb8690da965cd6b55c5b24",
+    "jvm/dialogue-json.json": "7471eb3e6daced80588517b9fea92aa2ee3f5d4e064398321eb09ecf2e91c9fd",
+    "jvm/dialogue-minestom.json": "fd7639edcacfbafb2a8cb829ade382d5eb43800072c0ee943e3b1973c4e26280",
+    "jvm/dialogue-presentation.json": "cb44be031530dd54e80e20a24b8d83d6073a6fade7e009a975493fce901502f5",
+    "jvm/dialogue-testkit.json": "e7dbc694f9e056f9fa24e19a2a37cb04141bfd15411f4fe978fbf27e60db75dc",
+    "qualification-inputs/inputs/artifacts.tar": "1024a137ec37885b8616d33452532d91d3875dc3b16195f6d7ba5dc6601750cc",
+    "qualification-inputs/inputs/binary-consumers.tar": "74a75eee2d37d18f60ac69cdc1e02f157239070f55428f87fb8494ce1745756f",
+    "qualification-inputs/inputs/boundary.tar": "0d4775d5ac50f0b96926b42755125154f75e0c79c064bfe08ed66fe8e6517e83",
+    "qualification-inputs/inputs/build.tar": "ca8fc3f0932c54f8254b15d81d11347e718cd051de45dc073b6598e512d42053",
+    "qualification-inputs/inputs/cli.tar": "2920e56c88f83b5b4c5bb9b397698b7b02965ad5cce140f1193803dd12e90487",
+    "qualification-inputs/inputs/format.tar": "c69c01d4bba7e7ed4ec7a94ee526f129758b202b9ac72ae3f9ed1be277073973",
+    "qualification-inputs/inputs/major.tar": "01f0a435b4bc519fe3d2a53ad73939359372a5796433ac749c5634fe1b8ac38f",
+    "qualification-inputs/inputs/siblings.tar": "9aae0d96cf815af70288dc998fc32924607444eba1180087bab9bd20204ab51a",
+    "qualification-inputs/inputs/source-consumers.tar": "1758c3ec126e97e714b16157a50dff58b593bda96ba76f7b84fa0fc5c16b52a3",
+    "qualification-inputs/inputs/tests.tar": "74d0815e433fdf05a6c96e01d304b1988ada8c3042e00db320427b977e28f0d7",
+    "qualification.json": "3008d0a37f47cff32d6ee8d77e5cceea0445be2be5408b742dfc5831f3f982b0",
+    "siblings/anchor.json": "25ab988521a6dc1a4dcebb44f41db15b2478446e7549d9f1e9302587de7f428b",
+    "siblings/probe.jar": "cbafbe26889b7e996b2221e00175ceb42f3f3f91b717a27cd296b0b80db07331",
+    "siblings/project/build.gradle.kts": "cdc0ca62dd232f3bf5b527b4d2b837e9c27d9c616430747049895261a1e57e43",
+    "siblings/project/gradle.lockfile": "1ecf762da86ea5b5580e5aa70f39ae43ec5c4ef86a58f9ef54b9ecbf9f334af0",
+    "siblings/project/settings.gradle.kts": "83b0d3b1dca27edf03f30c7de6f6edafaf1550abc21f61404c429f9877bef70b",
+    "siblings/project/src/main/java/example/SiblingLinkageProbe.java": "f3845ae12c2f8ae3abdd5be647d75ae2844b2bf8f51f2dc9cffccddbbd4e65fb",
+    "siblings/project/src/main/java/example/SiblingNativePipeline.java": "ecc9fce866ccbdd8c08c4a513faa2c9995c53d84c3e6ebf3a5781602a3799d69",
+    "supported-source.json": "93b4e31d00f0131ee4050a4d49dc09aec3bbcb59bb64ceca527477615c09a932"
+  },
+  "format": 1,
+  "modules": {
+    "dialogue-cli": {
+      "coordinate": "gg.grounds:dialogue-cli:2.0.0",
+      "inventory": "jvm/dialogue-cli.json",
+      "publications": {
+        "jar": {
+          "file": "dialogue-cli-2.0.0.jar",
+          "sha256": "f928499b0f135cc7ca1d7acc8a9bfdfae29b9c42301891ca4207e24850c222a3"
+        },
+        "javadoc": {
+          "file": "dialogue-cli-2.0.0-javadoc.jar",
+          "sha256": "c9bdf74d9c63d4ac952bfb7cf4c965b7299a4fc996fca1c8f684e347925567a5"
+        },
+        "module": {
+          "file": "dialogue-cli-2.0.0.module",
+          "sha256": "ba7a6449396ca17d1ab9131ed01ac231f0db941562d35663134f1bb478e3cab8"
+        },
+        "pom": {
+          "file": "dialogue-cli-2.0.0.pom",
+          "sha256": "acea7e76601caeb0cfe383a22398d4a640a23d686d7bcca3924be87ac01effe1"
+        },
+        "sources": {
+          "file": "dialogue-cli-2.0.0-sources.jar",
+          "sha256": "7f97fc7105ab9660b25a3555f05a6cfc4ee2c873d66c0287de0afbed5a28ba43"
+        }
+      }
+    },
+    "dialogue-core": {
+      "coordinate": "gg.grounds:dialogue-core:2.0.0",
+      "inventory": "jvm/dialogue-core.json",
+      "publications": {
+        "jar": {
+          "file": "dialogue-core-2.0.0.jar",
+          "sha256": "7d0c81247de2efbce49eafadeb5911dc7659e1bb62a07fe660b64080de2c3189"
+        },
+        "javadoc": {
+          "file": "dialogue-core-2.0.0-javadoc.jar",
+          "sha256": "c7f298ac2ba3a2852298caaab3d0b49068748a17d54870afc9c89d7599b8375b"
+        },
+        "module": {
+          "file": "dialogue-core-2.0.0.module",
+          "sha256": "fb8b51a7614ccc41e9307d281b84056e43bd7086b3b5a094ee8b9a711cb31163"
+        },
+        "pom": {
+          "file": "dialogue-core-2.0.0.pom",
+          "sha256": "3c245170b509f8bf7d615358ed1f9244a1743d699933243bf4117fe761c0ab83"
+        },
+        "sources": {
+          "file": "dialogue-core-2.0.0-sources.jar",
+          "sha256": "39c5d8512eb2f7fa790669c48863a95c07964967fb897afb14e6ba34da579385"
+        }
+      }
+    },
+    "dialogue-json": {
+      "coordinate": "gg.grounds:dialogue-json:2.0.0",
+      "inventory": "jvm/dialogue-json.json",
+      "publications": {
+        "jar": {
+          "file": "dialogue-json-2.0.0.jar",
+          "sha256": "42a359431d81e7361e0cb92de2def417e8d5250e3acdfafeebe16147fa12f196"
+        },
+        "javadoc": {
+          "file": "dialogue-json-2.0.0-javadoc.jar",
+          "sha256": "2992f7afbb9efedb64ba84fe333f99932315e438760bf998b4805932d0bfc219"
+        },
+        "module": {
+          "file": "dialogue-json-2.0.0.module",
+          "sha256": "a1589bd59a9469b073f564f02d3457e1cf831dbf01831c05c57d5a2e7dca1294"
+        },
+        "pom": {
+          "file": "dialogue-json-2.0.0.pom",
+          "sha256": "10519ba9942083bc330ea3936b14c11c1370ab2171f628e844e3935ebd6d7576"
+        },
+        "sources": {
+          "file": "dialogue-json-2.0.0-sources.jar",
+          "sha256": "892278ca5babf4a25ace2d83336ac18cf9fce58dab519e48a84f688020356db1"
+        }
+      }
+    },
+    "dialogue-minestom": {
+      "coordinate": "gg.grounds:dialogue-minestom:2.0.0",
+      "inventory": "jvm/dialogue-minestom.json",
+      "publications": {
+        "jar": {
+          "file": "dialogue-minestom-2.0.0.jar",
+          "sha256": "d1bc00f030e37598e7406087a6d1e51b34f25a152fc0a175b73d59c88aab5050"
+        },
+        "javadoc": {
+          "file": "dialogue-minestom-2.0.0-javadoc.jar",
+          "sha256": "8156841d793168e849434083c36ccd362cbeec8150018a4f9a1bc1dd69f0e70f"
+        },
+        "module": {
+          "file": "dialogue-minestom-2.0.0.module",
+          "sha256": "4bf2d8c9fd1926ed165d643823ab94af8f9247a8bb0ba4ba1fa0f45093c6a45d"
+        },
+        "pom": {
+          "file": "dialogue-minestom-2.0.0.pom",
+          "sha256": "fcc6d07bb9245ec16af2815572f8891fea56995ec308898c81a155e895ca79f2"
+        },
+        "sources": {
+          "file": "dialogue-minestom-2.0.0-sources.jar",
+          "sha256": "029e9d3989fa164fc0451350eadb500ed73bd6e8fc7c51931a012962aaaf5585"
+        }
+      }
+    },
+    "dialogue-presentation": {
+      "coordinate": "gg.grounds:dialogue-presentation:2.0.0",
+      "inventory": "jvm/dialogue-presentation.json",
+      "publications": {
+        "jar": {
+          "file": "dialogue-presentation-2.0.0.jar",
+          "sha256": "e17ab663b84c2905dcce757793af4b170d13e2d8acc422ee4d0e6a60063ce740"
+        },
+        "javadoc": {
+          "file": "dialogue-presentation-2.0.0-javadoc.jar",
+          "sha256": "ca8173fc7f3048f3b97fc5ff7819f608a5a5182dd76f76f415b44ed54b3d2282"
+        },
+        "module": {
+          "file": "dialogue-presentation-2.0.0.module",
+          "sha256": "6062f7c101d449f297f4ba1e85e1dd7b555d16aa85188b3763d483e27a1098ca"
+        },
+        "pom": {
+          "file": "dialogue-presentation-2.0.0.pom",
+          "sha256": "77615096ecc33fc0898a16a71c9f9cf2859bbed17d4df037de5c640c06d0ba07"
+        },
+        "sources": {
+          "file": "dialogue-presentation-2.0.0-sources.jar",
+          "sha256": "b776f3cd3925ba9efe8e181245561af5a2e475f1d997923bcfb13219abf68725"
+        }
+      }
+    },
+    "dialogue-testkit": {
+      "coordinate": "gg.grounds:dialogue-testkit:2.0.0",
+      "inventory": "jvm/dialogue-testkit.json",
+      "publications": {
+        "jar": {
+          "file": "dialogue-testkit-2.0.0.jar",
+          "sha256": "b41c01b173160254e796de811cd617bd0d476a908d350ebf119be8b5e4b266e2"
+        },
+        "javadoc": {
+          "file": "dialogue-testkit-2.0.0-javadoc.jar",
+          "sha256": "cd349c242392362d464eed1b8e267657c8f12d405d3be93ef83ee124503eb863"
+        },
+        "module": {
+          "file": "dialogue-testkit-2.0.0.module",
+          "sha256": "2a91eff6521d0068a6667bf1b8645b7bea3308b1a360aeae78f311cb138c4dae"
+        },
+        "pom": {
+          "file": "dialogue-testkit-2.0.0.pom",
+          "sha256": "019a3edc58c0adcf7d17fd7483c6a3e785e5bdd74026c127519c6f161f9513c8"
+        },
+        "sources": {
+          "file": "dialogue-testkit-2.0.0-sources.jar",
+          "sha256": "78d0e673867b4bf8bc6dfac894c314ed856125503d7796d267ec5313cc834261"
+        }
+      }
+    }
+  },
+  "origin": "isolated-final-source-qualification-not-downloaded-release",
+  "policy": "jvm-conservative-v2-retain-members",
+  "qualification": "qualification.json",
+  "reference": {
+    "breaksSha256": "9f49bff31e7da94631506372329379c308be9a635d04f70be4e3824d2915e34b",
+    "manifestSha256": "52c5616f41d6180de67552bcf9798556cb3ff453faee8cfa70c82d13e83462c0"
+  },
+  "role": "accepted-release-api-baseline",
+  "schemas": {
+    "schemas/dialogue-v1.schema.json": "7082cc0823fba8cf009eecb0e97f813736cfd71440739824ad2847edb4d67c6d",
+    "schemas/host-catalog-v1.schema.json": "7e7b10ae22f3d839d7d02b37241e1fde660d0612d2d61e19bfad730381650529",
+    "schemas/texts-v1.schema.json": "7889d42943e3793f8a6a62f8be3424069f21ac66cbdd71e1ea816a71f1350aaa"
+  },
+  "siblings": {
+    "anchor": "siblings/anchor.json",
+    "probe": "siblings/probe.jar",
+    "project": "siblings/project"
+  },
+  "source": {
+    "archiveSha256": "3645ad3c863a896fc979783262c1d2c50be0c8e0fed6a9601a66a1e5199ff3d9",
+    "commit": "4aef4d45468dade10f5a7d1406118c20f696f09e",
+    "tree": "25a725ecb34001acfd5580b0801b795466293c69"
+  },
+  "targetMajor": 2,
+  "tools": {
+    "gradle": "9.5.1",
+    "java": 25,
+    "kotlin": "2.4.0"
+  },
+  "version": "2.0.0"
+}

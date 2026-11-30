@@ -13,6 +13,7 @@ import kotlin.math.ceil
 import kotlin.math.max
 
 /** Lays out generic PANELS; selection growth leaves the choice hit rectangles unchanged. */
+@OptIn(gg.grounds.dialogue.core.InternalDialogueApi::class)
 internal object PanelFrameComposer {
     fun compose(input: GraphicalFrameInput): WidgetFrame {
         val view = input.view
@@ -40,26 +41,12 @@ internal object PanelFrameComposer {
                 input.theme,
                 input.transition,
             )
-        val name = ResolvedText(view.speaker, view.localeTag)
-        val nameLayout = layout(name, metrics, layout.width - 2 * layout.padding, 1)
-        val nameWidth = max(nameLayout.width + 2 * layout.padding, 40.0)
-        val nameHeight = metrics.lineHeight() + layout.padding
-        val nameX = (layout.width - nameWidth) / 2
-        val nameY = -nameHeight - layout.gap
         widgets +=
-            widget(
-                "speaker",
-                Kind.SPEAKER,
-                Rect(nameX, nameY, nameWidth, nameHeight),
-                name,
-                nameLayout,
-                (nameWidth - nameLayout.width) / 2,
-                (nameHeight - nameLayout.height) / 2,
-                Graphemes.split(name.plain).size,
-                false,
-                true,
-                null,
-                input.theme,
+            NpcSpeakerHeading.compose(
+                view.speaker,
+                view.localeTag,
+                metrics,
+                layout,
                 input.transition,
             )
         val window =

@@ -150,3 +150,89 @@ class SiblingGuardTests(unittest.TestCase):
                         self.assertEqual('exact-old-set', tool.reproduce_anchor(work, manifest, work))
                         self.assertEqual(exported, (work / 'old-source/gradlew.bat').read_bytes())
                         build.assert_called_once()
+
+    def test_review_accepted_old_jars_stay_private_when_external_repository_changes(self):
+        import json
+        from types import SimpleNamespace
+        tool=self.tool()
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);oldrepo=root/'old';newrepo=root/'new';private=root/'archive';private.mkdir()
+            oldbuild=root/'old-build';mutantbuild=root/'mutant-build';oldbuild.mkdir();mutantbuild.mkdir()
+            oldjar=self.jar(oldbuild,'public static String marker() { return "old"; }')
+            mutant=self.jar(mutantbuild,'public static String marker() { return "mutated"; }')
+            modules={}
+            for module in tool.MODULES:
+                for repository,version in ((oldrepo,'2.0.0'),(newrepo,'candidate')):
+                    folder=repository/'gg/grounds'/module/version;folder.mkdir(parents=True)
+                    jar=folder/(module+'-'+version+'.jar')
+                    if module=='dialogue-core':jar.write_bytes(oldjar.read_bytes())
+                    else:
+                        with zipfile.ZipFile(jar,'w') as archive:archive.writestr('marker',module)
+                    (folder/(module+'-'+version+'.pom')).write_text('synthetic review POM')
+                selected=oldrepo/'gg/grounds'/module/'2.0.0'/(module+'-2.0.0.jar')
+                modules[module]={'coordinate':'gg.grounds:'+module+':2.0.0','version':'2.0.0','sha256':tool.sha(selected),
+                                 'pomSha256':tool.sha(selected.with_suffix('.pom'))}
+            source=root/'SiblingLinkageProbe.java'
+            source.write_text('''package example;
+                public class SiblingLinkageProbe {
+                  public static class Agent { public static void premain(String x, java.lang.instrument.Instrumentation i) {} }
+                  public static void main(String[] args) throws Exception {
+                    Class<?> queue;
+                    try { queue=Class.forName("gg.grounds.dialogue.core.internal.SerialCommandQueue"); }
+                    catch(ClassNotFoundException x) { throw new NoClassDefFoundError("gg/grounds/dialogue/core/internal/SerialCommandQueue"); }
+                    if(!"old".equals(queue.getMethod("marker").invoke(null))) throw new AssertionError("mutated old jar executed");
+                    var lines=new java.util.ArrayList<String>();
+                    for(int i=0;i<args.length;i+=2) {
+                      var path=java.nio.file.Path.of(args[i]);
+                      var sha=java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(java.nio.file.Files.readAllBytes(path)));
+                      if(!sha.equals(args[i+1])) throw new AssertionError("wrong origin digest");
+                      lines.add(path+"\\t"+sha);
+                    }
+                    java.nio.file.Files.write(java.nio.file.Path.of(System.getProperty("dialogue.sibling.originReport")),lines);
+                    for(String marker:new String[]{"OLD_PRESENTER_QUEUE_ACK_OK","OLD_PRESENTER_LATE_ACQUISITION_OK","OLD_PRESENTER_CLEANUP_FENCE_OK uncertain=false","OLD_PRESENTER_CLEANUP_FENCE_OK uncertain=true","OLD_NATIVE_PIPELINE_HANDOFF_OK","RUNTIME_SDK_ORIGINS_OK","FROZEN_SIBLING_PROBE_OK"}) System.out.println(marker);
+                  }
+                }''')
+            classes=root/'probe-classes'
+            subprocess.run([tool.jdk('javac'),'-d',str(classes),str(source)],check=True,capture_output=True)
+            probe=private/'probe.jar'
+            with zipfile.ZipFile(probe,'w') as out:
+                out.writestr('META-INF/MANIFEST.MF','Manifest-Version: 1.0\nPremain-Class: example.SiblingLinkageProbe$Agent\n\n')
+                for file in classes.rglob('*.class'):out.write(file,file.relative_to(classes))
+            manifest={'role':'release-api-sibling-reference','source':{'gitArchivePrefix':'library-dialogue/'},'modules':modules,
+                      'probeClasses':tool.class_hashes(classes),'probeJarSha256':tool.sha(probe)}
+            (private/'anchor.json').write_text(json.dumps(manifest))
+            reference=SimpleNamespace(manifest={'role':'accepted-release-api-baseline','siblings':{'anchor':'anchor.json','probe':'probe.jar','project':'project'}})
+            external=oldrepo/'gg/grounds/dialogue-core/2.0.0/dialogue-core-2.0.0.jar'
+            def mutate(*args):external.write_bytes(mutant.read_bytes());return []
+            work=root/'matrix'
+            with patch.object(tool,'HELPERS',(OWNER,)),patch.object(tool,'dependencies',side_effect=mutate):
+                try: tool._verify(newrepo,'candidate',work,oldrepo,None,reference,private)
+                except ValueError as error:
+                    self.fail(str(error) + '\n' + '\n'.join(p.read_text() for p in (work/'logs').glob('*.log')))
+            receipt=json.loads((work/'verification.json').read_text())
+            for run in receipt['runs'].values():
+                self.assertEqual(modules['dialogue-core']['sha256'],run['sdk']['dialogue-core']['sha256'])
+                self.assertNotEqual(str(external),run['sdk']['dialogue-core']['path'])
+            self.assertNotEqual(modules['dialogue-core']['sha256'],tool.sha(external))
+            self.assertTrue(receipt['negativeControl']['runtimeLinkageRejected'])
+
+
+class AcceptedSiblingSelectionTests(unittest.TestCase):
+    def test_untrusted_baseline_is_rejected_before_work_or_java(self):
+        import check_dialogue_siblings as tool
+        import inspect
+        self.assertIn('baseline', inspect.signature(tool.verify).parameters)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); baseline = root / 'baseline'; baseline.mkdir()
+            (baseline / 'manifest.json').write_text('{}')
+            work = root / 'work'
+            with patch.object(tool.subprocess, 'run', side_effect=AssertionError('Java reached')):
+                with self.assertRaisesRegex(ValueError, 'UNTRUSTED'):
+                    tool.verify(root, 'candidate', work, baseline=baseline)
+            self.assertFalse(work.exists())
+
+    def test_explicit_compatibility_keeps_development_dispatch(self):
+        import check_dialogue_siblings as tool
+        with patch.object(tool, '_verify', return_value='development') as run:
+            self.assertEqual('development', tool.verify(Path('/tmp/repo'), 'candidate', Path('/tmp/work'), baseline=tool.ROOT/'compatibility'))
+            run.assert_called_once_with(Path('/tmp/repo'), 'candidate', Path('/tmp/work'), None, None)

@@ -149,6 +149,15 @@ internal class NpcPanelOutput(
         pose: NpcPanelTransform,
         poseChanged: Boolean,
         contentChanged: Boolean,
+    ) = paint(pair, widget, pose, poseChanged, contentChanged, 0.0)
+
+    fun paint(
+        pair: Pair,
+        widget: EncodedFrame.EncodedWidget,
+        pose: NpcPanelTransform,
+        poseChanged: Boolean,
+        contentChanged: Boolean,
+        labelOffset: Double,
     ) {
         val fold = pose.fold
         val nextAngle = fold?.degrees ?: 0.0
@@ -185,13 +194,28 @@ internal class NpcPanelOutput(
                 val rotatedX =
                     if (angle == 0.0) x else hinge + (x - hinge) * cos(angle) - z * sin(angle)
                 val rotatedZ = if (angle == 0.0) z else (x - hinge) * sin(angle) + z * cos(angle)
-                val y =
-                    (pose.speechHeight - bounds.y + bounds.height * (factor - 1) / 2 -
-                        (2 + widget.paintBaseline) * factor) * NpcPanelTransform.UNIT
-                meta.setTranslation(Vec(rotatedX, y, rotatedZ))
+                val y = translationY(widget, pose)
+                meta.setTranslation(Vec(rotatedX, y + labelOffset, rotatedZ))
                 meta.setTransformationInterpolationStartDelta(0)
             }
             display.entity.addViewer(player)
+        }
+    }
+
+    fun translationY(widget: EncodedFrame.EncodedWidget, pose: NpcPanelTransform): Double {
+        val factor = widget.visualScale
+        val bounds = widget.bounds
+        return (pose.speechHeight - bounds.y + bounds.height * (factor - 1) / 2 -
+            (2 + widget.paintBaseline) * factor) * NpcPanelTransform.UNIT
+    }
+
+    fun translateY(pair: Pair, delta: Double) {
+        pair.displays.filterNotNull().forEach { display ->
+            display.entity.editEntityMeta(TextDisplayMeta::class.java) { meta ->
+                meta.setTransformationInterpolationDuration(1)
+                meta.setTransformationInterpolationStartDelta(0)
+                meta.setTranslation(meta.translation.add(0.0, delta, 0.0))
+            }
         }
     }
 }

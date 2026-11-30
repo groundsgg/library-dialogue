@@ -1,0 +1,182 @@
+{
+  "activeJdkRuntime": "openjdk version \"25.0.2\" 2026-01-20 LTS\nOpenJDK Runtime Environment Temurin-25.0.2+10 (build 25.0.2+10-LTS)\nOpenJDK 64-Bit Server VM Temurin-25.0.2+10 (build 25.0.2+10-LTS, mixed mode, sharing)",
+  "negativeControl": {
+    "helperComparisonRejected": true,
+    "missingOwner": "gg/grounds/dialogue/core/internal/SerialCommandQueue",
+    "mutantJarSha256": "c6de2ed160259290041fc9c37b8192918a35962632c3a3a51082d45805e42f8c",
+    "runtimeLinkageRejected": true
+  },
+  "probeClasses": {
+    "example/SiblingLinkageProbe$Agent.class": "5692e1210a150018bd30e9bc7472cdc8e1d3fd49f68aca27cad29c842adbe514",
+    "example/SiblingLinkageProbe$Clock$Scheduled.class": "8bc3c94a9f26385aa899f4527f1b36892e56d3f93f7d6a0b079bdca5789c53df",
+    "example/SiblingLinkageProbe$Clock.class": "e0a651dbeed484467e478091f5d85a50cbfd06706ee288a91353011aa434dcaf",
+    "example/SiblingLinkageProbe$NativeCase.class": "1c9a6eb209800656396d4521fc1943f1f813491fa224f091d6e2e0d42988d0a7",
+    "example/SiblingLinkageProbe$Surface$1.class": "680c9ffb2e7bfa871aba739101e37437b3020db72d5e02a325adf5d8e3b840f6",
+    "example/SiblingLinkageProbe$Surface.class": "db28430c3c84722f87e3e39fadf0c1e0e40fa97ca6f0ba666c1a40f71a3420a0",
+    "example/SiblingLinkageProbe.class": "f7e3a86e8cc47e610d379c59a57061e07e9bcd0414f27db3d2794e06b5d60794",
+    "example/SiblingNativePipeline$1.class": "72edd0c0323f20f95e9dcca75e83d4a1c3485257aad3556c440710a1de9fc5bc",
+    "example/SiblingNativePipeline$Wiring.class": "c60bbaf44ca1bf336d9d467d8cc8c0f408534089cab39ff7616fdacec4f5d22a",
+    "example/SiblingNativePipeline.class": "8d04aaedbd4635360f0108e8137d5667166c9a48b04d53d6b59a5f1c73eedf5a"
+  },
+  "probeJar": {
+    "path": "/tmp/dialogue-release-review-7l4u13z5/sibling-matrix/frozen-probe.jar",
+    "sha256": "cbafbe26889b7e996b2221e00175ceb42f3f3f91b717a27cd296b0b80db07331"
+  },
+  "role": "release-api-sibling-reference",
+  "runs": {
+    "old-minestom-new-presentation-core": {
+      "origins": {
+        "file": "evidence/sibling-origins/old-minestom-new-presentation-core.tsv",
+        "sha256": "c53ed5aa4c0af64d2a6c4f6172238dbc484917c2c365ab3925993a5094b251a6"
+      },
+      "probeClassesUnchanged": true,
+      "sdk": {
+        "dialogue-core": {
+          "path": "/tmp/dialogue-release-review-7l4u13z5/maven/gg/grounds/dialogue-core/2.0.0/dialogue-core-2.0.0.jar",
+          "sha256": "7d0c81247de2efbce49eafadeb5911dc7659e1bb62a07fe660b64080de2c3189"
+        },
+        "dialogue-minestom": {
+          "path": "/tmp/dialogue-release-review-7l4u13z5/private-sibling-anchor/dialogue-minestom.jar",
+          "sha256": "d1bc00f030e37598e7406087a6d1e51b34f25a152fc0a175b73d59c88aab5050"
+        },
+        "dialogue-presentation": {
+          "path": "/tmp/dialogue-release-review-7l4u13z5/maven/gg/grounds/dialogue-presentation/2.0.0/dialogue-presentation-2.0.0.jar",
+          "sha256": "e17ab663b84c2905dcce757793af4b170d13e2d8acc422ee4d0e6a60063ce740"
+        }
+      }
+    },
+    "old-only": {
+      "origins": {
+        "file": "evidence/sibling-origins/old-only.tsv",
+        "sha256": "3aeab9326a946e191557d5324a6a00cb73baa49d77de023d561c8e9243512a9a"
+      },
+      "probeClassesUnchanged": true,
+      "sdk": {
+        "dialogue-core": {
+          "path": "/tmp/dialogue-release-review-7l4u13z5/private-sibling-anchor/dialogue-core.jar",
+          "sha256": "7d0c81247de2efbce49eafadeb5911dc7659e1bb62a07fe660b64080de2c3189"
+        },
+        "dialogue-minestom": {
+          "path": "/tmp/dialogue-release-review-7l4u13z5/private-sibling-anchor/dialogue-minestom.jar",
+          "sha256": "d1bc00f030e37598e7406087a6d1e51b34f25a152fc0a175b73d59c88aab5050"
+        },
+        "dialogue-presentation": {
+          "path": "/tmp/dialogue-release-review-7l4u13z5/private-sibling-anchor/dialogue-presentation.jar",
+          "sha256": "e17ab663b84c2905dcce757793af4b170d13e2d8acc422ee4d0e6a60063ce740"
+        }
+      }
+    },
+    "old-presentation-new-core": {
+      "origins": {
+        "file": "evidence/sibling-origins/old-presentation-new-core.tsv",
+        "sha256": "14d59d8515bd2af4c055ffc537a5bac68b9f348c71d535f4097f4da4909eb484"
+      },
+      "probeClassesUnchanged": true,
+      "sdk": {
+        "dialogue-core": {
+          "path": "/tmp/dialogue-release-review-7l4u13z5/maven/gg/grounds/dialogue-core/2.0.0/dialogue-core-2.0.0.jar",
+          "sha256": "7d0c81247de2efbce49eafadeb5911dc7659e1bb62a07fe660b64080de2c3189"
+        },
+        "dialogue-minestom": {
+          "path": "/tmp/dialogue-release-review-7l4u13z5/private-sibling-anchor/dialogue-minestom.jar",
+          "sha256": "d1bc00f030e37598e7406087a6d1e51b34f25a152fc0a175b73d59c88aab5050"
+        },
+        "dialogue-presentation": {
+          "path": "/tmp/dialogue-release-review-7l4u13z5/private-sibling-anchor/dialogue-presentation.jar",
+          "sha256": "e17ab663b84c2905dcce757793af4b170d13e2d8acc422ee4d0e6a60063ce740"
+        }
+      }
+    }
+  },
+  "source": {
+    "archiveSha256": "3645ad3c863a896fc979783262c1d2c50be0c8e0fed6a9601a66a1e5199ff3d9",
+    "buildInputs": {
+      "build.gradle.kts": "116570bc6337d545843c59b5c942d202c8af4bc73581a414a2a564e77d4eedef",
+      "compatibility/consumers/e299b88-v1/java-consumer/build.gradle.kts": "dc13b9c826e847beecc1b551dc9cabd2466dcd7bc9f74841a00af40bf71edc85",
+      "compatibility/consumers/e299b88-v1/java-consumer/settings.gradle.kts": "9d5b8be75757128e1033e57b20cb9416a19ac2cab2c3db30b9c7515333084da1",
+      "compatibility/consumers/e299b88-v1/kotlin-consumer/build.gradle.kts": "f3d398832f848bb04bab4bb2d981e65f6a3c68848b437367a7d4e0ad1bbf6971",
+      "compatibility/consumers/e299b88-v1/kotlin-consumer/settings.gradle.kts": "5600c1b8850842cfc95f8368f78b7c16e0486accc25121a63ac7978f7bc74be5",
+      "dialogue-cli/build.gradle.kts": "aaf9f65b8916522c90b07edebd6f60b2188d1cbd8c3b58d8f5f24257fa689384",
+      "dialogue-cli/gradle.lockfile": "778bc656e611718ae5d5a73edd65ac41398cd905d4e397f2f7a7536aacb1f412",
+      "dialogue-core/build.gradle.kts": "1d291395950fd21755641fae4ce336d42d015d7ac63d0cbdf9277f324c5f8f3c",
+      "dialogue-core/gradle.lockfile": "7af0e3f3facc3207a71e6daa666ebb89be205274ceb5ba96b96000cbd3731a69",
+      "dialogue-json/build.gradle.kts": "f19af4092804fc46f6e12247ab2402e04dc3721f3def32552674cd108c1145c8",
+      "dialogue-json/gradle.lockfile": "d3a973cc98aada97fd75d33f15852ab9b054cf776425e2eacbbf43a38edb0a63",
+      "dialogue-minestom/build.gradle.kts": "c7465bf0fb886c1e3cc35a062ece7b97b1ddbfff432f48e5e33cb06c27ea9fe6",
+      "dialogue-minestom/gradle.lockfile": "12bd6e21b30f537fd4e8b18360b478a415a872b809e08a5b0c913a1a7103cdb6",
+      "dialogue-presentation/build.gradle.kts": "ef387b77edcfa94dc18c06bf148fcc22e5405843f673530e9329dfeceb69cb86",
+      "dialogue-presentation/gradle.lockfile": "7af0e3f3facc3207a71e6daa666ebb89be205274ceb5ba96b96000cbd3731a69",
+      "dialogue-testkit/build.gradle.kts": "f4987f99f48a0715e4bb9c931e7db381122db7ec57cede9cf9359ee1825bb557",
+      "dialogue-testkit/gradle.lockfile": "7af0e3f3facc3207a71e6daa666ebb89be205274ceb5ba96b96000cbd3731a69",
+      "examples/headless-dialogue/build.gradle.kts": "19a5140a2ca4746ff9e4258a0e903f88dae4b9a05844d065108ce297ab27b7d2",
+      "examples/standalone-minestom/build.gradle.kts": "b23145ef62ee746ce34fd3a1c8b1ad7ba62b3504871b0287c0a2ef8c37995ecf",
+      "examples/standalone-minestom/settings.gradle.kts": "cbd8daf14b34503b0c26dd73b4da4bf10af1ea6b5033f0f2b8a74483cd936909",
+      "fixtures/java-consumer/build.gradle.kts": "dc13b9c826e847beecc1b551dc9cabd2466dcd7bc9f74841a00af40bf71edc85",
+      "fixtures/java-consumer/settings.gradle.kts": "9d5b8be75757128e1033e57b20cb9416a19ac2cab2c3db30b9c7515333084da1",
+      "fixtures/kotlin-consumer/build.gradle.kts": "f3d398832f848bb04bab4bb2d981e65f6a3c68848b437367a7d4e0ad1bbf6971",
+      "fixtures/kotlin-consumer/settings.gradle.kts": "5600c1b8850842cfc95f8368f78b7c16e0486accc25121a63ac7978f7bc74be5",
+      "fixtures/minestom-consumer/build.gradle.kts": "f12660d620705d40257d30adbaa4c8496138201293c9ad7c7f23321d13f03ff6",
+      "fixtures/minestom-consumer/settings.gradle.kts": "eb924ca0a559ead6dc6295df9d00de6474f800c3d8d00dd0976b978b6b7995ab",
+      "fixtures/npc-dialogue-consumer/build.gradle.kts": "06f1482f4be7d97ef86f626640460daf411cd392e8ed3dd172c4ad820127c682",
+      "fixtures/npc-dialogue-consumer/settings.gradle.kts": "fb0eb8918fce1d2a1da177ee8c4e25ba609d7805c7bf7d5939a01b18df9c88dc",
+      "fixtures/sibling-linkage/build.gradle.kts": "cdc0ca62dd232f3bf5b527b4d2b837e9c27d9c616430747049895261a1e57e43",
+      "fixtures/sibling-linkage/gradle.lockfile": "1ecf762da86ea5b5580e5aa70f39ae43ec5c4ef86a58f9ef54b9ecbf9f334af0",
+      "fixtures/sibling-linkage/settings.gradle.kts": "83b0d3b1dca27edf03f30c7de6f6edafaf1550abc21f61404c429f9877bef70b",
+      "gradle.lockfile": "36b6090f115896c07fe0ff8897a7998b39caf0f691f7e9f803d4c10b46a39afd",
+      "gradle/wrapper/gradle-wrapper.jar": "55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c",
+      "gradle/wrapper/gradle-wrapper.properties": "88ee4c863c678c77e3c9ba41e4df2af36de90d7ef3515625d8c0659df4cd05f0",
+      "gradlew": "aed171fb114f82e6eaea4970a245a200e0582a7dcc8ec0891ca41b6e4a62b754",
+      "gradlew.bat": "fedad02c18e266ec094995a5751b7fe1eb6e74f66bf75db64fae2e50eb22c234",
+      "settings.gradle.kts": "dfc83f2a511396e1804fa910e0162e00db6b0c7831618904a69e3d3002bc42db",
+      "tools/build.gradle.kts": "c3b37fcdaa4a03f3e78b108585296ea5e3156c0f86c0bbd8492c8773adc71af6",
+      "tools/gradle.lockfile": "6976d33124060950ec1b1a8d9298a3e886078b198d78a27ada45b1a5fbda91dd"
+    },
+    "canonicalGitBuildInputs": {
+      "gradlew.bat": "9ca26d733ada3a45f27b2151288f54e75c9f95b287d1f82ef942ec5cc2d4f006"
+    },
+    "commit": "4aef4d45468dade10f5a7d1406118c20f696f09e",
+    "gitArchivePrefix": "library-dialogue/",
+    "gitArchiveTarSha256": "c5e13e7e0bbb85c03cbca8c312795552a20f03ebd0bd85b7b8ca1ca3f7fa7bf1",
+    "gzipArchiveSha256": "0c0e4bc16bc41f23897ebfe2a21d307625b24a7cef35d46b9d5cdd7826ac5935",
+    "tree": "25a725ecb34001acfd5580b0801b795466293c69"
+  },
+  "thirdPartyJars": {
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/com.google.code.gson/gson/2.14.0/efc0e34ede4e3204eaefb84a00e55e8c86634382/gson-2.14.0.jar": "2cbd119bf1961c28788310963dc80ba65f58cdeec1dd139c8bdb1240faa2c36f",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/com.google.errorprone/error_prone_annotations/2.48.0/bbe30942a31d1778c74cb272321267eca82dc708/error_prone_annotations-2.48.0.jar": "b49c5c958316ed67a09c699dda9aa749caf434d51d863dea599ef36a49b9c855",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/it.unimi.dsi/fastutil/8.5.19/34847c23d75288da05c8027eb4475dfffdef1600/fastutil-8.5.19.jar": "c767a6bdcb7cb52fe1315ca1f4891389a75e63b2a15a6629865d7740dd3a8cf2",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/net.kyori/adventure-api/5.2.0/3e2ef126f3e3c3456995643aa49767af3b39ac34/adventure-api-5.2.0.jar": "7e52fe7190be3e87b3b3f71712cfa12315fcd27109f302a7b440c12f01fae827",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/net.kyori/adventure-key/5.2.0/32cf2afc230c0a932c71c30a86762246f23f345d/adventure-key-5.2.0.jar": "0184d173200e2eef8fbc791f622d1d58fd459f8930c616b5a4fe79e83eda6c55",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/net.kyori/adventure-nbt/5.2.0/f558e7a7aace0ab1ba53790f080a95016d74bf96/adventure-nbt-5.2.0.jar": "834e94d6c883ac5dba43054632bc383eee6e39bd42ba1b87b6b6f47bcf84554b",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/net.kyori/adventure-text-logger-slf4j/5.2.0/efddd8e1faa2edae2d948b5d10be1a8f35c817a/adventure-text-logger-slf4j-5.2.0.jar": "ae79b7f3846c5d973b37c7eec03190bd44e182918d1346e7705c5991a1b5dfb3",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/net.kyori/adventure-text-serializer-ansi/5.2.0/93324035cacedec89eec4117d56387fb22e7765f/adventure-text-serializer-ansi-5.2.0.jar": "9229d090832e288018f3df69027602dcda253118358585dc2728f84597e9ca9d",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/net.kyori/adventure-text-serializer-commons/5.2.0/bd00ab0ec93e5a326a0d9ce48b27c7025ce3a760/adventure-text-serializer-commons-5.2.0.jar": "64b3e45d93aa57f4da9b257d16c8f2172612d9e3312b061f4892fd426922d2c3",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/net.kyori/adventure-text-serializer-gson/5.2.0/64921b6da90b2b4aa42e09342e12fd048783749f/adventure-text-serializer-gson-5.2.0.jar": "5b2ad1c8a65e7fa0811279b51a45d5fc574b6a6354097b545e4fdb5b68aaed73",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/net.kyori/adventure-text-serializer-json/5.2.0/5afc1c7538e3625fb5d87926c20a96b428881e6d/adventure-text-serializer-json-5.2.0.jar": "adb5410006175b9aa6343bfadd0bd11c4a6955ee2abc1a58abe2a3fa6cbd9ab5",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/net.kyori/adventure-text-serializer-legacy/5.2.0/29351ad8bac77a694aec074a63d89c3af08a1ada/adventure-text-serializer-legacy-5.2.0.jar": "1231a0de417de66c59e2f2a3892ecca6b8d48621df6f1d9a2f81b01f57e328b7",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/net.kyori/adventure-text-serializer-plain/5.2.0/eb0d8304dd9457246b6d4cae6c333e0a29375305/adventure-text-serializer-plain-5.2.0.jar": "f6424cc038a631b79cc4b74b6b353d5d007c99b38f9be482e0c2448a00eecd21",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/net.kyori/ansi/1.1.1/beeb71e49b25cac87c22975014e74c7b5940d1b7/ansi-1.1.1.jar": "b6c569e1a0925b9eeb349e12db35e2237556107e3336657e0b2ebde261d8afd7",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/net.kyori/option/1.1.0/593fecb9c42688eebc7d8da5d6ea127f4d4c92a2/option-1.1.0.jar": "97b69b4b17dfe02217c9131ad342564cbc9aebd04c75eb689639b5f78fd4b11c",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/net.minestom/data/26.2-rv3/6bea321b115d00bca1982f4673c1ab8d12d9c71f/data-26.2-rv3.jar": "b97177d7e028f2c5e71f2f8febd898396c5c702d127c8ecf691549a31eefa9c0",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/net.minestom/minestom/2026.10.07-26.2/3505f1e7111cd4fbf83e3b54a48de6c60f7258bf/minestom-2026.10.07-26.2.jar": "b05b8c81248a6a1e95f8a1732e58fbf1fea492dcaef2129a2caf395c854edbd9",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/net.minestom/testing/2026.10.07-26.2/6448937f4ca3aff411b8c202647ddc5ac5bf232c/testing-2026.10.07-26.2.jar": "1851d9f8f781615caaaaf6b0b039396e80e0c5fe8675ee9f793c1220b93fe578",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/org.jctools/jctools-core-jdk11/4.0.7/e0ae25897f7d7466d29535bc5e41ad6054a1a16/jctools-core-jdk11-4.0.7.jar": "d9021fb0a7935c7dd480407a1e0dfe760d57771949a2c19faa2fdfa1dd1208f2",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/org.jctools/jctools-core/4.0.7/d183a1d845008c1d148660e09d0aa2b077ea1aad/jctools-core-4.0.7.jar": "fab373e48733e00bdf7114edbdb49f54114b0237e088b161c05984a6705fed50",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.4.0/4e9f4b531dce5c7dee58ed2de9a8b9a763c8dc6c/kotlin-stdlib-2.4.0.jar": "ccb14ff83fabcb11458b798dbc9824748ccdffeec79c9aba789e6ed1cda86b1c",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/org.jetbrains/annotations/26.1.0/c1e9226d7ca6661020c58c94397da0cc3673d5e4/annotations-26.1.0.jar": "ebc7aec252ed0c7d2d04c039d7f00e69f7b86b1f493c741d67b3ef31b986b054",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/org.jspecify/jspecify/1.0.0/7425a601c1c7ec76645a78d22b8c6a627edee507/jspecify-1.0.0.jar": "1fad6e6be7557781e4d33729d49ae1cdc8fdda6fe477bb0cc68ce351eafdfbab",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/org.junit.jupiter/junit-jupiter-api/6.1.3/6a57f0ce4d6bfe9784d103077055ba39f3e6f638/junit-jupiter-api-6.1.3.jar": "555d6cf20fa1710884dd01b86cc5785397ba73e21ada2d4b784f5f1a14dcafc4",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/org.junit.jupiter/junit-jupiter-engine/6.1.3/3778a548f15693db463c3d090b419c64b486b848/junit-jupiter-engine-6.1.3.jar": "414559e78bbfa3bdb2eab009ac3ab1e22369ac31117c270a0bd666da115c5c6c",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/org.junit.jupiter/junit-jupiter-params/6.1.3/435fa4ec654c11fb82e666a47d9baefcee3f8df6/junit-jupiter-params-6.1.3.jar": "05c51cedba2c06a9770707391e006cee825876937dea580b94a265ce145d4939",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/org.junit.jupiter/junit-jupiter/6.1.3/cd72619e9eb4cf64e30a87615a4f9b50a80ce103/junit-jupiter-6.1.3.jar": "6b0a14075c74221de53047e363860b7d19fce802bebc152df2c35c4089c6c379",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/org.junit.platform/junit-platform-commons/6.1.3/acb99d3482ea51fcbcc4f6ea8672761e2b3d5bb7/junit-platform-commons-6.1.3.jar": "a4774ae923c109544034aeae7c762cf017fbcdd1342403ba90e0921984b608c3",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/org.junit.platform/junit-platform-engine/6.1.3/e48a6061b576ebe36eac3b518dc917c23d119a91/junit-platform-engine-6.1.3.jar": "21ad7ad3a35beda16387979317be1833a72a71d812f9a66ee4b9a7bafb56334c",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/org.junit.platform/junit-platform-launcher/6.1.3/dad54f7f53b702e6e6f873bc19903dfec870bf1b/junit-platform-launcher-6.1.3.jar": "1dec64b1fc0b7c47a11302aa5b4d37d8160c041b396e27067709ce775601a7b6",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/org.junit.platform/junit-platform-suite-api/6.1.3/6b6577612ce5f0c11ca66db60552552fb1ea6971/junit-platform-suite-api-6.1.3.jar": "55ee464c0846fa4a695e5c2fc8d8ea8f16fb3d92b04746831b7a428519436c11",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/org.junit.platform/junit-platform-suite-engine/6.1.3/720da7199a4e5766daf6e6fb4e4f2a8fdfb6e098/junit-platform-suite-engine-6.1.3.jar": "6334e2ca2ac26febda4f72b1ae739661124a6cc3396448a43e72334841843e2d",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/org.opentest4j/opentest4j/1.3.0/152ea56b3a72f655d4fd677fc0ef2596c3dd5e6e/opentest4j-1.3.0.jar": "48e2df636cab6563ced64dcdff8abb2355627cb236ef0bf37598682ddf742f1b",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/org.slf4j/slf4j-api/2.0.20/7fea9d92ba67e9b3c8f03515fb202b86a1fe44f6/slf4j-api-2.0.20.jar": "7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/org.slf4j/slf4j-simple/2.0.17/9872a3fd794ffe7b18d17747926a64d61526ca96/slf4j-simple-2.0.17.jar": "ddfea59ac074c6d3e24ac2c38622d2d963895e17f70b38ed4bdae4d780be6964",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/space.vectrix.flare/flare-fastutil/2.0.1/b07cbd5e37afc030717647781eebe7ba672cdd7a/flare-fastutil-2.0.1.jar": "a44e793c1f9e0b3cdc6084da18fd93083353a600b54b20dc7d6826aec64d041f",
+    "/home/lukas/.gradle/caches/modules-2/files-2.1/space.vectrix.flare/flare/2.0.1/2b4594f599d4d1becce5d5057f3d7a056237a0c6/flare-2.0.1.jar": "0ad79b73206c1cb7b1e270a7847329b804fed30a33d38347f41464eb98163087"
+  }
+}

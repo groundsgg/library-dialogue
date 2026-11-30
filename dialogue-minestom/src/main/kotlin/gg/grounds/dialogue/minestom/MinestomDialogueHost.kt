@@ -211,6 +211,9 @@ private constructor(
                     lastSpeaker.get()
                 },
                 diagnostics,
+                net.minestom.server.entity.Entity::setInstance,
+                request.hideSceneNameplate,
+                request.sceneNameplateMotion,
             )
         val profiles =
             mapOf(

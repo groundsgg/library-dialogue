@@ -158,6 +158,13 @@ class MajorCandidateTests(unittest.TestCase):
         entry['after'] = ['public void keep(int);', 'descriptor: (I)V']
         tool.check_changes({'dialogue-core': before}, {'dialogue-core': after}, [entry])
 
+    def test_accepted_archive_preserves_actual_sealed_contract(self):
+        import check_dialogue_compatibility as release
+        tool = self.tool()
+        frozen = release.release_surface(json.loads(json.dumps(release.release_inventory(self.jars['sealed'], 'dialogue-core'))), 'dialogue-core')
+        changes = tool.differences('dialogue-core', frozen, self.api('unsealed'), strict_headers=True)
+        self.assertEqual(['permitted'], [change['kind'] for change in changes])
+
     def test_integrity_rejects_mutations_before_reading_jars(self):
         tool = self.tool()
         original = ROOT / 'compatibility/major-candidate'
@@ -198,10 +205,21 @@ class MajorCandidateTests(unittest.TestCase):
                     breaks.write_text(json.dumps(data))
                 with self.assertRaises(ValueError): tool.validate_inputs(root / 'compatibility')
 
-    def test_current_six_jars_empty_manifest_and_kotlin_defaults(self):
+    def test_current_six_jars_accepted_reference_and_kotlin_defaults(self):
         tool = self.tool()
         repository = ROOT / '.evidence/maven'
-        tool.check(repository, '0.1.0-SNAPSHOT', ROOT / 'compatibility')
+        import check_dialogue_compatibility as release
+        from unittest.mock import patch
+        original_snapshot = tool.snapshot
+        def qualified_snapshot(jar, module='dialogue-core', exclusions=frozenset()):
+            value = original_snapshot(jar, module, exclusions)
+            # Reuse the one actual classfile read for accepted visibility coverage too.
+            with patch.object(tool, 'snapshot', return_value=value):
+                archived = release.release_inventory(jar, module)
+            release.release_surface(json.loads(json.dumps(archived)), module)
+            return value
+        with patch.object(tool, 'snapshot', side_effect=qualified_snapshot):
+            release.check_release(repository, '0.1.0-SNAPSHOT', ROOT / 'compatibility/releases/2.0.0')
         core = tool.snapshot(tool.artifact(repository / 'gg/grounds/dialogue-core/0.1.0-SNAPSHOT', 'dialogue-core', '0.1.0-SNAPSHOT', 'jar'))
         surface = '\n'.join(core['api'].values())
         self.assertIn('$default(', surface)

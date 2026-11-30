@@ -1,0 +1,188 @@
+{
+  "artifacts": {
+    "cli": {
+      "file": "dialogue-cli-2.0.0.zip",
+      "sha256": "1de34bf96cacf7b66f5f539610c9f2cfa682a06dd1e3b1db8225fb661e607dbc"
+    },
+    "modules": {
+      "dialogue-cli": {
+        "jar": {
+          "file": "dialogue-cli-2.0.0.jar",
+          "sha256": "f928499b0f135cc7ca1d7acc8a9bfdfae29b9c42301891ca4207e24850c222a3"
+        },
+        "javadoc": {
+          "file": "dialogue-cli-2.0.0-javadoc.jar",
+          "sha256": "c9bdf74d9c63d4ac952bfb7cf4c965b7299a4fc996fca1c8f684e347925567a5"
+        },
+        "module": {
+          "file": "dialogue-cli-2.0.0.module",
+          "sha256": "ba7a6449396ca17d1ab9131ed01ac231f0db941562d35663134f1bb478e3cab8"
+        },
+        "pom": {
+          "file": "dialogue-cli-2.0.0.pom",
+          "sha256": "acea7e76601caeb0cfe383a22398d4a640a23d686d7bcca3924be87ac01effe1"
+        },
+        "sources": {
+          "file": "dialogue-cli-2.0.0-sources.jar",
+          "sha256": "7f97fc7105ab9660b25a3555f05a6cfc4ee2c873d66c0287de0afbed5a28ba43"
+        }
+      },
+      "dialogue-core": {
+        "jar": {
+          "file": "dialogue-core-2.0.0.jar",
+          "sha256": "7d0c81247de2efbce49eafadeb5911dc7659e1bb62a07fe660b64080de2c3189"
+        },
+        "javadoc": {
+          "file": "dialogue-core-2.0.0-javadoc.jar",
+          "sha256": "c7f298ac2ba3a2852298caaab3d0b49068748a17d54870afc9c89d7599b8375b"
+        },
+        "module": {
+          "file": "dialogue-core-2.0.0.module",
+          "sha256": "fb8b51a7614ccc41e9307d281b84056e43bd7086b3b5a094ee8b9a711cb31163"
+        },
+        "pom": {
+          "file": "dialogue-core-2.0.0.pom",
+          "sha256": "3c245170b509f8bf7d615358ed1f9244a1743d699933243bf4117fe761c0ab83"
+        },
+        "sources": {
+          "file": "dialogue-core-2.0.0-sources.jar",
+          "sha256": "39c5d8512eb2f7fa790669c48863a95c07964967fb897afb14e6ba34da579385"
+        }
+      },
+      "dialogue-json": {
+        "jar": {
+          "file": "dialogue-json-2.0.0.jar",
+          "sha256": "42a359431d81e7361e0cb92de2def417e8d5250e3acdfafeebe16147fa12f196"
+        },
+        "javadoc": {
+          "file": "dialogue-json-2.0.0-javadoc.jar",
+          "sha256": "2992f7afbb9efedb64ba84fe333f99932315e438760bf998b4805932d0bfc219"
+        },
+        "module": {
+          "file": "dialogue-json-2.0.0.module",
+          "sha256": "a1589bd59a9469b073f564f02d3457e1cf831dbf01831c05c57d5a2e7dca1294"
+        },
+        "pom": {
+          "file": "dialogue-json-2.0.0.pom",
+          "sha256": "10519ba9942083bc330ea3936b14c11c1370ab2171f628e844e3935ebd6d7576"
+        },
+        "sources": {
+          "file": "dialogue-json-2.0.0-sources.jar",
+          "sha256": "892278ca5babf4a25ace2d83336ac18cf9fce58dab519e48a84f688020356db1"
+        }
+      },
+      "dialogue-minestom": {
+        "jar": {
+          "file": "dialogue-minestom-2.0.0.jar",
+          "sha256": "d1bc00f030e37598e7406087a6d1e51b34f25a152fc0a175b73d59c88aab5050"
+        },
+        "javadoc": {
+          "file": "dialogue-minestom-2.0.0-javadoc.jar",
+          "sha256": "8156841d793168e849434083c36ccd362cbeec8150018a4f9a1bc1dd69f0e70f"
+        },
+        "module": {
+          "file": "dialogue-minestom-2.0.0.module",
+          "sha256": "4bf2d8c9fd1926ed165d643823ab94af8f9247a8bb0ba4ba1fa0f45093c6a45d"
+        },
+        "pom": {
+          "file": "dialogue-minestom-2.0.0.pom",
+          "sha256": "fcc6d07bb9245ec16af2815572f8891fea56995ec308898c81a155e895ca79f2"
+        },
+        "sources": {
+          "file": "dialogue-minestom-2.0.0-sources.jar",
+          "sha256": "029e9d3989fa164fc0451350eadb500ed73bd6e8fc7c51931a012962aaaf5585"
+        }
+      },
+      "dialogue-presentation": {
+        "jar": {
+          "file": "dialogue-presentation-2.0.0.jar",
+          "sha256": "e17ab663b84c2905dcce757793af4b170d13e2d8acc422ee4d0e6a60063ce740"
+        },
+        "javadoc": {
+          "file": "dialogue-presentation-2.0.0-javadoc.jar",
+          "sha256": "ca8173fc7f3048f3b97fc5ff7819f608a5a5182dd76f76f415b44ed54b3d2282"
+        },
+        "module": {
+          "file": "dialogue-presentation-2.0.0.module",
+          "sha256": "6062f7c101d449f297f4ba1e85e1dd7b555d16aa85188b3763d483e27a1098ca"
+        },
+        "pom": {
+          "file": "dialogue-presentation-2.0.0.pom",
+          "sha256": "77615096ecc33fc0898a16a71c9f9cf2859bbed17d4df037de5c640c06d0ba07"
+        },
+        "sources": {
+          "file": "dialogue-presentation-2.0.0-sources.jar",
+          "sha256": "b776f3cd3925ba9efe8e181245561af5a2e475f1d997923bcfb13219abf68725"
+        }
+      },
+      "dialogue-testkit": {
+        "jar": {
+          "file": "dialogue-testkit-2.0.0.jar",
+          "sha256": "b41c01b173160254e796de811cd617bd0d476a908d350ebf119be8b5e4b266e2"
+        },
+        "javadoc": {
+          "file": "dialogue-testkit-2.0.0-javadoc.jar",
+          "sha256": "cd349c242392362d464eed1b8e267657c8f12d405d3be93ef83ee124503eb863"
+        },
+        "module": {
+          "file": "dialogue-testkit-2.0.0.module",
+          "sha256": "2a91eff6521d0068a6667bf1b8645b7bea3308b1a360aeae78f311cb138c4dae"
+        },
+        "pom": {
+          "file": "dialogue-testkit-2.0.0.pom",
+          "sha256": "019a3edc58c0adcf7d17fd7483c6a3e785e5bdd74026c127519c6f161f9513c8"
+        },
+        "sources": {
+          "file": "dialogue-testkit-2.0.0-sources.jar",
+          "sha256": "78d0e673867b4bf8bc6dfac894c314ed856125503d7796d267ec5313cc834261"
+        }
+      }
+    }
+  },
+  "checks": {
+    "artifacts": {
+      "file": "qualification-inputs/inputs/artifacts.tar",
+      "sha256": "1024a137ec37885b8616d33452532d91d3875dc3b16195f6d7ba5dc6601750cc"
+    },
+    "binary-consumers": {
+      "file": "evidence/frozen-runtime.json",
+      "sha256": "1acc1dfa35c7da999908fb9de7016a4f52a5ac2c87c63328d92041d8950c5f78"
+    },
+    "boundary": {
+      "file": "qualification-inputs/inputs/boundary.tar",
+      "sha256": "0d4775d5ac50f0b96926b42755125154f75e0c79c064bfe08ed66fe8e6517e83"
+    },
+    "build": {
+      "file": "qualification-inputs/inputs/build.tar",
+      "sha256": "ca8fc3f0932c54f8254b15d81d11347e718cd051de45dc073b6598e512d42053"
+    },
+    "cli": {
+      "file": "qualification-inputs/inputs/cli.tar",
+      "sha256": "2920e56c88f83b5b4c5bb9b397698b7b02965ad5cce140f1193803dd12e90487"
+    },
+    "format": {
+      "file": "qualification-inputs/inputs/format.tar",
+      "sha256": "c69c01d4bba7e7ed4ec7a94ee526f129758b202b9ac72ae3f9ed1be277073973"
+    },
+    "major": {
+      "file": "qualification-inputs/inputs/major.tar",
+      "sha256": "01f0a435b4bc519fe3d2a53ad73939359372a5796433ac749c5634fe1b8ac38f"
+    },
+    "siblings": {
+      "file": "evidence/siblings.json",
+      "sha256": "3845f72ea47f23d55d7e711c700d01ecfedc74a48849c6c444d2a084123faed1"
+    },
+    "source-consumers": {
+      "file": "qualification-inputs/inputs/source-consumers.tar",
+      "sha256": "1758c3ec126e97e714b16157a50dff58b593bda96ba76f7b84fa0fc5c16b52a3"
+    },
+    "tests": {
+      "file": "qualification-inputs/inputs/tests.tar",
+      "sha256": "74d0815e433fdf05a6c96e01d304b1988ada8c3042e00db320427b977e28f0d7"
+    }
+  },
+  "format": 1,
+  "role": "isolated-final-source-qualification-not-downloaded-release",
+  "sourceCommit": "4aef4d45468dade10f5a7d1406118c20f696f09e",
+  "version": "2.0.0"
+}

@@ -1,0 +1,14 @@
+COMMAND ['/home/lukas/.codex/worktrees/dialogue-final2-qualification/library-dialogue/gradlew', '--no-daemon', '--no-parallel', '--max-workers=1', '--refresh-dependencies', '-p', '/tmp/dialogue-release-binaries-1gdiy40y/consumers/kotlin', 'runBinaryCompatibility', '-PbinaryClassesDir=/tmp/dialogue-release-binaries-1gdiy40y/classes/kotlin', '-PdialogueRepository=file:///tmp/dialogue-release-review-7l4u13z5/maven', '-PdialogueVersion=2.0.0']
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.5.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :verifyMainRuntime
+
+> Task :runBinaryCompatibility
+MAVEN_ORIGIN gg.grounds.dialogue.core.definition.DialogueBuilder file:/tmp/dialogue-release-review-7l4u13z5/maven/gg/grounds/dialogue-core/2.0.0/dialogue-core-2.0.0.jar
+MAVEN_ORIGIN gg.grounds.dialogue.json.DialogueJsonCodec file:/tmp/dialogue-release-review-7l4u13z5/maven/gg/grounds/dialogue-json/2.0.0/dialogue-json-2.0.0.jar
+MAVEN_ORIGIN gg.grounds.dialogue.presentation.DialoguePresenter file:/tmp/dialogue-release-review-7l4u13z5/maven/gg/grounds/dialogue-presentation/2.0.0/dialogue-presentation-2.0.0.jar
+CONSUMER_OK kotlin
+
+BUILD SUCCESSFUL in 9s
+2 actionable tasks: 2 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.5.1/userguide/configuration_cache_enabling.html

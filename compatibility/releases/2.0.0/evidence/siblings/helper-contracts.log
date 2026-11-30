@@ -1,0 +1,5 @@
+HELPER_CONTRACTS_OK owners=4 exactFlagsDescriptorsGenerics=true
+gg/grounds/dialogue/core/internal/SerialCommandQueue
+gg/grounds/dialogue/core/internal/OwnedScope
+gg/grounds/dialogue/core/internal/OwnedScope$Companion
+gg/grounds/dialogue/core/internal/PendingOperation

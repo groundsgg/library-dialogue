@@ -1,16 +1,15 @@
-# API migration for the 2.0 candidate
+<a id="api-migration-for-the-20-candidate"></a>
 
-This is an unpublished 2.0 candidate API migration. It does not publish a
-2.0 release, change the current review Maven coordinates, or accept a new API or
-schema baseline. CI explicitly selects the reviewed major-candidate comparator for the native
-JVM breaks below. The strict legacy CLI remains available and is expected to
-reject those breaks. Schema pins, artifacts, frozen binaries and current Maven
-consumer gates remain active.
+# API migration for 2.0
+
+This guide targets the 2.0 API. [Releases](https://github.com/groundsgg/library-dialogue/releases) lists published versions; local qualification does not establish remote publication. The historical filename is retained for stable links.
+
+The development-major comparator records the reviewed native JVM breaks below while the strict legacy CLI remains available for 1.x and rejects those breaks. Schema pins, artifacts, frozen binaries and current Maven consumer checks stay distinct. The [release API reference instructions](../CONTRIBUTING.md#release-api-reference-selection) explain explicit trusted 2.x `--baseline` selection and review-only collection. The production trust map is currently empty; this guide does not accept or publish a new baseline.
 
 `PresentationPreferences` now exposes four immutable Kotlin properties. Update
 Kotlin source as follows:
 
-| Previous Kotlin call          | Candidate Kotlin property   | Retained Java/JVM call        |
+| Previous Kotlin call          | 2.0 Kotlin property         | Retained Java/JVM call        |
 | ----------------------------- | --------------------------- | ----------------------------- |
 | `preferences.surfaceKey()`    | `preferences.surfaceKey`    | `preferences.surfaceKey()`    |
 | `preferences.graphemeDelay()` | `preferences.graphemeDelay` | `preferences.graphemeDelay()` |
@@ -41,24 +40,24 @@ their existing value behavior.
 ## Minestom request properties and optional listener
 
 `MinestomDialogueRequest` now exposes thirteen immutable Kotlin properties.
-This is another unpublished 2.0 candidate Kotlin source change. Java source and
+This is a 2.0 Kotlin source change. Java source and
 existing JVM signatures remain compatible:
 
-| Previous Kotlin call       | Candidate Kotlin property | Retained Java/JVM call     |
-| -------------------------- | ------------------------- | -------------------------- |
-| `request.requestId()`      | `request.requestId`       | `request.requestId()`      |
-| `request.player()`         | `request.player`          | `request.player()`         |
-| `request.hostGeneration()` | `request.hostGeneration`  | `request.hostGeneration()` |
-| `request.content()`        | `request.content`         | `request.content()`        |
-| `request.services()`       | `request.services`        | `request.services()`       |
-| `request.context()`        | `request.context`         | `request.context()`        |
-| `request.locale()`         | `request.locale`          | `request.locale()`         |
-| `request.preferences()`    | `request.preferences`     | `request.preferences()`    |
-| `request.speakers()`       | `request.speakers`        | `request.speakers()`       |
-| `request.actors()`         | `request.actors`          | `request.actors()`         |
-| `request.controls()`       | `request.controls`        | `request.controls()`       |
-| `request.openingImpulse()` | `request.openingImpulse`  | `request.openingImpulse()` |
-| `request.speechListener()` | `request.speechListener`  | `request.speechListener()` |
+| Previous Kotlin call       | 2.0 Kotlin property      | Retained Java/JVM call     |
+| -------------------------- | ------------------------ | -------------------------- |
+| `request.requestId()`      | `request.requestId`      | `request.requestId()`      |
+| `request.player()`         | `request.player`         | `request.player()`         |
+| `request.hostGeneration()` | `request.hostGeneration` | `request.hostGeneration()` |
+| `request.content()`        | `request.content`        | `request.content()`        |
+| `request.services()`       | `request.services`       | `request.services()`       |
+| `request.context()`        | `request.context`        | `request.context()`        |
+| `request.locale()`         | `request.locale`         | `request.locale()`         |
+| `request.preferences()`    | `request.preferences`    | `request.preferences()`    |
+| `request.speakers()`       | `request.speakers`       | `request.speakers()`       |
+| `request.actors()`         | `request.actors`         | `request.actors()`         |
+| `request.controls()`       | `request.controls`       | `request.controls()`       |
+| `request.openingImpulse()` | `request.openingImpulse` | `request.openingImpulse()` |
+| `request.speechListener()` | `request.speechListener` | `request.speechListener()` |
 
 Kotlin supports named arguments and may omit only `speechListener`:
 
@@ -118,18 +117,18 @@ implemented nested values), `ArgumentValue.Number`, `DialogueStart`,
 `DialogueView`, `DialogueEnd`, `DialogueStartResult.Rejected` and `TypingTiming`
 now expose their stored values as Kotlin properties:
 
-| Previous Kotlin call    | Candidate Kotlin property | Retained Java/JVM call  |
-| ----------------------- | ------------------------- | ----------------------- |
-| `definition.nodes()`    | `definition.nodes`        | `definition.nodes()`    |
-| `message.choices()`     | `message.choices`         | `message.choices()`     |
-| `number.value()`        | `number.value`            | `number.value()`        |
-| `start.context()`       | `start.context`           | `start.context()`       |
-| `view.renderRevision()` | `view.renderRevision`     | `view.renderRevision()` |
-| `end.pendingActions()`  | `end.pendingActions`      | `end.pendingActions()`  |
-| `rejected.problems()`   | `rejected.problems`       | `rejected.problems()`   |
-| `timing.enteredNanos()` | `timing.enteredNanos`     | `timing.enteredNanos()` |
+| Previous Kotlin call    | 2.0 Kotlin property   | Retained Java/JVM call  |
+| ----------------------- | --------------------- | ----------------------- |
+| `definition.nodes()`    | `definition.nodes`    | `definition.nodes()`    |
+| `message.choices()`     | `message.choices`     | `message.choices()`     |
+| `number.value()`        | `number.value`        | `number.value()`        |
+| `start.context()`       | `start.context`       | `start.context()`       |
+| `view.renderRevision()` | `view.renderRevision` | `view.renderRevision()` |
+| `end.pendingActions()`  | `end.pendingActions`  | `end.pendingActions()`  |
+| `rejected.problems()`   | `rejected.problems`   | `rejected.problems()`   |
+| `timing.enteredNanos()` | `timing.enteredNanos` | `timing.enteredNanos()` |
 
-This is an intentional Kotlin source change for the major candidate. Getter-level
+This is an intentional Kotlin source change for 2.0. Getter-level
 `@JvmName` retains each Java/JVM accessor name and descriptor. Constructor argument
 names, order, nullability and validation stay the same; no defaults or aliases
 are added. Kotlin metadata intentionally changes from functions to properties.
@@ -159,7 +158,7 @@ Replace `gg.grounds.dialogue.minestom.internal.ConnectionGuard` with supported
 `internal.DialogueInputSource` imports with
 `gg.grounds.dialogue.minestom.input.DialogueInputSource`; the renderer implements
 this public SPI. No compatibility aliases are provided. Recompile custom native
-pipelines against the candidate: old native constructor descriptors, renderer
+pipelines against 2.0: old native constructor descriptors, renderer
 superinterface and catcher static/companion signatures intentionally change.
 Compiler-emitted constructor/test-seam forms are included in the reviewed JVM
 break inventory; Kotlin-internal seams remain unsupported for application use.

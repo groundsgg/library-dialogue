@@ -1,4 +1,5 @@
 import pathlib
+import os
 import hashlib
 import json
 import shutil
@@ -14,6 +15,8 @@ import xml.etree.ElementTree as ET
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 TOOL = ROOT / 'tools/verify_public_artifacts.py'
 REPO = ROOT / '.evidence/maven'
+
+from verify_public_artifacts import artifact, public_api_lines
 
 
 def copy_current_publications(target):
@@ -438,6 +441,86 @@ class CompletePublicationContractTest(unittest.TestCase):
         result = self.run_gate()
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertIn('PUBLIC_ARTIFACTS_OK', result.stdout)
+
+
+class CompiledExposureBoundaryTest(unittest.TestCase):
+    INTERNAL = ('gg.grounds.dialogue.json.internal.Reader',
+                'gg.grounds.dialogue.json.internal.nested.Reader')
+    PUBLIC = ('gg.grounds.dialogue.json.api.Reader',
+              'gg.grounds.dialogue.json.internals.Reader',
+              'gg.grounds.dialogue.json.internalized.Reader',
+              'gg.grounds.dialogue.json.api.internalReader',
+              'gg.grounds.dialogue.json.api.internal')
+
+    @classmethod
+    def setUpClass(cls):
+        temporary = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temporary.cleanup)
+        directory = pathlib.Path(temporary.name)
+        cls.classes = directory / 'classes'
+        cls.classes.mkdir()
+        cls.jdk = pathlib.Path(os.environ['JAVA_HOME']) / 'bin'
+        sources = []
+        for owner in ('com.google.gson.JsonElement', *cls.INTERNAL, *cls.PUBLIC):
+            package, name = owner.rsplit('.', 1)
+            source = directory / 'sources' / (owner.replace('.', '/') + '.java')
+            source.parent.mkdir(parents=True, exist_ok=True)
+            body = '' if owner == 'com.google.gson.JsonElement' else (
+                'public com.google.gson.JsonElement internalValue() { return null; }')
+            source.write_text('package ' + package + '; public class ' + name +
+                              ' { ' + body + ' }')
+            sources.append(str(source))
+        result = subprocess.run([str(cls.jdk / 'javac'), '--release', '25', '-d',
+                                 str(cls.classes), *sources], capture_output=True, text=True)
+        if result.returncode:
+            raise AssertionError(result.stdout + result.stderr)
+
+    def inspect(self, owner):
+        result = subprocess.run([str(self.jdk / 'javap'), '-protected', '-v',
+                                 '-classpath', str(self.classes), owner],
+                                capture_output=True, text=True)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn('public com.google.gson.JsonElement internalValue();', result.stdout)
+        return list(public_api_lines(result.stdout))
+
+    def test_exact_internal_package_segments_are_not_public_exposure(self):
+        for owner in self.INTERNAL:
+            with self.subTest(owner=owner):
+                self.assertEqual([], self.inspect(owner))
+
+    def test_public_and_near_name_owners_keep_their_gson_signatures(self):
+        for owner in self.PUBLIC:
+            with self.subTest(owner=owner):
+                self.assertIn('public com.google.gson.JsonElement internalValue();',
+                              '\n'.join(self.inspect(owner)))
+
+    def test_compiled_public_and_near_name_gson_leaks_are_rejected(self):
+        for owner in self.PUBLIC:
+            with self.subTest(owner=owner), tempfile.TemporaryDirectory() as temporary:
+                repository = pathlib.Path(temporary) / 'maven'
+                copy_current_publications(repository)
+                directory = repository / 'gg/grounds/dialogue-json/0.1.0-SNAPSHOT'
+                jar = artifact(directory, 'dialogue-json', '0.1.0-SNAPSHOT', 'jar')
+                member = owner.replace('.', '/') + '.class'
+                with zipfile.ZipFile(jar, 'a') as archive:
+                    archive.write(self.classes / member, member)
+                payload = jar.read_bytes()
+                path = artifact(directory, 'dialogue-json', '0.1.0-SNAPSHOT', 'module')
+                metadata = json.loads(path.read_text())
+                for variant in metadata['variants']:
+                    if variant['name'] in ('apiElements', 'runtimeElements'):
+                        record = variant['files'][0]
+                        record['size'] = len(payload)
+                        for algorithm in ('md5', 'sha1', 'sha256', 'sha512'):
+                            record[algorithm] = hashlib.new(algorithm, payload).hexdigest()
+                path.write_text(json.dumps(metadata))
+                result = subprocess.run([sys.executable, str(TOOL), '--repository',
+                                         str(repository)], cwd=ROOT,
+                                        capture_output=True, text=True)
+                self.assertNotEqual(0, result.returncode, result.stdout + result.stderr)
+                self.assertIn('EXPOSED_PUBLIC_TYPE: dialogue-json: com.google.gson',
+                              result.stdout + result.stderr)
+                self.assertNotIn('Traceback', result.stderr)
 
 
 if __name__ == '__main__':

@@ -1,0 +1,40 @@
+COMMAND ['/home/lukas/.codex/worktrees/dialogue-final2-qualification/library-dialogue/gradlew', '--no-daemon', '--no-parallel', '--max-workers=1', '--refresh-dependencies', '-p', '/tmp/dialogue-release-binaries-1gdiy40y/consumers/native', 'runFrozenNativeCompatibility', '-PbinaryClassesDir=/tmp/dialogue-release-binaries-1gdiy40y/classes/native', '-PdialogueRepository=file:///tmp/dialogue-release-review-7l4u13z5/maven', '-PdialogueVersion=2.0.0', '--init-script', '/tmp/dialogue-release-binaries-1gdiy40y/consumers/native/frozen.gradle']
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.5.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Task :runFrozenNativeCompatibility
+
+ConsumerTest > publicMavenHostAndProtocolConnectionStartAndStop() STANDARD_ERROR
+    [Test worker] INFO net.minestom.server.ServerProcessImpl - Starting Minestom (2026.10.07-26.2) server.
+    [Test worker] INFO net.minestom.server.ServerProcessImpl - Running in offline mode. Beware that this is not secure and players can impersonate each other.
+    [Test worker] INFO net.minestom.server.ServerProcessImpl - Minestom server started successfully.
+
+ConsumerTest > publicMavenHostAndProtocolConnectionStartAndStop() STANDARD_OUT
+    CONSUMER_JAR dialogue-presentation sha256=e17ab663b84c2905dcce757793af4b170d13e2d8acc422ee4d0e6a60063ce740
+    CONSUMER_JAR dialogue-minestom sha256=d1bc00f030e37598e7406087a6d1e51b34f25a152fc0a175b73d59c88aab5050
+    CONSUMER_JAR dialogue-core sha256=7d0c81247de2efbce49eafadeb5911dc7659e1bb62a07fe660b64080de2c3189
+    CONSUMER_OK minestom
+
+ConsumerTest > publicMavenHostAndProtocolConnectionStartAndStop() STANDARD_ERROR
+    [Test worker] INFO net.minestom.server.ServerProcessImpl - Stopping Minestom server.
+    [Test worker] INFO net.minestom.server.ServerProcessImpl - Shutting down all thread pools.
+    [Test worker] INFO net.minestom.server.ServerProcessImpl - Minestom server stopped successfully.
+
+KotlinNativePipelineConsumerTest > kotlinCustomNativePipelineAcknowledgesOutputAcceptsInputAndCloses(Env) STANDARD_ERROR
+    [Test worker] INFO net.minestom.server.ServerProcessImpl - Stopping Minestom server.
+    [Test worker] INFO net.minestom.server.ServerProcessImpl - Shutting down all thread pools.
+    [Test worker] INFO net.minestom.server.ServerProcessImpl - Minestom server stopped successfully.
+
+NativePipelineConsumerTest > javaCustomNativePipelineAcknowledgesOutputAcceptsInputAndCloses(Env) STANDARD_ERROR
+    [Test worker] INFO net.minestom.server.ServerProcessImpl - Stopping Minestom server.
+    [Test worker] INFO net.minestom.server.ServerProcessImpl - Shutting down all thread pools.
+    [Test worker] INFO net.minestom.server.ServerProcessImpl - Minestom server stopped successfully.
+
+RequestPropertiesConsumerTest > kotlinPropertiesAndListenerDefaultLinkWithLegacyJavaAgainstPublishedJars(Env) STANDARD_ERROR
+    [Test worker] INFO net.minestom.server.ServerProcessImpl - Stopping Minestom server.
+    [Test worker] INFO net.minestom.server.ServerProcessImpl - Shutting down all thread pools.
+    [Test worker] INFO net.minestom.server.ServerProcessImpl - Minestom server stopped successfully.
+
+BUILD SUCCESSFUL in 14s
+1 actionable task: 1 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.5.1/userguide/configuration_cache_enabling.html

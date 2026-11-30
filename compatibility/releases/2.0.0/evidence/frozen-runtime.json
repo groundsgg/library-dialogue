@@ -1,0 +1,10 @@
+{
+  "logs": {
+    "java.log": "f626f76b248c5e07f181b6a0a05b6b8e2af0061e7d7578b980e09766abde40e3",
+    "kotlin.log": "5a6cb5b5bf61d9c2d4f7dea4c97d73c46f6b8b98a8e02b46a4ac1208c3065275",
+    "native.log": "d98c51720b337161da5a0a3b174ba23d9931777ecbfda6fbfbf8530ea0d75f07"
+  },
+  "role": "release-api-reference-review-only",
+  "sourceCommit": "4aef4d45468dade10f5a7d1406118c20f696f09e",
+  "version": "2.0.0"
+}

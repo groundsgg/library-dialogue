@@ -423,6 +423,90 @@ internal class MinestomDialogueHostTest {
     }
 
     @Test
+    fun requestNameplateHooksReachTheNativeOwnerAndReleaseOnHostCancellation(env: Env) {
+        for (borrowMotion in listOf(false, true)) {
+            val fixture = Fixture(env)
+            done(env, fixture.host.closeAsync())
+            val profile = MinecraftPackProfile.grounds263()
+            val assets = AssetBundle.loadDefault(profile)
+            val host =
+                MinestomDialogueHost(fixture.options.copy(profile = profile, assets = assets))
+            val pack = UUID.randomUUID()
+            host.packState().expect(fixture.player, 1, pack, assets.pin)
+            host
+                .packState()
+                .observe(
+                    fixture.player,
+                    1,
+                    pack,
+                    assets.pin,
+                    ResourcePackStatus.SUCCESSFULLY_LOADED,
+                )
+            var rises = 0
+            var hides = 0
+            var releases = 0
+            val source =
+                fixture.request(
+                    "native-nameplate-$borrowMotion",
+                    "v1",
+                    PresentationPreferences(
+                        "npc",
+                        Duration.ZERO,
+                        true,
+                        mapOf("npcSpeakerLabelStartHeight" to "2.0", "npcFaceViewer" to "false"),
+                    ),
+                )
+            val request =
+                MinestomDialogueRequest(
+                    source.requestId,
+                    source.player,
+                    source.hostGeneration,
+                    source.content,
+                    source.services,
+                    source.context,
+                    source.locale,
+                    source.preferences,
+                    source.speakers,
+                    source.actors,
+                    source.controls,
+                    source.openingImpulse,
+                    source.speechListener,
+                    java.util.function.Supplier {
+                        hides++
+                        AutoCloseable { releases++ }
+                    },
+                    SceneNameplateMotion { _, duration ->
+                        rises++
+                        assertEquals(Duration.ZERO, duration)
+                        if (!borrowMotion) null
+                        else
+                            object : SceneNameplateMotion.Lease {
+                                override fun update(position: Pos, duration: Duration) = Unit
+
+                                override fun close() {
+                                    releases++
+                                }
+                            }
+                    },
+                )
+            try {
+                val ticket = host.begin(request)
+                assertInstanceOf(
+                    DialogueStartResult.Started::class.java,
+                    done(env, ticket.result()),
+                )
+                assertEquals("npc", ticket.status().effectiveSurface)
+                assertEquals(1, rises)
+                assertEquals(if (borrowMotion) 0 else 1, hides)
+                done(env, ticket.cancel(DialogueEndReason.CANCELLED))
+                assertEquals(1, releases)
+            } finally {
+                done(env, host.closeAsync())
+            }
+        }
+    }
+
+    @Test
     fun normalHostCancellationRetiresInputWhileNativeVignetteFades(env: Env) {
         val fixture = Fixture(env)
         done(env, fixture.host.closeAsync())

@@ -1,0 +1,12 @@
+allprojects {
+    plugins.withId('java') {
+        tasks.register('runFrozenNativeCompatibility', Test) {
+            def frozen = file(providers.gradleProperty('binaryClassesDir').get())
+            testClassesDirs = files(frozen)
+            classpath = files(frozen) + configurations.testRuntimeClasspath
+            useJUnitPlatform()
+            systemProperty 'minestom.inside-test', 'true'
+            testLogging.showStandardStreams = true
+        }
+    }
+}

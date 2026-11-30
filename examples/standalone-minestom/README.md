@@ -40,29 +40,17 @@ When this entry is published, select an actual version matching this checkout
 and its repository explicitly:
 
 ```sh
-SDK_REPOSITORY=https://maven.pkg.github.com/groundsgg/library-dialogue
+SDK_REPOSITORY=https://groundsgg.github.io/library-dialogue/maven/
 : "${SDK_VERSION:?Set an actual published version matching this checkout}"
 ./gradlew --no-parallel --max-workers=1 -p examples/standalone-minestom runMinimal \
   "-PdialogueRepository=$SDK_REPOSITORY" "-PdialogueVersion=$SDK_VERSION"
 ```
 
-This entry is being qualified from the local candidate; the commands above do not
-claim that a release containing it already exists. A local review
-publication does not establish remote availability or anonymous access. The exact
-GitHub Packages repository uses `GITHUB_ACTOR` / `GITHUB_TOKEN`; remote access and
-release qualification remain separate from the credential-free local run.
+This documentation targets 2.0; [Releases](https://github.com/groundsgg/library-dialogue/releases) lists actual published versions. The [public site](https://groundsgg.github.io/library-dialogue/) is the destination for retained documentation and artifacts. After publication, the fixed repository above supplies the public SDK modules anonymously, without a token or alternate repository. A local review publication does not establish remote availability; the [cold anonymous gate](../../CONTRIBUTING.md#planned-pages-publication) verifies the actual release separately.
 
 ### Planned anonymous repository
 
-`https://groundsgg.github.io/library-dialogue/maven/` is planned and unqualified
-until a real release and Pages deployment pass the
-[cold anonymous gate](../../CONTRIBUTING.md#planned-pages-publication).
-After that activation, set `SDK_REPOSITORY` to that exact URL and select an
-actually verified `SDK_VERSION` matching this source checkout; no credentials
-block is needed for that destination. The authenticated GitHub Packages setup
-above and the explicit local review flow retain their own qualification markers.
-This source branch does not establish an available 2.0 release. JDK 25 and the
-explicitly matched public Minestom runtime remain required for both entries.
+The executable repository base remains `https://groundsgg.github.io/library-dialogue/maven/`. Use a published `SDK_VERSION` matching this source checkout. JDK 25 and the explicitly matched public Minestom runtime remain required for both entries. Private Lobby/NPC dependencies and the optional Grounds fork runtime have their own access requirements and are not part of this public SDK setup.
 
 ## Optional graphical and lifecycle showcase
 
