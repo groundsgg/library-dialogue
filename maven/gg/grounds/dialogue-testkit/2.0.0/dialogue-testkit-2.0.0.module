@@ -1,0 +1,162 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "gg.grounds",
+    "module": "dialogue-testkit",
+    "version": "2.0.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.5.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib"
+        },
+        {
+          "group": "gg.grounds",
+          "module": "dialogue-core",
+          "version": {
+            "requires": "2.0.0"
+          }
+        },
+        {
+          "group": "gg.grounds",
+          "module": "dialogue-presentation",
+          "version": {
+            "requires": "2.0.0"
+          }
+        }
+      ],
+      "dependencyConstraints": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "dialogue-testkit-2.0.0.jar",
+          "url": "dialogue-testkit-2.0.0.jar",
+          "size": 27701,
+          "sha512": "25c837a0cb0e599a91b1e82e7f8737ec914894940a2bba808775590e9e974241633720f6b1a1162127188a5e4f1e8dbb76799133a9f1ce74a72407aaa5e7f105",
+          "sha256": "b41c01b173160254e796de811cd617bd0d476a908d350ebf119be8b5e4b266e2",
+          "sha1": "0725f6e0fa553359a1deea798ed2f7ecf8d7733a",
+          "md5": "e4dfaccc9780bd4aa3db89784706e869"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib"
+        },
+        {
+          "group": "gg.grounds",
+          "module": "dialogue-core",
+          "version": {
+            "requires": "2.0.0"
+          }
+        },
+        {
+          "group": "gg.grounds",
+          "module": "dialogue-presentation",
+          "version": {
+            "requires": "2.0.0"
+          }
+        }
+      ],
+      "dependencyConstraints": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "dialogue-testkit-2.0.0.jar",
+          "url": "dialogue-testkit-2.0.0.jar",
+          "size": 27701,
+          "sha512": "25c837a0cb0e599a91b1e82e7f8737ec914894940a2bba808775590e9e974241633720f6b1a1162127188a5e4f1e8dbb76799133a9f1ce74a72407aaa5e7f105",
+          "sha256": "b41c01b173160254e796de811cd617bd0d476a908d350ebf119be8b5e4b266e2",
+          "sha1": "0725f6e0fa553359a1deea798ed2f7ecf8d7733a",
+          "md5": "e4dfaccc9780bd4aa3db89784706e869"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "dialogue-testkit-2.0.0-sources.jar",
+          "url": "dialogue-testkit-2.0.0-sources.jar",
+          "size": 8968,
+          "sha512": "2a773f483ffef05f753f4e7dc4f94fd728eaf9853514a47689c3893a947b2eb8337a05c8e463fd0378f241c3d243bdf36f28a1965cbc6f91eb83875413af5e4e",
+          "sha256": "78d0e673867b4bf8bc6dfac894c314ed856125503d7796d267ec5313cc834261",
+          "sha1": "2a4a97fb2c1e3e9d5e5c3e84217cb59ab8b6c199",
+          "md5": "5955e65d91d9bb3404449e9fb4155c80"
+        }
+      ]
+    },
+    {
+      "name": "javadocElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "javadoc",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "dialogue-testkit-2.0.0-javadoc.jar",
+          "url": "dialogue-testkit-2.0.0-javadoc.jar",
+          "size": 451816,
+          "sha512": "0974e70df18714c5c38122a98dcb4ad34bb5adc9c1c52c1774fccbe78bb1aa7441ca95e6193cd254d669efb4c87b5945593674475ef65ce0bcbbc2b6cae30604",
+          "sha256": "cd349c242392362d464eed1b8e267657c8f12d405d3be93ef83ee124503eb863",
+          "sha1": "c764c87d49e1183dbe1bcbca4016309a58c97c90",
+          "md5": "c75e8e20a3b401a6ca5fa9523e1bac67"
+        }
+      ]
+    }
+  ]
+}

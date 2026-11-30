@@ -1,0 +1,155 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "gg.grounds",
+    "module": "dialogue-cli",
+    "version": "2.0.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.5.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib"
+        }
+      ],
+      "dependencyConstraints": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "dialogue-cli-2.0.0.jar",
+          "url": "dialogue-cli-2.0.0.jar",
+          "size": 44171,
+          "sha512": "695ea68f8298cf0ccd30f8e9ee458f383be87ae8b3c4aa56b7227569874d4ef4acb587b6ba4cb87cde4c59e0cd68129a7cc948ea4e06850cab35dbd8810b5ad8",
+          "sha256": "f928499b0f135cc7ca1d7acc8a9bfdfae29b9c42301891ca4207e24850c222a3",
+          "sha1": "666dfd034609bf3772c21e88eb9fe5a8f7dbc099",
+          "md5": "a5ec74b4037258b9a255974abb59e2b9"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "gg.grounds",
+          "module": "dialogue-core",
+          "version": {
+            "requires": "2.0.0"
+          }
+        },
+        {
+          "group": "gg.grounds",
+          "module": "dialogue-json",
+          "version": {
+            "requires": "2.0.0"
+          }
+        },
+        {
+          "group": "com.google.code.gson",
+          "module": "gson",
+          "version": {
+            "requires": "2.13.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib"
+        }
+      ],
+      "dependencyConstraints": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "dialogue-cli-2.0.0.jar",
+          "url": "dialogue-cli-2.0.0.jar",
+          "size": 44171,
+          "sha512": "695ea68f8298cf0ccd30f8e9ee458f383be87ae8b3c4aa56b7227569874d4ef4acb587b6ba4cb87cde4c59e0cd68129a7cc948ea4e06850cab35dbd8810b5ad8",
+          "sha256": "f928499b0f135cc7ca1d7acc8a9bfdfae29b9c42301891ca4207e24850c222a3",
+          "sha1": "666dfd034609bf3772c21e88eb9fe5a8f7dbc099",
+          "md5": "a5ec74b4037258b9a255974abb59e2b9"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "dialogue-cli-2.0.0-sources.jar",
+          "url": "dialogue-cli-2.0.0-sources.jar",
+          "size": 10067,
+          "sha512": "387fa7bb9e9d5647110d28528279fe0a72f9c0000213a5144f611c3686b37bd5a18752bca3d6d2bcead314c351b28e9e25307e80ca4e7e1f772ca39f48dd08a9",
+          "sha256": "7f97fc7105ab9660b25a3555f05a6cfc4ee2c873d66c0287de0afbed5a28ba43",
+          "sha1": "5818080c3ead31a07b99af950139b893bc582178",
+          "md5": "699a8224a14e307e81338989dd2e11a9"
+        }
+      ]
+    },
+    {
+      "name": "javadocElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "javadoc",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "dialogue-cli-2.0.0-javadoc.jar",
+          "url": "dialogue-cli-2.0.0-javadoc.jar",
+          "size": 406709,
+          "sha512": "3caeb9ee15f159236fb3f9204daced4e69fb40ceda5a117b840af4fe401ac79463c8eb5f72dcadb1ef39b66b536a04abf0edacba1078c2b123295b7bed52f832",
+          "sha256": "c9bdf74d9c63d4ac952bfb7cf4c965b7299a4fc996fca1c8f684e347925567a5",
+          "sha1": "ce98eccf82bb190a4250e7e38e276ff8e4a107ca",
+          "md5": "2ac29c25bf1ea59bbfcbf4b8a0f93633"
+        }
+      ]
+    }
+  ]
+}
