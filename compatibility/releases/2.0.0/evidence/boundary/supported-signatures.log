@@ -1,0 +1,19 @@
+COMMAND ['/home/lukas/.codex/worktrees/dialogue-final2-qualification/library-dialogue/gradlew', '--no-daemon', '--no-parallel', '--max-workers=1', ':tools:checkSupportedSignatures', '-PboundaryArguments=--artifact\x1fdialogue-core\x1f/tmp/dialogue-release-review-7l4u13z5/maven/gg/grounds/dialogue-core/2.0.0/dialogue-core-2.0.0.jar\x1f--kotlin-output\x1fdialogue-core\x1f/home/lukas/.codex/worktrees/dialogue-final2-qualification/library-dialogue/dialogue-core/build/classes/kotlin/main\x1f--artifact\x1fdialogue-json\x1f/tmp/dialogue-release-review-7l4u13z5/maven/gg/grounds/dialogue-json/2.0.0/dialogue-json-2.0.0.jar\x1f--kotlin-output\x1fdialogue-json\x1f/home/lukas/.codex/worktrees/dialogue-final2-qualification/library-dialogue/dialogue-json/build/classes/kotlin/main\x1f--artifact\x1fdialogue-presentation\x1f/tmp/dialogue-release-review-7l4u13z5/maven/gg/grounds/dialogue-presentation/2.0.0/dialogue-presentation-2.0.0.jar\x1f--kotlin-output\x1fdialogue-presentation\x1f/home/lukas/.codex/worktrees/dialogue-final2-qualification/library-dialogue/dialogue-presentation/build/classes/kotlin/main\x1f--artifact\x1fdialogue-minestom\x1f/tmp/dialogue-release-review-7l4u13z5/maven/gg/grounds/dialogue-minestom/2.0.0/dialogue-minestom-2.0.0.jar\x1f--kotlin-output\x1fdialogue-minestom\x1f/home/lukas/.codex/worktrees/dialogue-final2-qualification/library-dialogue/dialogue-minestom/build/classes/kotlin/main\x1f--artifact\x1fdialogue-testkit\x1f/tmp/dialogue-release-review-7l4u13z5/maven/gg/grounds/dialogue-testkit/2.0.0/dialogue-testkit-2.0.0.jar\x1f--kotlin-output\x1fdialogue-testkit\x1f/home/lukas/.codex/worktrees/dialogue-final2-qualification/library-dialogue/dialogue-testkit/build/classes/kotlin/main\x1f--artifact\x1fdialogue-cli\x1f/tmp/dialogue-release-review-7l4u13z5/maven/gg/grounds/dialogue-cli/2.0.0/dialogue-cli-2.0.0.jar\x1f--kotlin-output\x1fdialogue-cli\x1f/home/lukas/.codex/worktrees/dialogue-final2-qualification/library-dialogue/dialogue-cli/build/classes/kotlin/main\x1f--audit\x1fall\x1f/tmp/dialogue-release-review-7l4u13z5/reference/evidence/boundary/source-signatures.tsv\x1f--capture-contract\x1fall\x1f/tmp/dialogue-release-review-7l4u13z5/reference/supported-source.json']
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.5.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :dialogue-core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :dialogue-core:compileKotlin UP-TO-DATE
+> Task :dialogue-core:compileJava NO-SOURCE
+> Task :tools:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :tools:compileKotlin UP-TO-DATE
+> Task :tools:compileJava NO-SOURCE
+> Task :tools:processResources NO-SOURCE
+> Task :tools:classes UP-TO-DATE
+
+> Task :tools:checkSupportedSignatures
+SUPPORTED_SOURCE_CONTRACT_CAPTURED path=/tmp/dialogue-release-review-7l4u13z5/reference/supported-source.json
+SUPPORTED_SIGNATURES_OK modules=6 classes=401 declarations=3640 verifiedInterop=66
+
+BUILD SUCCESSFUL in 9s
+3 actionable tasks: 1 executed, 2 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.5.1/userguide/configuration_cache_enabling.html

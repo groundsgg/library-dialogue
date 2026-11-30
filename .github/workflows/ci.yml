@@ -30,15 +30,18 @@ jobs:
       - name: Check supported signatures and documentation
         run: >-
           python3 tools/check_dialogue_boundary.py
+          --baseline compatibility/releases/2.0.0
           --repository .evidence/maven --version 0.1.0-SNAPSHOT
-          --evidence .evidence/supported-boundary
+          --evidence .evidence/accepted-boundary
       - name: Verify compiled older siblings with newer Core and Presentation
         run: >-
           python3 tools/check_dialogue_siblings.py
+          --baseline compatibility/releases/2.0.0
           --repository .evidence/maven --version 0.1.0-SNAPSHOT
-          --work-dir .evidence/sibling-matrix
+          --work-dir .evidence/accepted-siblings
       - run: >-
-          python3 tools/check_dialogue_major_candidate.py --check
+          python3 tools/check_dialogue_compatibility.py --check
+          --baseline compatibility/releases/2.0.0
           --repository .evidence/maven --version 0.1.0-SNAPSHOT
       - run: python3 -m unittest discover -s tools -p '*_test.py'
       - name: Verify fresh local Maven and ZIP consumers
@@ -51,6 +54,7 @@ jobs:
           --work-dir .evidence/local-consumers --allow-local-review
       - run: >-
           python3 tools/check_dialogue_compatibility.py --binary-consumers
+          --baseline compatibility/releases/2.0.0
           --repository .evidence/maven --version 0.1.0-SNAPSHOT
       - name: Run credential-free Minestom application and protocol smoke
         run: |

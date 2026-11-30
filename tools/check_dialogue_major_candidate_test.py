@@ -205,7 +205,7 @@ class MajorCandidateTests(unittest.TestCase):
                     breaks.write_text(json.dumps(data))
                 with self.assertRaises(ValueError): tool.validate_inputs(root / 'compatibility')
 
-    def test_current_six_jars_empty_manifest_and_kotlin_defaults(self):
+    def test_current_six_jars_accepted_reference_and_kotlin_defaults(self):
         tool = self.tool()
         repository = ROOT / '.evidence/maven'
         import check_dialogue_compatibility as release
@@ -219,7 +219,7 @@ class MajorCandidateTests(unittest.TestCase):
             release.release_surface(json.loads(json.dumps(archived)), module)
             return value
         with patch.object(tool, 'snapshot', side_effect=qualified_snapshot):
-            tool.check(repository, '0.1.0-SNAPSHOT', ROOT / 'compatibility')
+            release.check_release(repository, '0.1.0-SNAPSHOT', ROOT / 'compatibility/releases/2.0.0')
         core = tool.snapshot(tool.artifact(repository / 'gg/grounds/dialogue-core/0.1.0-SNAPSHOT', 'dialogue-core', '0.1.0-SNAPSHOT', 'jar'))
         surface = '\n'.join(core['api'].values())
         self.assertIn('$default(', surface)

@@ -245,7 +245,13 @@ def binary_consumers(repository, version):
 
 # Accepted release references are deliberately independent of all historical pins.
 # Root adds a manifest digest/source identity only after final archive review.
-TRUSTED_RELEASE_REFERENCES = {}
+TRUSTED_RELEASE_REFERENCES = {
+    '81c795f84798bb2ea299793b279203f7c542620324a50dd5ab261651af3e6e84': {
+        'commit': '4aef4d45468dade10f5a7d1406118c20f696f09e',
+        'tree': '25a725ecb34001acfd5580b0801b795466293c69',
+        'archiveSha256': '3645ad3c863a896fc979783262c1d2c50be0c8e0fed6a9601a66a1e5199ff3d9',
+    },
+}
 RELEASE_ROLE = 'accepted-release-api-baseline'
 REVIEW_ROLE = 'release-api-reference-review-only'
 RELEASE_CHECKS = {'tests', 'format', 'build', 'artifacts', 'boundary', 'source-consumers',

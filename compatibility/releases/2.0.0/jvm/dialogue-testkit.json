@@ -1,0 +1,1444 @@
+{
+  "api": {
+    "gg.grounds.dialogue.testkit.ManualDialogueScheduler": "public final class gg.grounds.dialogue.testkit.ManualDialogueScheduler implements gg.grounds.dialogue.core.port.DialogueScheduler {\n  public gg.grounds.dialogue.testkit.ManualDialogueScheduler();\n    descriptor: ()V\n\n  public void execute(java.lang.Runnable);\n    descriptor: (Ljava/lang/Runnable;)V\n\n  public gg.grounds.dialogue.core.port.DialogueScheduler$ScheduledTask schedule(java.time.Duration, java.lang.Runnable);\n    descriptor: (Ljava/time/Duration;Ljava/lang/Runnable;)Lgg/grounds/dialogue/core/port/DialogueScheduler$ScheduledTask;\n\n  public long nanoTime();\n    descriptor: ()J\n\n  public final void runUntilIdle();\n    descriptor: ()V\n\n  public final void advanceBy(java.time.Duration);\n    descriptor: (Ljava/time/Duration;)V\n}\n",
+    "gg.grounds.dialogue.testkit.RecordingDialogueRenderer": "public final class gg.grounds.dialogue.testkit.RecordingDialogueRenderer implements gg.grounds.dialogue.core.port.DialogueRenderer {\n  public gg.grounds.dialogue.testkit.RecordingDialogueRenderer();\n    descriptor: ()V\n\n  public synchronized java.util.concurrent.CompletionStage<gg.grounds.dialogue.core.port.DialogueRenderer$PresentationHandle> prepare(gg.grounds.dialogue.core.port.DialogueRenderer$PresentationRequest);\n    descriptor: (Lgg/grounds/dialogue/core/port/DialogueRenderer$PresentationRequest;)Ljava/util/concurrent/CompletionStage;\n\n  public final synchronized java.util.List<gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot> snapshots();\n    descriptor: ()Ljava/util/List;\n}\n",
+    "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot": "public final class gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot {\n  public gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot(java.util.UUID, java.lang.String, long, java.util.List<gg.grounds.dialogue.core.runtime.DialogueView>, java.util.List<gg.grounds.dialogue.core.runtime.PresentationPreferences>, boolean, int, int);\n    descriptor: (Ljava/util/UUID;Ljava/lang/String;JLjava/util/List;Ljava/util/List;ZII)V\n\n  public final java.util.UUID sessionId();\n    descriptor: ()Ljava/util/UUID;\n\n  public final java.lang.String audienceId();\n    descriptor: ()Ljava/lang/String;\n\n  public final long hostGeneration();\n    descriptor: ()J\n\n  public final boolean closed();\n    descriptor: ()Z\n\n  public final int closeCalls();\n    descriptor: ()I\n\n  public final int rejectedWrites();\n    descriptor: ()I\n\n  public final java.util.List<gg.grounds.dialogue.core.runtime.DialogueView> views();\n    descriptor: ()Ljava/util/List;\n\n  public final java.util.List<gg.grounds.dialogue.core.runtime.PresentationPreferences> configurations();\n    descriptor: ()Ljava/util/List;\n\n  public boolean equals(java.lang.Object);\n    descriptor: (Ljava/lang/Object;)Z\n\n  public int hashCode();\n    descriptor: ()I\n\n  public java.lang.String toString();\n    descriptor: ()Ljava/lang/String;\n}\n",
+    "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$prepare$1": "public final class gg.grounds.dialogue.testkit.RecordingDialogueRenderer$prepare$1 implements gg.grounds.dialogue.core.port.DialogueRenderer$PresentationHandle {\n  public java.util.concurrent.CompletionStage<java.lang.Void> replace(gg.grounds.dialogue.core.runtime.DialogueView);\n    descriptor: (Lgg/grounds/dialogue/core/runtime/DialogueView;)Ljava/util/concurrent/CompletionStage;\n\n  public java.util.concurrent.CompletionStage<java.lang.Void> reconfigure(gg.grounds.dialogue.core.runtime.PresentationPreferences);\n    descriptor: (Lgg/grounds/dialogue/core/runtime/PresentationPreferences;)Ljava/util/concurrent/CompletionStage;\n\n  public java.util.concurrent.CompletionStage<java.lang.Void> closeAsync();\n    descriptor: ()Ljava/util/concurrent/CompletionStage;\n\n  public java.util.concurrent.CompletionStage<java.lang.Void> replace(gg.grounds.dialogue.core.runtime.DialogueView, java.util.Optional<gg.grounds.dialogue.core.runtime.TypingTiming>);\n    descriptor: (Lgg/grounds/dialogue/core/runtime/DialogueView;Ljava/util/Optional;)Ljava/util/concurrent/CompletionStage;\n\n  public void invalidateTyping();\n    descriptor: ()V\n}\n",
+    "gg.grounds.dialogue.testkit.RecordingDialogueSurface": "public final class gg.grounds.dialogue.testkit.RecordingDialogueSurface implements gg.grounds.dialogue.presentation.DialogueSurface {\n  public gg.grounds.dialogue.testkit.RecordingDialogueSurface();\n    descriptor: ()V\n\n  public synchronized java.util.concurrent.CompletionStage<gg.grounds.dialogue.presentation.DialogueSurface$SurfaceHandle> open(gg.grounds.dialogue.presentation.DialogueSurface$SurfaceContext);\n    descriptor: (Lgg/grounds/dialogue/presentation/DialogueSurface$SurfaceContext;)Ljava/util/concurrent/CompletionStage;\n\n  public final synchronized java.util.List<gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot> snapshots();\n    descriptor: ()Ljava/util/List;\n}\n",
+    "gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot": "public final class gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot {\n  public gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot(java.util.UUID, java.lang.String, long, java.lang.String, long, java.util.List<gg.grounds.dialogue.presentation.WidgetFrame>, java.util.List<gg.grounds.dialogue.core.runtime.PresentationPreferences>, boolean, int, int);\n    descriptor: (Ljava/util/UUID;Ljava/lang/String;JLjava/lang/String;JLjava/util/List;Ljava/util/List;ZII)V\n\n  public final java.util.UUID sessionId();\n    descriptor: ()Ljava/util/UUID;\n\n  public final java.lang.String audienceId();\n    descriptor: ()Ljava/lang/String;\n\n  public final long hostGeneration();\n    descriptor: ()J\n\n  public final java.lang.String surfaceKey();\n    descriptor: ()Ljava/lang/String;\n\n  public final long generation();\n    descriptor: ()J\n\n  public final boolean closed();\n    descriptor: ()Z\n\n  public final int closeCalls();\n    descriptor: ()I\n\n  public final int rejectedWrites();\n    descriptor: ()I\n\n  public final java.util.List<gg.grounds.dialogue.presentation.WidgetFrame> frames();\n    descriptor: ()Ljava/util/List;\n\n  public final java.util.List<gg.grounds.dialogue.core.runtime.PresentationPreferences> configurations();\n    descriptor: ()Ljava/util/List;\n\n  public boolean equals(java.lang.Object);\n    descriptor: (Ljava/lang/Object;)Z\n\n  public int hashCode();\n    descriptor: ()I\n\n  public java.lang.String toString();\n    descriptor: ()Ljava/lang/String;\n}\n",
+    "gg.grounds.dialogue.testkit.RecordingDialogueSurface$open$1": "public final class gg.grounds.dialogue.testkit.RecordingDialogueSurface$open$1 implements gg.grounds.dialogue.presentation.DialogueSurface$SurfaceHandle {\n  public java.util.concurrent.CompletionStage<java.lang.Void> replace(gg.grounds.dialogue.presentation.WidgetFrame);\n    descriptor: (Lgg/grounds/dialogue/presentation/WidgetFrame;)Ljava/util/concurrent/CompletionStage;\n\n  public java.util.concurrent.CompletionStage<java.lang.Void> configure(gg.grounds.dialogue.core.runtime.PresentationPreferences);\n    descriptor: (Lgg/grounds/dialogue/core/runtime/PresentationPreferences;)Ljava/util/concurrent/CompletionStage;\n\n  public java.util.concurrent.CompletionStage<java.lang.Void> closeAsync();\n    descriptor: ()Ljava/util/concurrent/CompletionStage;\n}\n",
+    "gg.grounds.dialogue.testkit.RecordingOutcomeSink": "public final class gg.grounds.dialogue.testkit.RecordingOutcomeSink implements gg.grounds.dialogue.core.port.OutcomeSink {\n  public gg.grounds.dialogue.testkit.RecordingOutcomeSink();\n    descriptor: ()V\n\n  public synchronized java.util.concurrent.CompletionStage<gg.grounds.dialogue.core.port.OutcomeSink$OutcomeResult> deliver(gg.grounds.dialogue.core.port.OutcomeSink$OutcomeEvent);\n    descriptor: (Lgg/grounds/dialogue/core/port/OutcomeSink$OutcomeEvent;)Ljava/util/concurrent/CompletionStage;\n\n  public final synchronized java.util.List<gg.grounds.dialogue.core.port.OutcomeSink$OutcomeEvent> events();\n    descriptor: ()Ljava/util/List;\n}\n",
+    "gg.grounds.dialogue.testkit.RecordingState": "public final class gg.grounds.dialogue.testkit.RecordingState<T> {\n  public gg.grounds.dialogue.testkit.RecordingState();\n    descriptor: ()V\n\n  public final java.util.ArrayList<T> getFrames();\n    descriptor: ()Ljava/util/ArrayList;\n\n  public final java.util.ArrayList<gg.grounds.dialogue.core.runtime.PresentationPreferences> getConfigurations();\n    descriptor: ()Ljava/util/ArrayList;\n\n  public final boolean getClosed();\n    descriptor: ()Z\n\n  public final int getCloseCalls();\n    descriptor: ()I\n\n  public final int getRejectedWrites();\n    descriptor: ()I\n\n  public final java.util.concurrent.CompletionStage<java.lang.Void> write(T);\n    descriptor: (Ljava/lang/Object;)Ljava/util/concurrent/CompletionStage;\n\n  public final java.util.concurrent.CompletionStage<java.lang.Void> configure(gg.grounds.dialogue.core.runtime.PresentationPreferences);\n    descriptor: (Lgg/grounds/dialogue/core/runtime/PresentationPreferences;)Ljava/util/concurrent/CompletionStage;\n\n  public final java.util.concurrent.CompletionStage<java.lang.Void> close();\n    descriptor: ()Ljava/util/concurrent/CompletionStage;\n}\n"
+  },
+  "classes": {
+    "gg.grounds.dialogue.testkit.ManualDialogueScheduler": {
+      "flags": 49,
+      "members": {
+        "field:controlling:Z": {
+          "flags": 2,
+          "offset": 5433
+        },
+        "field:lock:Ljava/lang/Object;": {
+          "flags": 18,
+          "offset": 5369
+        },
+        "field:now:J": {
+          "flags": 2,
+          "offset": 5417
+        },
+        "field:queue:Ljava/util/PriorityQueue;": {
+          "flags": 18,
+          "offset": 5389
+        },
+        "field:sequence:J": {
+          "flags": 2,
+          "offset": 5425
+        },
+        "method:<init>:()V": {
+          "flags": 1,
+          "offset": 5443
+        },
+        "method:advanceBy:(Ljava/time/Duration;)V": {
+          "flags": 17,
+          "offset": 6346
+        },
+        "method:control:(Ljava/time/Duration;)V": {
+          "flags": 18,
+          "offset": 6676
+        },
+        "method:execute:(Ljava/lang/Runnable;)V": {
+          "flags": 1,
+          "offset": 5563
+        },
+        "method:nanoTime:()J": {
+          "flags": 1,
+          "offset": 6106
+        },
+        "method:queue$lambda$0:(Lgg/grounds/dialogue/testkit/ManualDialogueScheduler$Job;)Ljava/lang/Comparable;": {
+          "flags": 26,
+          "offset": 7809
+        },
+        "method:queue$lambda$1:(Lgg/grounds/dialogue/testkit/ManualDialogueScheduler$Job;)Ljava/lang/Comparable;": {
+          "flags": 26,
+          "offset": 7893
+        },
+        "method:runUntilIdle:()V": {
+          "flags": 17,
+          "offset": 6272
+        },
+        "method:schedule$lambda$0$1:(Lgg/grounds/dialogue/testkit/ManualDialogueScheduler;Lgg/grounds/dialogue/testkit/ManualDialogueScheduler$Job;)V": {
+          "flags": 26,
+          "offset": 7977
+        },
+        "method:schedule:(Ljava/time/Duration;Ljava/lang/Runnable;)Lgg/grounds/dialogue/core/port/DialogueScheduler$ScheduledTask;": {
+          "flags": 1,
+          "offset": 5679
+        },
+        "method:target:(Ljava/time/Duration;)J": {
+          "flags": 18,
+          "offset": 6452
+        }
+      }
+    },
+    "gg.grounds.dialogue.testkit.ManualDialogueScheduler$Job": {
+      "flags": 48,
+      "members": {
+        "field:at:J": {
+          "flags": 18,
+          "offset": 1173
+        },
+        "field:callback:Ljava/lang/Runnable;": {
+          "flags": 18,
+          "offset": 1189
+        },
+        "field:cancelled:Z": {
+          "flags": 2,
+          "offset": 1209
+        },
+        "field:sequence:J": {
+          "flags": 18,
+          "offset": 1181
+        },
+        "method:<init>:(JJLjava/lang/Runnable;)V": {
+          "flags": 1,
+          "offset": 1219
+        },
+        "method:getAt:()J": {
+          "flags": 17,
+          "offset": 1369
+        },
+        "method:getCallback:()Ljava/lang/Runnable;": {
+          "flags": 17,
+          "offset": 1491
+        },
+        "method:getCancelled:()Z": {
+          "flags": 17,
+          "offset": 1564
+        },
+        "method:getSequence:()J": {
+          "flags": 17,
+          "offset": 1430
+        },
+        "method:setCancelled:(Z)V": {
+          "flags": 17,
+          "offset": 1625
+        }
+      }
+    },
+    "gg.grounds.dialogue.testkit.RecordingDialogueRenderer": {
+      "flags": 49,
+      "members": {
+        "field:entries:Ljava/util/ArrayList;": {
+          "flags": 18,
+          "offset": 4934
+        },
+        "method:<init>:()V": {
+          "flags": 1,
+          "offset": 4964
+        },
+        "method:prepare:(Lgg/grounds/dialogue/core/port/DialogueRenderer$PresentationRequest;)Ljava/util/concurrent/CompletionStage;": {
+          "flags": 33,
+          "offset": 5044
+        },
+        "method:snapshots$lambda$0:(Lgg/grounds/dialogue/testkit/RecordingDialogueRenderer$Entry;)Lgg/grounds/dialogue/testkit/RecordingDialogueRenderer$PresentationSnapshot;": {
+          "flags": 26,
+          "offset": 5413
+        },
+        "method:snapshots$lambda$1:(Lkotlin/jvm/functions/Function1;Ljava/lang/Object;)Lgg/grounds/dialogue/testkit/RecordingDialogueRenderer$PresentationSnapshot;": {
+          "flags": 26,
+          "offset": 5581
+        },
+        "method:snapshots:()Ljava/util/List;": {
+          "flags": 49,
+          "offset": 5281
+        }
+      }
+    },
+    "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$Entry": {
+      "flags": 48,
+      "members": {
+        "field:audienceId:Ljava/lang/String;": {
+          "flags": 18,
+          "offset": 1832
+        },
+        "field:hostGeneration:J": {
+          "flags": 18,
+          "offset": 1852
+        },
+        "field:sessionId:Ljava/util/UUID;": {
+          "flags": 18,
+          "offset": 1812
+        },
+        "field:state:Lgg/grounds/dialogue/testkit/RecordingState;": {
+          "flags": 18,
+          "offset": 1860
+        },
+        "method:<init>:(Ljava/util/UUID;Ljava/lang/String;JLgg/grounds/dialogue/testkit/RecordingState;)V": {
+          "flags": 1,
+          "offset": 1890
+        },
+        "method:getAudienceId:()Ljava/lang/String;": {
+          "flags": 17,
+          "offset": 2170
+        },
+        "method:getHostGeneration:()J": {
+          "flags": 17,
+          "offset": 2243
+        },
+        "method:getSessionId:()Ljava/util/UUID;": {
+          "flags": 17,
+          "offset": 2097
+        },
+        "method:getState:()Lgg/grounds/dialogue/testkit/RecordingState;": {
+          "flags": 17,
+          "offset": 2304
+        }
+      }
+    },
+    "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot": {
+      "flags": 49,
+      "members": {
+        "field:audienceId:Ljava/lang/String;": {
+          "flags": 18,
+          "offset": 3463
+        },
+        "field:closeCalls:I": {
+          "flags": 18,
+          "offset": 3499
+        },
+        "field:closed:Z": {
+          "flags": 18,
+          "offset": 3491
+        },
+        "field:configurations:Ljava/util/List;": {
+          "flags": 18,
+          "offset": 3543
+        },
+        "field:hostGeneration:J": {
+          "flags": 18,
+          "offset": 3483
+        },
+        "field:rejectedWrites:I": {
+          "flags": 18,
+          "offset": 3507
+        },
+        "field:sessionId:Ljava/util/UUID;": {
+          "flags": 18,
+          "offset": 3443
+        },
+        "field:views:Ljava/util/List;": {
+          "flags": 18,
+          "offset": 3515
+        },
+        "method:<init>:(Ljava/util/UUID;Ljava/lang/String;JLjava/util/List;Ljava/util/List;ZII)V": {
+          "flags": 1,
+          "offset": 3573
+        },
+        "method:audienceId:()Ljava/lang/String;": {
+          "flags": 17,
+          "offset": 4001
+        },
+        "method:closeCalls:()I": {
+          "flags": 17,
+          "offset": 4239
+        },
+        "method:closed:()Z": {
+          "flags": 17,
+          "offset": 4161
+        },
+        "method:configurations:()Ljava/util/List;": {
+          "flags": 17,
+          "offset": 4485
+        },
+        "method:equals:(Ljava/lang/Object;)Z": {
+          "flags": 1,
+          "offset": 4575
+        },
+        "method:hashCode:()I": {
+          "flags": 1,
+          "offset": 4848
+        },
+        "method:hostGeneration:()J": {
+          "flags": 17,
+          "offset": 4083
+        },
+        "method:rejectedWrites:()I": {
+          "flags": 17,
+          "offset": 4317
+        },
+        "method:sessionId:()Ljava/util/UUID;": {
+          "flags": 17,
+          "offset": 3919
+        },
+        "method:toString:()Ljava/lang/String;": {
+          "flags": 1,
+          "offset": 5107
+        },
+        "method:views:()Ljava/util/List;": {
+          "flags": 17,
+          "offset": 4395
+        }
+      }
+    },
+    "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$prepare$1": {
+      "flags": 49,
+      "members": {
+        "field:$state:Lgg/grounds/dialogue/testkit/RecordingState;": {
+          "flags": 4112,
+          "offset": 3762
+        },
+        "field:this$0:Lgg/grounds/dialogue/testkit/RecordingDialogueRenderer;": {
+          "flags": 4112,
+          "offset": 3754
+        },
+        "method:<init>:(Lgg/grounds/dialogue/testkit/RecordingDialogueRenderer;Lgg/grounds/dialogue/testkit/RecordingState;)V": {
+          "flags": 0,
+          "offset": 3780
+        },
+        "method:closeAsync:()Ljava/util/concurrent/CompletionStage;": {
+          "flags": 1,
+          "offset": 4370
+        },
+        "method:invalidateTyping:()V": {
+          "flags": 65,
+          "offset": 4676
+        },
+        "method:reconfigure:(Lgg/grounds/dialogue/core/runtime/PresentationPreferences;)Ljava/util/concurrent/CompletionStage;": {
+          "flags": 1,
+          "offset": 4132
+        },
+        "method:replace:(Lgg/grounds/dialogue/core/runtime/DialogueView;)Ljava/util/concurrent/CompletionStage;": {
+          "flags": 1,
+          "offset": 3894
+        },
+        "method:replace:(Lgg/grounds/dialogue/core/runtime/DialogueView;Ljava/util/Optional;)Ljava/util/concurrent/CompletionStage;": {
+          "flags": 65,
+          "offset": 4570
+        }
+      }
+    },
+    "gg.grounds.dialogue.testkit.RecordingDialogueSurface": {
+      "flags": 49,
+      "members": {
+        "field:entries:Ljava/util/ArrayList;": {
+          "flags": 18,
+          "offset": 4987
+        },
+        "method:<init>:()V": {
+          "flags": 1,
+          "offset": 5017
+        },
+        "method:open:(Lgg/grounds/dialogue/presentation/DialogueSurface$SurfaceContext;)Ljava/util/concurrent/CompletionStage;": {
+          "flags": 33,
+          "offset": 5097
+        },
+        "method:snapshots$lambda$0:(Lgg/grounds/dialogue/testkit/RecordingDialogueSurface$Entry;)Lgg/grounds/dialogue/testkit/RecordingDialogueSurface$SurfaceSnapshot;": {
+          "flags": 26,
+          "offset": 5482
+        },
+        "method:snapshots$lambda$1:(Lkotlin/jvm/functions/Function1;Ljava/lang/Object;)Lgg/grounds/dialogue/testkit/RecordingDialogueSurface$SurfaceSnapshot;": {
+          "flags": 26,
+          "offset": 5666
+        },
+        "method:snapshots:()Ljava/util/List;": {
+          "flags": 49,
+          "offset": 5350
+        }
+      }
+    },
+    "gg.grounds.dialogue.testkit.RecordingDialogueSurface$Entry": {
+      "flags": 48,
+      "members": {
+        "field:audienceId:Ljava/lang/String;": {
+          "flags": 18,
+          "offset": 2003
+        },
+        "field:generation:J": {
+          "flags": 18,
+          "offset": 2051
+        },
+        "field:hostGeneration:J": {
+          "flags": 18,
+          "offset": 2023
+        },
+        "field:sessionId:Ljava/util/UUID;": {
+          "flags": 18,
+          "offset": 1983
+        },
+        "field:state:Lgg/grounds/dialogue/testkit/RecordingState;": {
+          "flags": 18,
+          "offset": 2059
+        },
+        "field:surfaceKey:Ljava/lang/String;": {
+          "flags": 18,
+          "offset": 2031
+        },
+        "method:<init>:(Ljava/util/UUID;Ljava/lang/String;JLjava/lang/String;JLgg/grounds/dialogue/testkit/RecordingState;)V": {
+          "flags": 1,
+          "offset": 2089
+        },
+        "method:getAudienceId:()Ljava/lang/String;": {
+          "flags": 17,
+          "offset": 2425
+        },
+        "method:getGeneration:()J": {
+          "flags": 17,
+          "offset": 2632
+        },
+        "method:getHostGeneration:()J": {
+          "flags": 17,
+          "offset": 2498
+        },
+        "method:getSessionId:()Ljava/util/UUID;": {
+          "flags": 17,
+          "offset": 2352
+        },
+        "method:getState:()Lgg/grounds/dialogue/testkit/RecordingState;": {
+          "flags": 17,
+          "offset": 2693
+        },
+        "method:getSurfaceKey:()Ljava/lang/String;": {
+          "flags": 17,
+          "offset": 2559
+        }
+      }
+    },
+    "gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot": {
+      "flags": 49,
+      "members": {
+        "field:audienceId:Ljava/lang/String;": {
+          "flags": 18,
+          "offset": 3663
+        },
+        "field:closeCalls:I": {
+          "flags": 18,
+          "offset": 3727
+        },
+        "field:closed:Z": {
+          "flags": 18,
+          "offset": 3719
+        },
+        "field:configurations:Ljava/util/List;": {
+          "flags": 18,
+          "offset": 3771
+        },
+        "field:frames:Ljava/util/List;": {
+          "flags": 18,
+          "offset": 3743
+        },
+        "field:generation:J": {
+          "flags": 18,
+          "offset": 3711
+        },
+        "field:hostGeneration:J": {
+          "flags": 18,
+          "offset": 3683
+        },
+        "field:rejectedWrites:I": {
+          "flags": 18,
+          "offset": 3735
+        },
+        "field:sessionId:Ljava/util/UUID;": {
+          "flags": 18,
+          "offset": 3643
+        },
+        "field:surfaceKey:Ljava/lang/String;": {
+          "flags": 18,
+          "offset": 3691
+        },
+        "method:<init>:(Ljava/util/UUID;Ljava/lang/String;JLjava/lang/String;JLjava/util/List;Ljava/util/List;ZII)V": {
+          "flags": 1,
+          "offset": 3801
+        },
+        "method:audienceId:()Ljava/lang/String;": {
+          "flags": 17,
+          "offset": 4285
+        },
+        "method:closeCalls:()I": {
+          "flags": 17,
+          "offset": 4683
+        },
+        "method:closed:()Z": {
+          "flags": 17,
+          "offset": 4605
+        },
+        "method:configurations:()Ljava/util/List;": {
+          "flags": 17,
+          "offset": 4929
+        },
+        "method:equals:(Ljava/lang/Object;)Z": {
+          "flags": 1,
+          "offset": 5019
+        },
+        "method:frames:()Ljava/util/List;": {
+          "flags": 17,
+          "offset": 4839
+        },
+        "method:generation:()J": {
+          "flags": 17,
+          "offset": 4527
+        },
+        "method:hashCode:()I": {
+          "flags": 1,
+          "offset": 5332
+        },
+        "method:hostGeneration:()J": {
+          "flags": 17,
+          "offset": 4367
+        },
+        "method:rejectedWrites:()I": {
+          "flags": 17,
+          "offset": 4761
+        },
+        "method:sessionId:()Ljava/util/UUID;": {
+          "flags": 17,
+          "offset": 4203
+        },
+        "method:surfaceKey:()Ljava/lang/String;": {
+          "flags": 17,
+          "offset": 4445
+        },
+        "method:toString:()Ljava/lang/String;": {
+          "flags": 1,
+          "offset": 5662
+        }
+      }
+    },
+    "gg.grounds.dialogue.testkit.RecordingDialogueSurface$open$1": {
+      "flags": 49,
+      "members": {
+        "field:$state:Lgg/grounds/dialogue/testkit/RecordingState;": {
+          "flags": 4112,
+          "offset": 3321
+        },
+        "field:this$0:Lgg/grounds/dialogue/testkit/RecordingDialogueSurface;": {
+          "flags": 4112,
+          "offset": 3313
+        },
+        "method:<init>:(Lgg/grounds/dialogue/testkit/RecordingDialogueSurface;Lgg/grounds/dialogue/testkit/RecordingState;)V": {
+          "flags": 0,
+          "offset": 3339
+        },
+        "method:closeAsync:()Ljava/util/concurrent/CompletionStage;": {
+          "flags": 1,
+          "offset": 3929
+        },
+        "method:configure:(Lgg/grounds/dialogue/core/runtime/PresentationPreferences;)Ljava/util/concurrent/CompletionStage;": {
+          "flags": 1,
+          "offset": 3691
+        },
+        "method:replace:(Lgg/grounds/dialogue/presentation/WidgetFrame;)Ljava/util/concurrent/CompletionStage;": {
+          "flags": 1,
+          "offset": 3453
+        }
+      }
+    },
+    "gg.grounds.dialogue.testkit.RecordingOutcomeSink": {
+      "flags": 49,
+      "members": {
+        "field:events:Ljava/util/ArrayList;": {
+          "flags": 18,
+          "offset": 2212
+        },
+        "method:<init>:()V": {
+          "flags": 1,
+          "offset": 2242
+        },
+        "method:deliver:(Lgg/grounds/dialogue/core/port/OutcomeSink$OutcomeEvent;)Ljava/util/concurrent/CompletionStage;": {
+          "flags": 33,
+          "offset": 2322
+        },
+        "method:events:()Ljava/util/List;": {
+          "flags": 49,
+          "offset": 2467
+        }
+      }
+    },
+    "gg.grounds.dialogue.testkit.RecordingState": {
+      "flags": 49,
+      "members": {
+        "field:cleanup:Ljava/util/concurrent/CompletionStage;": {
+          "flags": 18,
+          "offset": 3071
+        },
+        "field:closeCalls:I": {
+          "flags": 2,
+          "offset": 3095
+        },
+        "field:closed:Z": {
+          "flags": 2,
+          "offset": 3087
+        },
+        "field:configurations:Ljava/util/ArrayList;": {
+          "flags": 18,
+          "offset": 3043
+        },
+        "field:frames:Ljava/util/ArrayList;": {
+          "flags": 18,
+          "offset": 3015
+        },
+        "field:rejectedWrites:I": {
+          "flags": 2,
+          "offset": 3103
+        },
+        "method:<init>:()V": {
+          "flags": 1,
+          "offset": 3113
+        },
+        "method:close:()Ljava/util/concurrent/CompletionStage;": {
+          "flags": 17,
+          "offset": 4009
+        },
+        "method:configure:(Lgg/grounds/dialogue/core/runtime/PresentationPreferences;)Ljava/util/concurrent/CompletionStage;": {
+          "flags": 17,
+          "offset": 3736
+        },
+        "method:getCloseCalls:()I": {
+          "flags": 17,
+          "offset": 3446
+        },
+        "method:getClosed:()Z": {
+          "flags": 17,
+          "offset": 3385
+        },
+        "method:getConfigurations:()Ljava/util/ArrayList;": {
+          "flags": 17,
+          "offset": 3304
+        },
+        "method:getFrames:()Ljava/util/ArrayList;": {
+          "flags": 17,
+          "offset": 3223
+        },
+        "method:getRejectedWrites:()I": {
+          "flags": 17,
+          "offset": 3507
+        },
+        "method:rejected:()Ljava/util/concurrent/CompletionStage;": {
+          "flags": 18,
+          "offset": 3904
+        },
+        "method:write:(Ljava/lang/Object;)Ljava/util/concurrent/CompletionStage;": {
+          "flags": 17,
+          "offset": 3568
+        }
+      }
+    }
+  },
+  "members": [
+    {
+      "descriptor": "()V",
+      "flags": 1,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "<init>",
+      "offset": 5443,
+      "owner": "gg.grounds.dialogue.testkit.ManualDialogueScheduler",
+      "pair": [
+        "public gg.grounds.dialogue.testkit.ManualDialogueScheduler();",
+        "descriptor: ()V"
+      ]
+    },
+    {
+      "descriptor": "(Ljava/time/Duration;)V",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "advanceBy",
+      "offset": 6346,
+      "owner": "gg.grounds.dialogue.testkit.ManualDialogueScheduler",
+      "pair": [
+        "public final void advanceBy(java.time.Duration);",
+        "descriptor: (Ljava/time/Duration;)V"
+      ]
+    },
+    {
+      "descriptor": "(Ljava/lang/Runnable;)V",
+      "flags": 1,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "execute",
+      "offset": 5563,
+      "owner": "gg.grounds.dialogue.testkit.ManualDialogueScheduler",
+      "pair": [
+        "public void execute(java.lang.Runnable);",
+        "descriptor: (Ljava/lang/Runnable;)V"
+      ]
+    },
+    {
+      "descriptor": "()J",
+      "flags": 1,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "nanoTime",
+      "offset": 6106,
+      "owner": "gg.grounds.dialogue.testkit.ManualDialogueScheduler",
+      "pair": [
+        "public long nanoTime();",
+        "descriptor: ()J"
+      ]
+    },
+    {
+      "descriptor": "()V",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "runUntilIdle",
+      "offset": 6272,
+      "owner": "gg.grounds.dialogue.testkit.ManualDialogueScheduler",
+      "pair": [
+        "public final void runUntilIdle();",
+        "descriptor: ()V"
+      ]
+    },
+    {
+      "descriptor": "(Ljava/time/Duration;Ljava/lang/Runnable;)Lgg/grounds/dialogue/core/port/DialogueScheduler$ScheduledTask;",
+      "flags": 1,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "schedule",
+      "offset": 5679,
+      "owner": "gg.grounds.dialogue.testkit.ManualDialogueScheduler",
+      "pair": [
+        "public gg.grounds.dialogue.core.port.DialogueScheduler$ScheduledTask schedule(java.time.Duration, java.lang.Runnable);",
+        "descriptor: (Ljava/time/Duration;Ljava/lang/Runnable;)Lgg/grounds/dialogue/core/port/DialogueScheduler$ScheduledTask;"
+      ]
+    },
+    {
+      "descriptor": "()V",
+      "flags": 1,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "<init>",
+      "offset": 4964,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueRenderer",
+      "pair": [
+        "public gg.grounds.dialogue.testkit.RecordingDialogueRenderer();",
+        "descriptor: ()V"
+      ]
+    },
+    {
+      "descriptor": "(Lgg/grounds/dialogue/core/port/DialogueRenderer$PresentationRequest;)Ljava/util/concurrent/CompletionStage;",
+      "flags": 33,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "prepare",
+      "offset": 5044,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueRenderer",
+      "pair": [
+        "public synchronized java.util.concurrent.CompletionStage<gg.grounds.dialogue.core.port.DialogueRenderer$PresentationHandle> prepare(gg.grounds.dialogue.core.port.DialogueRenderer$PresentationRequest);",
+        "descriptor: (Lgg/grounds/dialogue/core/port/DialogueRenderer$PresentationRequest;)Ljava/util/concurrent/CompletionStage;"
+      ]
+    },
+    {
+      "descriptor": "()Ljava/util/List;",
+      "flags": 49,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "snapshots",
+      "offset": 5281,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueRenderer",
+      "pair": [
+        "public final synchronized java.util.List<gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot> snapshots();",
+        "descriptor: ()Ljava/util/List;"
+      ]
+    },
+    {
+      "descriptor": "(Ljava/util/UUID;Ljava/lang/String;JLjava/util/List;Ljava/util/List;ZII)V",
+      "flags": 1,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "<init>",
+      "offset": 3573,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot",
+      "pair": [
+        "public gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot(java.util.UUID, java.lang.String, long, java.util.List<gg.grounds.dialogue.core.runtime.DialogueView>, java.util.List<gg.grounds.dialogue.core.runtime.PresentationPreferences>, boolean, int, int);",
+        "descriptor: (Ljava/util/UUID;Ljava/lang/String;JLjava/util/List;Ljava/util/List;ZII)V"
+      ]
+    },
+    {
+      "descriptor": "()Ljava/lang/String;",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "audienceId",
+      "offset": 4001,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot",
+      "pair": [
+        "public final java.lang.String audienceId();",
+        "descriptor: ()Ljava/lang/String;"
+      ]
+    },
+    {
+      "descriptor": "()I",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "closeCalls",
+      "offset": 4239,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot",
+      "pair": [
+        "public final int closeCalls();",
+        "descriptor: ()I"
+      ]
+    },
+    {
+      "descriptor": "()Z",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "closed",
+      "offset": 4161,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot",
+      "pair": [
+        "public final boolean closed();",
+        "descriptor: ()Z"
+      ]
+    },
+    {
+      "descriptor": "()Ljava/util/List;",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "configurations",
+      "offset": 4485,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot",
+      "pair": [
+        "public final java.util.List<gg.grounds.dialogue.core.runtime.PresentationPreferences> configurations();",
+        "descriptor: ()Ljava/util/List;"
+      ]
+    },
+    {
+      "descriptor": "(Ljava/lang/Object;)Z",
+      "flags": 1,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "equals",
+      "offset": 4575,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot",
+      "pair": [
+        "public boolean equals(java.lang.Object);",
+        "descriptor: (Ljava/lang/Object;)Z"
+      ]
+    },
+    {
+      "descriptor": "()I",
+      "flags": 1,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "hashCode",
+      "offset": 4848,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot",
+      "pair": [
+        "public int hashCode();",
+        "descriptor: ()I"
+      ]
+    },
+    {
+      "descriptor": "()J",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "hostGeneration",
+      "offset": 4083,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot",
+      "pair": [
+        "public final long hostGeneration();",
+        "descriptor: ()J"
+      ]
+    },
+    {
+      "descriptor": "()I",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "rejectedWrites",
+      "offset": 4317,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot",
+      "pair": [
+        "public final int rejectedWrites();",
+        "descriptor: ()I"
+      ]
+    },
+    {
+      "descriptor": "()Ljava/util/UUID;",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "sessionId",
+      "offset": 3919,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot",
+      "pair": [
+        "public final java.util.UUID sessionId();",
+        "descriptor: ()Ljava/util/UUID;"
+      ]
+    },
+    {
+      "descriptor": "()Ljava/lang/String;",
+      "flags": 1,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "toString",
+      "offset": 5107,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot",
+      "pair": [
+        "public java.lang.String toString();",
+        "descriptor: ()Ljava/lang/String;"
+      ]
+    },
+    {
+      "descriptor": "()Ljava/util/List;",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "views",
+      "offset": 4395,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot",
+      "pair": [
+        "public final java.util.List<gg.grounds.dialogue.core.runtime.DialogueView> views();",
+        "descriptor: ()Ljava/util/List;"
+      ]
+    },
+    {
+      "descriptor": "()Ljava/util/concurrent/CompletionStage;",
+      "flags": 1,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "closeAsync",
+      "offset": 4370,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$prepare$1",
+      "pair": [
+        "public java.util.concurrent.CompletionStage<java.lang.Void> closeAsync();",
+        "descriptor: ()Ljava/util/concurrent/CompletionStage;"
+      ]
+    },
+    {
+      "descriptor": "()V",
+      "flags": 65,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "invalidateTyping",
+      "offset": 4676,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$prepare$1",
+      "pair": [
+        "public void invalidateTyping();",
+        "descriptor: ()V"
+      ]
+    },
+    {
+      "descriptor": "(Lgg/grounds/dialogue/core/runtime/PresentationPreferences;)Ljava/util/concurrent/CompletionStage;",
+      "flags": 1,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "reconfigure",
+      "offset": 4132,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$prepare$1",
+      "pair": [
+        "public java.util.concurrent.CompletionStage<java.lang.Void> reconfigure(gg.grounds.dialogue.core.runtime.PresentationPreferences);",
+        "descriptor: (Lgg/grounds/dialogue/core/runtime/PresentationPreferences;)Ljava/util/concurrent/CompletionStage;"
+      ]
+    },
+    {
+      "descriptor": "(Lgg/grounds/dialogue/core/runtime/DialogueView;)Ljava/util/concurrent/CompletionStage;",
+      "flags": 1,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "replace",
+      "offset": 3894,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$prepare$1",
+      "pair": [
+        "public java.util.concurrent.CompletionStage<java.lang.Void> replace(gg.grounds.dialogue.core.runtime.DialogueView);",
+        "descriptor: (Lgg/grounds/dialogue/core/runtime/DialogueView;)Ljava/util/concurrent/CompletionStage;"
+      ]
+    },
+    {
+      "descriptor": "(Lgg/grounds/dialogue/core/runtime/DialogueView;Ljava/util/Optional;)Ljava/util/concurrent/CompletionStage;",
+      "flags": 65,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "replace",
+      "offset": 4570,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$prepare$1",
+      "pair": [
+        "public java.util.concurrent.CompletionStage<java.lang.Void> replace(gg.grounds.dialogue.core.runtime.DialogueView, java.util.Optional<gg.grounds.dialogue.core.runtime.TypingTiming>);",
+        "descriptor: (Lgg/grounds/dialogue/core/runtime/DialogueView;Ljava/util/Optional;)Ljava/util/concurrent/CompletionStage;"
+      ]
+    },
+    {
+      "descriptor": "()V",
+      "flags": 1,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "<init>",
+      "offset": 5017,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueSurface",
+      "pair": [
+        "public gg.grounds.dialogue.testkit.RecordingDialogueSurface();",
+        "descriptor: ()V"
+      ]
+    },
+    {
+      "descriptor": "(Lgg/grounds/dialogue/presentation/DialogueSurface$SurfaceContext;)Ljava/util/concurrent/CompletionStage;",
+      "flags": 33,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "open",
+      "offset": 5097,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueSurface",
+      "pair": [
+        "public synchronized java.util.concurrent.CompletionStage<gg.grounds.dialogue.presentation.DialogueSurface$SurfaceHandle> open(gg.grounds.dialogue.presentation.DialogueSurface$SurfaceContext);",
+        "descriptor: (Lgg/grounds/dialogue/presentation/DialogueSurface$SurfaceContext;)Ljava/util/concurrent/CompletionStage;"
+      ]
+    },
+    {
+      "descriptor": "()Ljava/util/List;",
+      "flags": 49,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "snapshots",
+      "offset": 5350,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueSurface",
+      "pair": [
+        "public final synchronized java.util.List<gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot> snapshots();",
+        "descriptor: ()Ljava/util/List;"
+      ]
+    },
+    {
+      "descriptor": "(Ljava/util/UUID;Ljava/lang/String;JLjava/lang/String;JLjava/util/List;Ljava/util/List;ZII)V",
+      "flags": 1,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "<init>",
+      "offset": 3801,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot",
+      "pair": [
+        "public gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot(java.util.UUID, java.lang.String, long, java.lang.String, long, java.util.List<gg.grounds.dialogue.presentation.WidgetFrame>, java.util.List<gg.grounds.dialogue.core.runtime.PresentationPreferences>, boolean, int, int);",
+        "descriptor: (Ljava/util/UUID;Ljava/lang/String;JLjava/lang/String;JLjava/util/List;Ljava/util/List;ZII)V"
+      ]
+    },
+    {
+      "descriptor": "()Ljava/lang/String;",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "audienceId",
+      "offset": 4285,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot",
+      "pair": [
+        "public final java.lang.String audienceId();",
+        "descriptor: ()Ljava/lang/String;"
+      ]
+    },
+    {
+      "descriptor": "()I",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "closeCalls",
+      "offset": 4683,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot",
+      "pair": [
+        "public final int closeCalls();",
+        "descriptor: ()I"
+      ]
+    },
+    {
+      "descriptor": "()Z",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "closed",
+      "offset": 4605,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot",
+      "pair": [
+        "public final boolean closed();",
+        "descriptor: ()Z"
+      ]
+    },
+    {
+      "descriptor": "()Ljava/util/List;",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "configurations",
+      "offset": 4929,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot",
+      "pair": [
+        "public final java.util.List<gg.grounds.dialogue.core.runtime.PresentationPreferences> configurations();",
+        "descriptor: ()Ljava/util/List;"
+      ]
+    },
+    {
+      "descriptor": "(Ljava/lang/Object;)Z",
+      "flags": 1,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "equals",
+      "offset": 5019,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot",
+      "pair": [
+        "public boolean equals(java.lang.Object);",
+        "descriptor: (Ljava/lang/Object;)Z"
+      ]
+    },
+    {
+      "descriptor": "()Ljava/util/List;",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "frames",
+      "offset": 4839,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot",
+      "pair": [
+        "public final java.util.List<gg.grounds.dialogue.presentation.WidgetFrame> frames();",
+        "descriptor: ()Ljava/util/List;"
+      ]
+    },
+    {
+      "descriptor": "()J",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "generation",
+      "offset": 4527,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot",
+      "pair": [
+        "public final long generation();",
+        "descriptor: ()J"
+      ]
+    },
+    {
+      "descriptor": "()I",
+      "flags": 1,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "hashCode",
+      "offset": 5332,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot",
+      "pair": [
+        "public int hashCode();",
+        "descriptor: ()I"
+      ]
+    },
+    {
+      "descriptor": "()J",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "hostGeneration",
+      "offset": 4367,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot",
+      "pair": [
+        "public final long hostGeneration();",
+        "descriptor: ()J"
+      ]
+    },
+    {
+      "descriptor": "()I",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "rejectedWrites",
+      "offset": 4761,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot",
+      "pair": [
+        "public final int rejectedWrites();",
+        "descriptor: ()I"
+      ]
+    },
+    {
+      "descriptor": "()Ljava/util/UUID;",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "sessionId",
+      "offset": 4203,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot",
+      "pair": [
+        "public final java.util.UUID sessionId();",
+        "descriptor: ()Ljava/util/UUID;"
+      ]
+    },
+    {
+      "descriptor": "()Ljava/lang/String;",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "surfaceKey",
+      "offset": 4445,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot",
+      "pair": [
+        "public final java.lang.String surfaceKey();",
+        "descriptor: ()Ljava/lang/String;"
+      ]
+    },
+    {
+      "descriptor": "()Ljava/lang/String;",
+      "flags": 1,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "toString",
+      "offset": 5662,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot",
+      "pair": [
+        "public java.lang.String toString();",
+        "descriptor: ()Ljava/lang/String;"
+      ]
+    },
+    {
+      "descriptor": "()Ljava/util/concurrent/CompletionStage;",
+      "flags": 1,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "closeAsync",
+      "offset": 3929,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueSurface$open$1",
+      "pair": [
+        "public java.util.concurrent.CompletionStage<java.lang.Void> closeAsync();",
+        "descriptor: ()Ljava/util/concurrent/CompletionStage;"
+      ]
+    },
+    {
+      "descriptor": "(Lgg/grounds/dialogue/core/runtime/PresentationPreferences;)Ljava/util/concurrent/CompletionStage;",
+      "flags": 1,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "configure",
+      "offset": 3691,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueSurface$open$1",
+      "pair": [
+        "public java.util.concurrent.CompletionStage<java.lang.Void> configure(gg.grounds.dialogue.core.runtime.PresentationPreferences);",
+        "descriptor: (Lgg/grounds/dialogue/core/runtime/PresentationPreferences;)Ljava/util/concurrent/CompletionStage;"
+      ]
+    },
+    {
+      "descriptor": "(Lgg/grounds/dialogue/presentation/WidgetFrame;)Ljava/util/concurrent/CompletionStage;",
+      "flags": 1,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "replace",
+      "offset": 3453,
+      "owner": "gg.grounds.dialogue.testkit.RecordingDialogueSurface$open$1",
+      "pair": [
+        "public java.util.concurrent.CompletionStage<java.lang.Void> replace(gg.grounds.dialogue.presentation.WidgetFrame);",
+        "descriptor: (Lgg/grounds/dialogue/presentation/WidgetFrame;)Ljava/util/concurrent/CompletionStage;"
+      ]
+    },
+    {
+      "descriptor": "()V",
+      "flags": 1,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "<init>",
+      "offset": 2242,
+      "owner": "gg.grounds.dialogue.testkit.RecordingOutcomeSink",
+      "pair": [
+        "public gg.grounds.dialogue.testkit.RecordingOutcomeSink();",
+        "descriptor: ()V"
+      ]
+    },
+    {
+      "descriptor": "(Lgg/grounds/dialogue/core/port/OutcomeSink$OutcomeEvent;)Ljava/util/concurrent/CompletionStage;",
+      "flags": 33,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "deliver",
+      "offset": 2322,
+      "owner": "gg.grounds.dialogue.testkit.RecordingOutcomeSink",
+      "pair": [
+        "public synchronized java.util.concurrent.CompletionStage<gg.grounds.dialogue.core.port.OutcomeSink$OutcomeResult> deliver(gg.grounds.dialogue.core.port.OutcomeSink$OutcomeEvent);",
+        "descriptor: (Lgg/grounds/dialogue/core/port/OutcomeSink$OutcomeEvent;)Ljava/util/concurrent/CompletionStage;"
+      ]
+    },
+    {
+      "descriptor": "()Ljava/util/List;",
+      "flags": 49,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "events",
+      "offset": 2467,
+      "owner": "gg.grounds.dialogue.testkit.RecordingOutcomeSink",
+      "pair": [
+        "public final synchronized java.util.List<gg.grounds.dialogue.core.port.OutcomeSink$OutcomeEvent> events();",
+        "descriptor: ()Ljava/util/List;"
+      ]
+    },
+    {
+      "descriptor": "()V",
+      "flags": 1,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "<init>",
+      "offset": 3113,
+      "owner": "gg.grounds.dialogue.testkit.RecordingState",
+      "pair": [
+        "public gg.grounds.dialogue.testkit.RecordingState();",
+        "descriptor: ()V"
+      ]
+    },
+    {
+      "descriptor": "()Ljava/util/concurrent/CompletionStage;",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "close",
+      "offset": 4009,
+      "owner": "gg.grounds.dialogue.testkit.RecordingState",
+      "pair": [
+        "public final java.util.concurrent.CompletionStage<java.lang.Void> close();",
+        "descriptor: ()Ljava/util/concurrent/CompletionStage;"
+      ]
+    },
+    {
+      "descriptor": "(Lgg/grounds/dialogue/core/runtime/PresentationPreferences;)Ljava/util/concurrent/CompletionStage;",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "configure",
+      "offset": 3736,
+      "owner": "gg.grounds.dialogue.testkit.RecordingState",
+      "pair": [
+        "public final java.util.concurrent.CompletionStage<java.lang.Void> configure(gg.grounds.dialogue.core.runtime.PresentationPreferences);",
+        "descriptor: (Lgg/grounds/dialogue/core/runtime/PresentationPreferences;)Ljava/util/concurrent/CompletionStage;"
+      ]
+    },
+    {
+      "descriptor": "()I",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "getCloseCalls",
+      "offset": 3446,
+      "owner": "gg.grounds.dialogue.testkit.RecordingState",
+      "pair": [
+        "public final int getCloseCalls();",
+        "descriptor: ()I"
+      ]
+    },
+    {
+      "descriptor": "()Z",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "getClosed",
+      "offset": 3385,
+      "owner": "gg.grounds.dialogue.testkit.RecordingState",
+      "pair": [
+        "public final boolean getClosed();",
+        "descriptor: ()Z"
+      ]
+    },
+    {
+      "descriptor": "()Ljava/util/ArrayList;",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "getConfigurations",
+      "offset": 3304,
+      "owner": "gg.grounds.dialogue.testkit.RecordingState",
+      "pair": [
+        "public final java.util.ArrayList<gg.grounds.dialogue.core.runtime.PresentationPreferences> getConfigurations();",
+        "descriptor: ()Ljava/util/ArrayList;"
+      ]
+    },
+    {
+      "descriptor": "()Ljava/util/ArrayList;",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "getFrames",
+      "offset": 3223,
+      "owner": "gg.grounds.dialogue.testkit.RecordingState",
+      "pair": [
+        "public final java.util.ArrayList<T> getFrames();",
+        "descriptor: ()Ljava/util/ArrayList;"
+      ]
+    },
+    {
+      "descriptor": "()I",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "getRejectedWrites",
+      "offset": 3507,
+      "owner": "gg.grounds.dialogue.testkit.RecordingState",
+      "pair": [
+        "public final int getRejectedWrites();",
+        "descriptor: ()I"
+      ]
+    },
+    {
+      "descriptor": "(Ljava/lang/Object;)Ljava/util/concurrent/CompletionStage;",
+      "flags": 17,
+      "kind": "method",
+      "module": "dialogue-testkit",
+      "name": "write",
+      "offset": 3568,
+      "owner": "gg.grounds.dialogue.testkit.RecordingState",
+      "pair": [
+        "public final java.util.concurrent.CompletionStage<java.lang.Void> write(T);",
+        "descriptor: (Ljava/lang/Object;)Ljava/util/concurrent/CompletionStage;"
+      ]
+    }
+  ],
+  "ownerAccess": {
+    "gg.grounds.dialogue.testkit.ManualDialogueScheduler": [
+      49,
+      false
+    ],
+    "gg.grounds.dialogue.testkit.ManualDialogueScheduler$Job": [
+      26,
+      true
+    ],
+    "gg.grounds.dialogue.testkit.RecordingDialogueRenderer": [
+      49,
+      false
+    ],
+    "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$Entry": [
+      26,
+      true
+    ],
+    "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot": [
+      25,
+      true
+    ],
+    "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$prepare$1": [
+      25,
+      true
+    ],
+    "gg.grounds.dialogue.testkit.RecordingDialogueSurface": [
+      49,
+      false
+    ],
+    "gg.grounds.dialogue.testkit.RecordingDialogueSurface$Entry": [
+      26,
+      true
+    ],
+    "gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot": [
+      25,
+      true
+    ],
+    "gg.grounds.dialogue.testkit.RecordingDialogueSurface$open$1": [
+      25,
+      true
+    ],
+    "gg.grounds.dialogue.testkit.RecordingOutcomeSink": [
+      49,
+      false
+    ],
+    "gg.grounds.dialogue.testkit.RecordingState": [
+      49,
+      false
+    ]
+  },
+  "raw": {
+    "gg.grounds.dialogue.testkit.ManualDialogueScheduler": "public final class gg.grounds.dialogue.testkit.ManualDialogueScheduler implements gg.grounds.dialogue.core.port.DialogueScheduler {\n  public gg.grounds.dialogue.testkit.ManualDialogueScheduler();\n    descriptor: ()V\n\n  public void execute(java.lang.Runnable);\n    descriptor: (Ljava/lang/Runnable;)V\n\n  public gg.grounds.dialogue.core.port.DialogueScheduler$ScheduledTask schedule(java.time.Duration, java.lang.Runnable);\n    descriptor: (Ljava/time/Duration;Ljava/lang/Runnable;)Lgg/grounds/dialogue/core/port/DialogueScheduler$ScheduledTask;\n\n  public long nanoTime();\n    descriptor: ()J\n\n  public final void runUntilIdle();\n    descriptor: ()V\n\n  public final void advanceBy(java.time.Duration);\n    descriptor: (Ljava/time/Duration;)V\n}\n",
+    "gg.grounds.dialogue.testkit.RecordingDialogueRenderer": "public final class gg.grounds.dialogue.testkit.RecordingDialogueRenderer implements gg.grounds.dialogue.core.port.DialogueRenderer {\n  public gg.grounds.dialogue.testkit.RecordingDialogueRenderer();\n    descriptor: ()V\n\n  public synchronized java.util.concurrent.CompletionStage<gg.grounds.dialogue.core.port.DialogueRenderer$PresentationHandle> prepare(gg.grounds.dialogue.core.port.DialogueRenderer$PresentationRequest);\n    descriptor: (Lgg/grounds/dialogue/core/port/DialogueRenderer$PresentationRequest;)Ljava/util/concurrent/CompletionStage;\n\n  public final synchronized java.util.List<gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot> snapshots();\n    descriptor: ()Ljava/util/List;\n}\n",
+    "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot": "public final class gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot {\n  public gg.grounds.dialogue.testkit.RecordingDialogueRenderer$PresentationSnapshot(java.util.UUID, java.lang.String, long, java.util.List<gg.grounds.dialogue.core.runtime.DialogueView>, java.util.List<gg.grounds.dialogue.core.runtime.PresentationPreferences>, boolean, int, int);\n    descriptor: (Ljava/util/UUID;Ljava/lang/String;JLjava/util/List;Ljava/util/List;ZII)V\n\n  public final java.util.UUID sessionId();\n    descriptor: ()Ljava/util/UUID;\n\n  public final java.lang.String audienceId();\n    descriptor: ()Ljava/lang/String;\n\n  public final long hostGeneration();\n    descriptor: ()J\n\n  public final boolean closed();\n    descriptor: ()Z\n\n  public final int closeCalls();\n    descriptor: ()I\n\n  public final int rejectedWrites();\n    descriptor: ()I\n\n  public final java.util.List<gg.grounds.dialogue.core.runtime.DialogueView> views();\n    descriptor: ()Ljava/util/List;\n\n  public final java.util.List<gg.grounds.dialogue.core.runtime.PresentationPreferences> configurations();\n    descriptor: ()Ljava/util/List;\n\n  public boolean equals(java.lang.Object);\n    descriptor: (Ljava/lang/Object;)Z\n\n  public int hashCode();\n    descriptor: ()I\n\n  public java.lang.String toString();\n    descriptor: ()Ljava/lang/String;\n}\n",
+    "gg.grounds.dialogue.testkit.RecordingDialogueRenderer$prepare$1": "public final class gg.grounds.dialogue.testkit.RecordingDialogueRenderer$prepare$1 implements gg.grounds.dialogue.core.port.DialogueRenderer$PresentationHandle {\n  public java.util.concurrent.CompletionStage<java.lang.Void> replace(gg.grounds.dialogue.core.runtime.DialogueView);\n    descriptor: (Lgg/grounds/dialogue/core/runtime/DialogueView;)Ljava/util/concurrent/CompletionStage;\n\n  public java.util.concurrent.CompletionStage<java.lang.Void> reconfigure(gg.grounds.dialogue.core.runtime.PresentationPreferences);\n    descriptor: (Lgg/grounds/dialogue/core/runtime/PresentationPreferences;)Ljava/util/concurrent/CompletionStage;\n\n  public java.util.concurrent.CompletionStage<java.lang.Void> closeAsync();\n    descriptor: ()Ljava/util/concurrent/CompletionStage;\n\n  public java.util.concurrent.CompletionStage<java.lang.Void> replace(gg.grounds.dialogue.core.runtime.DialogueView, java.util.Optional<gg.grounds.dialogue.core.runtime.TypingTiming>);\n    descriptor: (Lgg/grounds/dialogue/core/runtime/DialogueView;Ljava/util/Optional;)Ljava/util/concurrent/CompletionStage;\n\n  public void invalidateTyping();\n    descriptor: ()V\n}\n",
+    "gg.grounds.dialogue.testkit.RecordingDialogueSurface": "public final class gg.grounds.dialogue.testkit.RecordingDialogueSurface implements gg.grounds.dialogue.presentation.DialogueSurface {\n  public gg.grounds.dialogue.testkit.RecordingDialogueSurface();\n    descriptor: ()V\n\n  public synchronized java.util.concurrent.CompletionStage<gg.grounds.dialogue.presentation.DialogueSurface$SurfaceHandle> open(gg.grounds.dialogue.presentation.DialogueSurface$SurfaceContext);\n    descriptor: (Lgg/grounds/dialogue/presentation/DialogueSurface$SurfaceContext;)Ljava/util/concurrent/CompletionStage;\n\n  public final synchronized java.util.List<gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot> snapshots();\n    descriptor: ()Ljava/util/List;\n}\n",
+    "gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot": "public final class gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot {\n  public gg.grounds.dialogue.testkit.RecordingDialogueSurface$SurfaceSnapshot(java.util.UUID, java.lang.String, long, java.lang.String, long, java.util.List<gg.grounds.dialogue.presentation.WidgetFrame>, java.util.List<gg.grounds.dialogue.core.runtime.PresentationPreferences>, boolean, int, int);\n    descriptor: (Ljava/util/UUID;Ljava/lang/String;JLjava/lang/String;JLjava/util/List;Ljava/util/List;ZII)V\n\n  public final java.util.UUID sessionId();\n    descriptor: ()Ljava/util/UUID;\n\n  public final java.lang.String audienceId();\n    descriptor: ()Ljava/lang/String;\n\n  public final long hostGeneration();\n    descriptor: ()J\n\n  public final java.lang.String surfaceKey();\n    descriptor: ()Ljava/lang/String;\n\n  public final long generation();\n    descriptor: ()J\n\n  public final boolean closed();\n    descriptor: ()Z\n\n  public final int closeCalls();\n    descriptor: ()I\n\n  public final int rejectedWrites();\n    descriptor: ()I\n\n  public final java.util.List<gg.grounds.dialogue.presentation.WidgetFrame> frames();\n    descriptor: ()Ljava/util/List;\n\n  public final java.util.List<gg.grounds.dialogue.core.runtime.PresentationPreferences> configurations();\n    descriptor: ()Ljava/util/List;\n\n  public boolean equals(java.lang.Object);\n    descriptor: (Ljava/lang/Object;)Z\n\n  public int hashCode();\n    descriptor: ()I\n\n  public java.lang.String toString();\n    descriptor: ()Ljava/lang/String;\n}\n",
+    "gg.grounds.dialogue.testkit.RecordingDialogueSurface$open$1": "public final class gg.grounds.dialogue.testkit.RecordingDialogueSurface$open$1 implements gg.grounds.dialogue.presentation.DialogueSurface$SurfaceHandle {\n  public java.util.concurrent.CompletionStage<java.lang.Void> replace(gg.grounds.dialogue.presentation.WidgetFrame);\n    descriptor: (Lgg/grounds/dialogue/presentation/WidgetFrame;)Ljava/util/concurrent/CompletionStage;\n\n  public java.util.concurrent.CompletionStage<java.lang.Void> configure(gg.grounds.dialogue.core.runtime.PresentationPreferences);\n    descriptor: (Lgg/grounds/dialogue/core/runtime/PresentationPreferences;)Ljava/util/concurrent/CompletionStage;\n\n  public java.util.concurrent.CompletionStage<java.lang.Void> closeAsync();\n    descriptor: ()Ljava/util/concurrent/CompletionStage;\n}\n",
+    "gg.grounds.dialogue.testkit.RecordingOutcomeSink": "public final class gg.grounds.dialogue.testkit.RecordingOutcomeSink implements gg.grounds.dialogue.core.port.OutcomeSink {\n  public gg.grounds.dialogue.testkit.RecordingOutcomeSink();\n    descriptor: ()V\n\n  public synchronized java.util.concurrent.CompletionStage<gg.grounds.dialogue.core.port.OutcomeSink$OutcomeResult> deliver(gg.grounds.dialogue.core.port.OutcomeSink$OutcomeEvent);\n    descriptor: (Lgg/grounds/dialogue/core/port/OutcomeSink$OutcomeEvent;)Ljava/util/concurrent/CompletionStage;\n\n  public final synchronized java.util.List<gg.grounds.dialogue.core.port.OutcomeSink$OutcomeEvent> events();\n    descriptor: ()Ljava/util/List;\n}\n",
+    "gg.grounds.dialogue.testkit.RecordingState": "public final class gg.grounds.dialogue.testkit.RecordingState<T> {\n  public gg.grounds.dialogue.testkit.RecordingState();\n    descriptor: ()V\n\n  public final java.util.ArrayList<T> getFrames();\n    descriptor: ()Ljava/util/ArrayList;\n\n  public final java.util.ArrayList<gg.grounds.dialogue.core.runtime.PresentationPreferences> getConfigurations();\n    descriptor: ()Ljava/util/ArrayList;\n\n  public final boolean getClosed();\n    descriptor: ()Z\n\n  public final int getCloseCalls();\n    descriptor: ()I\n\n  public final int getRejectedWrites();\n    descriptor: ()I\n\n  public final java.util.concurrent.CompletionStage<java.lang.Void> write(T);\n    descriptor: (Ljava/lang/Object;)Ljava/util/concurrent/CompletionStage;\n\n  public final java.util.concurrent.CompletionStage<java.lang.Void> configure(gg.grounds.dialogue.core.runtime.PresentationPreferences);\n    descriptor: (Lgg/grounds/dialogue/core/runtime/PresentationPreferences;)Ljava/util/concurrent/CompletionStage;\n\n  public final java.util.concurrent.CompletionStage<java.lang.Void> close();\n    descriptor: ()Ljava/util/concurrent/CompletionStage;\n}\n"
+  }
+}

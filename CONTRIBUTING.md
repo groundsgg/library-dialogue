@@ -25,7 +25,7 @@ From the repository root:
 ./gradlew --no-parallel --max-workers=1 check publishAllPublicationsToReviewRepository :dialogue-cli:distZip
 python3 tools/verify_public_artifacts.py
 python3 -m unittest discover -s tools -p '*_test.py'
-python3 tools/check_dialogue_major_candidate.py --check --repository .evidence/maven --version 0.1.0-SNAPSHOT
+python3 tools/check_dialogue_compatibility.py --check --baseline compatibility/releases/2.0.0 --repository .evidence/maven --version 0.1.0-SNAPSHOT
 ./gradlew --no-parallel --max-workers=1 -p fixtures/java-consumer test run "-PdialogueRepository=file:$PWD/.evidence/maven"
 ./gradlew --no-parallel --max-workers=1 -p fixtures/kotlin-consumer test run "-PdialogueRepository=file:$PWD/.evidence/maven"
 ```
@@ -130,21 +130,22 @@ forks run checks; they do not publish or change Pages settings.
 
 The compatibility, boundary and sibling tools support explicit `--baseline` selection. Their omitted defaults remain the historical/development checks; `--baseline compatibility` selects each tool's existing default. The development-major inventory and frozen 1.x evidence do not establish a trusted 2.x reference or released artifact access.
 
-The production trust map is currently empty: no accepted 2.0 archive is available in this checkout. After separate archive review and acceptance, use the exact trusted archive directory explicitly, for example:
+This checkout contains the accepted [2.0.0 API reference](compatibility/releases/2.0.0/manifest.json), qualified from local final source commit `4aef4d45468dade10f5a7d1406118c20f696f09e` and pinned by its manifest and source identity. Its origin remains `isolated-final-source-qualification-not-downloaded-release`: API-reference acceptance does not publish artifacts or establish downloaded-release or anonymous remote availability. Normal CI explicitly selects this archive for all four accepted checks, independently of the candidate publication version:
 
 ```sh
-: "${ACCEPTED_BASELINE:?Select the separately accepted and pinned archive directory}"
-: "${SDK_REPOSITORY:?Set the local candidate Maven repository directory}"
-: "${SDK_VERSION:?Set the candidate version to compare}"
 python3 tools/check_dialogue_compatibility.py --check \
-  --baseline "$ACCEPTED_BASELINE" --repository "$SDK_REPOSITORY" --version "$SDK_VERSION"
-python3 tools/check_dialogue_compatibility.py --binary-consumers \
-  --baseline "$ACCEPTED_BASELINE" --repository "$SDK_REPOSITORY" --version "$SDK_VERSION"
+  --baseline compatibility/releases/2.0.0 \
+  --repository .evidence/maven --version 0.1.0-SNAPSHOT
 python3 tools/check_dialogue_boundary.py \
-  --baseline "$ACCEPTED_BASELINE" --repository "$SDK_REPOSITORY" --version "$SDK_VERSION" \
+  --baseline compatibility/releases/2.0.0 \
+  --repository .evidence/maven --version 0.1.0-SNAPSHOT \
   --evidence .evidence/accepted-boundary
+python3 tools/check_dialogue_compatibility.py --binary-consumers \
+  --baseline compatibility/releases/2.0.0 \
+  --repository .evidence/maven --version 0.1.0-SNAPSHOT
 python3 tools/check_dialogue_siblings.py \
-  --baseline "$ACCEPTED_BASELINE" --repository "$SDK_REPOSITORY" --version "$SDK_VERSION" \
+  --baseline compatibility/releases/2.0.0 \
+  --repository .evidence/maven --version 0.1.0-SNAPSHOT \
   --work-dir .evidence/accepted-siblings
 ```
 
@@ -167,13 +168,24 @@ python3 tools/check_dialogue_compatibility.py \
 
 The matching CLI ZIP must already exist at `dialogue-cli/build/distributions/dialogue-cli-2.0.0.zip`. The qualification receipt uses role `isolated-final-source-qualification-not-downloaded-release`; its closed fields are `format`, `role`, `sourceCommit`, `version`, `checks`, `artifacts`. It binds successful `tests`, `format`, `build`, `artifacts`, `boundary`, `source-consumers`, `major`, `binary-consumers`, `siblings` and `cli` evidence by file/hash. Its artifact cohort binds all six modules' JAR, POM, Gradle module metadata, sources JAR and documentation JAR bytes (30 files), plus the CLI ZIP. The collector checks those exact bytes before collection work, freezes consumers and sibling probes, and records its actual review runs.
 
-Output has role `release-api-reference-review-only` and reports `trusted=false`. Collection cannot promote a role, add a trust pin or select CI. Separately reviewed archive acceptance, the exact manifest/source trust anchor, final 2.x CI selection, publication and downloaded-release qualification remain subsequent gates. This local-source receipt does not prove anonymous remote access.
+Output has role `release-api-reference-review-only` and reports `trusted=false`. Collection cannot promote a role, add a trust pin or select CI. The committed 2.0.0 reference has separately passed archive review, role promotion and exact manifest/source pinning, and normal CI selects it explicitly. Later publication and downloaded-release qualification remain separate gates; their receipts must preserve this archive and its local-source origin. This local-source receipt does not prove anonymous remote access.
 
 ## Boundaries to preserve
 
 Read [host contracts](docs/host-contracts.md) before changing lifecycle, scheduler or effect dispatch. Keep Core free of platform/service dependencies, one session state owner, idempotent cleanup, stale-generation fencing and ownership of late acquisitions. Test actual observable contracts with the existing testkit and consumer seams.
 
-The [original compatibility baseline](compatibility/baseline.json) captures the original four APIs and JSON-v1 schemas from accepted Package C; the [tooling baseline](compatibility/tooling-baseline.json) adds CLI and Testkit, covering all six artifacts. The checker requires baseline types and members, compares type declarations and sealed permitted-subclass lists, and permits additive types and members. It compares schema hashes for exact equality; this is not a general SemVer checker. The development-major gate shown above retains immutable 1.8 reference evidence and original floors, with reviewed native break events explicit. Its evolving inventory is not an accepted release baseline; the explicit trusted 2.x route above is separate.
+The [original compatibility baseline](compatibility/baseline.json) captures the original four APIs and JSON-v1 schemas from accepted Package C; the [tooling baseline](compatibility/tooling-baseline.json) adds CLI and Testkit, covering all six artifacts. The checker requires baseline types and members, compares type declarations and sealed permitted-subclass lists, and permits additive types and members. It compares schema hashes for exact equality; this is not a general SemVer checker. The development-major gate retains immutable 1.8 reference evidence and original floors, with reviewed native break events explicit. Its inventory remains a development reference; normal additive 2.x CI uses the accepted archive above. Historical/development reproduction remains separately runnable against matching qualified artifacts, without refreshing `candidate.json` for genuine additive 2.x changes:
+
+```sh
+python3 tools/check_dialogue_major_candidate.py --check \
+  --repository .evidence/maven --version 0.1.0-SNAPSHOT
+python3 tools/check_dialogue_compatibility.py --binary-consumers \
+  --baseline compatibility \
+  --repository .evidence/maven --version 0.1.0-SNAPSHOT
+python3 tools/check_dialogue_siblings.py --baseline compatibility \
+  --repository .evidence/maven --version 0.1.0-SNAPSHOT \
+  --work-dir .evidence/development-siblings
+```
 
 Kotlin value types that need defensive copies or normalization use manual classes retaining Java constructors/accessors, with explicit record-header allowances in the checker. They are not Java records; record reflection/pattern users need to account for that distinction. Other value types remain actual `@JvmRecord` records, including `RuntimeOptions` and `RuntimeOptions.Budgets`. Public declarations in `.internal` are implementation details even where JVM visibility permits access; do not add dependencies on them.
 

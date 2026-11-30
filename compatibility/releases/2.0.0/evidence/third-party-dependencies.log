@@ -1,0 +1,8 @@
+COMMAND ['/home/lukas/.codex/worktrees/dialogue-final2-qualification/library-dialogue/gradlew', '--no-daemon', '--no-parallel', '--max-workers=1', '-p', '/tmp/dialogue-release-review-7l4u13z5/sibling-freeze/third-party-project', 'writeProbeDependencies', '-PprobeClasspath=/tmp/dialogue-release-review-7l4u13z5/sibling-freeze/third-party-classpath.txt']
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.5.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :writeProbeDependencies
+
+BUILD SUCCESSFUL in 4s
+1 actionable task: 1 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.5.1/userguide/configuration_cache_enabling.html

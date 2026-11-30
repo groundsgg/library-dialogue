@@ -1,0 +1,12 @@
+COMMAND ['/home/lukas/.codex/worktrees/dialogue-final2-qualification/library-dialogue/gradlew', '--no-daemon', '--no-parallel', '--max-workers=1', '--refresh-dependencies', '-p', '/tmp/dialogue-release-review-7l4u13z5/reference/consumers/kotlin', 'classes', '-PdialogueRepository=file:///tmp/dialogue-release-review-7l4u13z5/maven', '-PdialogueVersion=2.0.0']
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.5.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :compileKotlin
+> Task :compileJava NO-SOURCE
+> Task :processResources NO-SOURCE
+> Task :classes UP-TO-DATE
+
+BUILD SUCCESSFUL in 14s
+1 actionable task: 1 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.5.1/userguide/configuration_cache_enabling.html

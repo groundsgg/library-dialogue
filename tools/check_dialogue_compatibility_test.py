@@ -256,6 +256,58 @@ class ReviewedCompatibilityRegressions(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'TOOLING_BASELINE_MISSING'):tool.check(root/'.evidence/maven','0.1.0-SNAPSHOT',baseline)
 
 
+class CommittedReleaseReferenceTests(unittest.TestCase):
+    def test_accepted_archive_uses_the_reviewed_source_and_complete_payload(self):
+        import check_dialogue_compatibility as tool
+        archive = tool.ROOT / 'compatibility/releases/2.0.0'
+        digest = '81c795f84798bb2ea299793b279203f7c542620324a50dd5ab261651af3e6e84'
+        source = {'commit': '4aef4d45468dade10f5a7d1406118c20f696f09e',
+                  'tree': '25a725ecb34001acfd5580b0801b795466293c69',
+                  'archiveSha256': '3645ad3c863a896fc979783262c1d2c50be0c8e0fed6a9601a66a1e5199ff3d9'}
+        self.assertEqual(source, tool.TRUSTED_RELEASE_REFERENCES.get(digest))
+        reference = tool.load_release_reference(archive)
+        self.assertEqual(digest, hashlib.sha256((archive / 'manifest.json').read_bytes()).hexdigest())
+        self.assertEqual(source, reference.manifest['source'])
+        self.assertEqual('accepted-release-api-baseline', reference.manifest['role'])
+        self.assertEqual('isolated-final-source-qualification-not-downloaded-release', reference.manifest['origin'])
+        self.assertEqual(85, len(reference.manifest['files']))
+        self.assertEqual(reference.manifest['files'], {
+            name: hashlib.sha256(data).hexdigest() for name, data in reference.contents.items()
+            if name != 'manifest.json'})
+
+    def test_review_or_edited_committed_manifest_cannot_self_promote(self):
+        import check_dialogue_compatibility as tool
+        manifest = json.loads((tool.ROOT / 'compatibility/releases/2.0.0/manifest.json').read_text())
+        for field, value in [('role', tool.REVIEW_ROLE), ('origin', 'downloaded-release')]:
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as directory:
+                edited = dict(manifest, **{field: value})
+                (Path(directory) / 'manifest.json').write_text(json.dumps(edited, sort_keys=True, indent=2) + '\n')
+                with patch.object(tool.subprocess, 'run', side_effect=AssertionError('candidate reached')):
+                    with self.assertRaisesRegex(ValueError, 'RELEASE_REFERENCE_UNTRUSTED'):
+                        tool.load_release_reference(Path(directory))
+
+    def test_normal_ci_explicitly_selects_all_four_accepted_routes(self):
+        import re
+        import shlex
+        import check_dialogue_compatibility as tool
+        workflow = (tool.ROOT / '.github/workflows/ci.yml').read_text()
+        public = workflow.split('  public-consumers:', 1)[1].split('  personal-npc-consumer:', 1)[0]
+        commands = [shlex.split(' '.join(match.split())) for match in
+                    re.findall(r'run: >-\n((?:          .*\n)+)', public)]
+        routes = [('check_dialogue_compatibility.py', '--check'),
+                  ('check_dialogue_boundary.py', None),
+                  ('check_dialogue_compatibility.py', '--binary-consumers'),
+                  ('check_dialogue_siblings.py', None)]
+        for script, operation in routes:
+            selected = [args for args in commands if 'tools/' + script in args
+                        and (operation is None or operation in args)]
+            self.assertEqual(1, len(selected), (script, operation))
+            args = selected[0]
+            self.assertIn('--baseline', args, script)
+            self.assertEqual('compatibility/releases/2.0.0', args[args.index('--baseline') + 1])
+        self.assertNotIn('tools/check_dialogue_major_candidate.py', public)
+
+
 class AcceptedReleaseReferenceTests(unittest.TestCase):
     """Synthetic review archives exercise actual classfiles; none is an official API baseline."""
 
