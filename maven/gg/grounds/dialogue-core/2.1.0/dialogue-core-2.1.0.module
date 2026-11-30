@@ -1,0 +1,134 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "gg.grounds",
+    "module": "dialogue-core",
+    "version": "2.1.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.5.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib"
+        }
+      ],
+      "dependencyConstraints": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "dialogue-core-2.1.0.jar",
+          "url": "dialogue-core-2.1.0.jar",
+          "size": 289672,
+          "sha512": "9b275cbf9baae48d22c9460268cc872089210ad3e6177a0944703a53d1c8b03dd05c55fdaef2ca0cc22d5d46e3a411d062e1c7073a77f5f66d4bb05c18f46f59",
+          "sha256": "7d0c81247de2efbce49eafadeb5911dc7659e1bb62a07fe660b64080de2c3189",
+          "sha1": "853dabec61c2b73bda21b3d55ee2b2ddaf4ef8d0",
+          "md5": "dcb77ff09acd45d790c5dae167213161"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib"
+        }
+      ],
+      "dependencyConstraints": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "dialogue-core-2.1.0.jar",
+          "url": "dialogue-core-2.1.0.jar",
+          "size": 289672,
+          "sha512": "9b275cbf9baae48d22c9460268cc872089210ad3e6177a0944703a53d1c8b03dd05c55fdaef2ca0cc22d5d46e3a411d062e1c7073a77f5f66d4bb05c18f46f59",
+          "sha256": "7d0c81247de2efbce49eafadeb5911dc7659e1bb62a07fe660b64080de2c3189",
+          "sha1": "853dabec61c2b73bda21b3d55ee2b2ddaf4ef8d0",
+          "md5": "dcb77ff09acd45d790c5dae167213161"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "dialogue-core-2.1.0-sources.jar",
+          "url": "dialogue-core-2.1.0-sources.jar",
+          "size": 63048,
+          "sha512": "5a6746079aa592906f34c401e17051a2edf9366c1c866cb16221ed2b7a061601695bdc729ab886227ca568e2613a46e3bd8160d056feb1725c7c669b39e619f9",
+          "sha256": "39c5d8512eb2f7fa790669c48863a95c07964967fb897afb14e6ba34da579385",
+          "sha1": "323023e847dbb58d943680557d4e2b2697bb379a",
+          "md5": "c2902087664875ba619b064eecda9599"
+        }
+      ]
+    },
+    {
+      "name": "javadocElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "javadoc",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "dialogue-core-2.1.0-javadoc.jar",
+          "url": "dialogue-core-2.1.0-javadoc.jar",
+          "size": 816947,
+          "sha512": "0914d2ad8169668d9a8e71ff501f744072144b05a9f8d1d387c89c5969cc80a15fad66bcaf10d530ba923270dbd08f3ec334c465163b6977ce494ac8c83a1c2b",
+          "sha256": "cda15a3316c2f179749a0aa5a216b2a6ac43b5be0640c00dfe4a45f75f73d37a",
+          "sha1": "ab393ca5f49f0287bdd2586bfd208d0d66ceea6b",
+          "md5": "dd826f33d79550090877dceb717c3ea3"
+        }
+      ]
+    }
+  ]
+}

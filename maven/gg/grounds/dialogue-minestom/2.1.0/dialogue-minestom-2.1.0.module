@@ -1,0 +1,169 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "gg.grounds",
+    "module": "dialogue-minestom",
+    "version": "2.1.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.5.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib"
+        },
+        {
+          "group": "gg.grounds",
+          "module": "dialogue-core",
+          "version": {
+            "requires": "2.1.0"
+          }
+        },
+        {
+          "group": "gg.grounds",
+          "module": "dialogue-presentation",
+          "version": {
+            "requires": "2.1.0"
+          }
+        }
+      ],
+      "dependencyConstraints": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "dialogue-minestom-2.1.0.jar",
+          "url": "dialogue-minestom-2.1.0.jar",
+          "size": 2303383,
+          "sha512": "4745f74a83e746fc61b08b582856a8535f7f4ae97a1d02308b198d8ae7d6e2cf2933c372d44863820547a32fafa2e6fdc6b8fb36a1f40bb58e194e8683a8f639",
+          "sha256": "4e8b001e41ed22b3f70f951c2418f67beec4107255bd7b01fe14bae86559a89f",
+          "sha1": "5394832aadb6dedaf8ab83ce55e4e8cc1bf1fde5",
+          "md5": "e8120200aa0e87c81c7517a01bddb704"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "com.google.code.gson",
+          "module": "gson",
+          "version": {
+            "requires": "2.13.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib"
+        },
+        {
+          "group": "gg.grounds",
+          "module": "dialogue-core",
+          "version": {
+            "requires": "2.1.0"
+          }
+        },
+        {
+          "group": "gg.grounds",
+          "module": "dialogue-presentation",
+          "version": {
+            "requires": "2.1.0"
+          }
+        }
+      ],
+      "dependencyConstraints": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "dialogue-minestom-2.1.0.jar",
+          "url": "dialogue-minestom-2.1.0.jar",
+          "size": 2303383,
+          "sha512": "4745f74a83e746fc61b08b582856a8535f7f4ae97a1d02308b198d8ae7d6e2cf2933c372d44863820547a32fafa2e6fdc6b8fb36a1f40bb58e194e8683a8f639",
+          "sha256": "4e8b001e41ed22b3f70f951c2418f67beec4107255bd7b01fe14bae86559a89f",
+          "sha1": "5394832aadb6dedaf8ab83ce55e4e8cc1bf1fde5",
+          "md5": "e8120200aa0e87c81c7517a01bddb704"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "dialogue-minestom-2.1.0-sources.jar",
+          "url": "dialogue-minestom-2.1.0-sources.jar",
+          "size": 1952265,
+          "sha512": "6d847258820c0a94a65a197cd6d5b95d69bbc05a2cb40656422cd4ce6520caf08cebb9748c39c7555913e8062a3ddf61eef149567798840c02797d84ce0f7754",
+          "sha256": "97a310c02581f426dd8386a92ba2268d87c51986a6fa8d3b112ca556b63157bb",
+          "sha1": "3c7db3f63ea16023439567e255d36ed00f03c4ef",
+          "md5": "57984dbf01ddf90433d9604316555bd4"
+        }
+      ]
+    },
+    {
+      "name": "javadocElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "javadoc",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "dialogue-minestom-2.1.0-javadoc.jar",
+          "url": "dialogue-minestom-2.1.0-javadoc.jar",
+          "size": 734749,
+          "sha512": "8afb37cd2a2e649ce70116c771b6673513b5d99c07b3403888028c65e6194db0b879894473d02b61a77b406f2f4ef1e02b800f01e75f692d812c771de89a0d9f",
+          "sha256": "7d3d66e492cf40c88885e75a64a737f57ec4fd85115a52a2ebc71bb68c7ee21c",
+          "sha1": "18ae4fa4e663e4fc219decfb21452baf7dd3072f",
+          "md5": "0c27a1ef0698b57939fbfd5093d8513f"
+        }
+      ]
+    }
+  ]
+}
