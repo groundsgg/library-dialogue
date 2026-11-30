@@ -106,11 +106,12 @@ public class NativePreferences private constructor() {
             val merged = HashMap(base.effects)
             merged.putAll(group)
             return PresentationPreferences(
-                base.surfaceKey,
-                base.graphemeDelay,
-                base.reducedMotion,
-                merged,
-            )
+                    base.surfaceKey,
+                    base.graphemeDelay,
+                    base.reducedMotion,
+                    merged,
+                )
+                .withMessageDurations(base.messageDurations)
         }
     }
 }

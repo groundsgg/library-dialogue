@@ -338,6 +338,20 @@ The default native world scrollbar supports track heights up to192 GUI
 pixels; unsupported custom geometry falls back intact to chat. All displays
 remain inside the shared per-connection32 budget, including pending/closing ones.
 
+## Optional message reveal durations
+
+Use `preferences.withMessageDurations(mapOf("start" to Duration.ofMillis(5380)))`
+to return a copy with a total reveal duration for selected message node IDs. The
+map is an immutable snapshot; each duration must be positive and at most 60
+seconds. Unlisted nodes retain `graphemeDelay`. The runtime divides each duration
+by the actual resolved grapheme count, so differently sized translations take
+approximately the same time; rounding can add less than one nanosecond per
+grapheme. This provides sentence-level pacing, not word alignment or audio
+playback. Explicit zero `graphemeDelay` still reveals immediately, and manual
+reveal remains available. Native preference overlays preserve the duration map.
+Changing language retains the existing full-text refresh behavior. Audio effects
+must own their lifetime independently of natural typewriter completion.
+
 ## Optional typing sound
 
 Set `PresentationPreferences.effects()["typingSound"]` to `"true"` to enable a

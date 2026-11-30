@@ -260,11 +260,12 @@ public class MinestomDialogueRenderer(
 
         private fun chat(): PresentationPreferences =
             PresentationPreferences(
-                "chat",
-                effective.graphemeDelay,
-                effective.reducedMotion,
-                effective.effects,
-            )
+                    "chat",
+                    effective.graphemeDelay,
+                    effective.reducedMotion,
+                    effective.effects,
+                )
+                .withMessageDurations(effective.messageDurations)
 
         fun begin() {
             queue.execute {

@@ -215,6 +215,13 @@ public class SessionDriver(
             )
     }
 
+    private fun revealDelay(total: Int = view.totalGraphemes): Duration {
+        if (preferences.graphemeDelay.isZero || total == 0) return preferences.graphemeDelay
+        val duration = preferences.messageDurations[nodeId] ?: return preferences.graphemeDelay
+        // Round up so the final grapheme never precedes the requested duration.
+        return Duration.ofNanos((duration.toNanos() + total - 1) / total)
+    }
+
     private fun publish(): CompletionStage<Void> {
         val ack = CompletableFuture<Void>()
         val r = renderer
@@ -225,18 +232,18 @@ public class SessionDriver(
         renderAcknowledgements.add(ack)
         val frame = view
         val timing =
-            if (frame.state == State.REVEALING && !preferences.graphemeDelay.isZero)
+            if (frame.state == State.REVEALING && !revealDelay().isZero)
                 Optional.of(
                     TypingTiming(
                         id,
                         visit,
                         renderRevision,
-                        preferences.graphemeDelay.toNanos(),
+                        revealDelay().toNanos(),
                         enteredNanos,
                         SessionReveal.endNanos(
                             enteredNanos,
                             frame.totalGraphemes,
-                            preferences.graphemeDelay.toNanos(),
+                            revealDelay().toNanos(),
                         ),
                     )
                 )
@@ -662,8 +669,7 @@ public class SessionDriver(
                     selected = SessionGraphEvaluator.initialSelection(m, offers)
                 val line = resolved[0].plain
                 val total = Graphemes.split(line).size
-                val progress =
-                    SessionReveal.initial(total, preferences.graphemeDelay.toNanos(), revealAll)
+                val progress = SessionReveal.initial(total, revealDelay(total).toNanos(), revealAll)
                 enteredNanos = options.scheduler.nanoTime()
                 setView(
                     if (progress.complete) State.WAITING_FOR_INPUT else State.REVEALING,
@@ -711,7 +717,7 @@ public class SessionDriver(
         val expected = visit
         val expectedReveal = revealGeneration
         revealTimer =
-            options.scheduler.schedule(preferences.graphemeDelay) {
+            options.scheduler.schedule(revealDelay()) {
                 queue.execute {
                     if (
                         !active() ||
@@ -727,7 +733,7 @@ public class SessionDriver(
                         SessionReveal.advance(
                             view.totalGraphemes,
                             elapsed,
-                            preferences.graphemeDelay.toNanos(),
+                            revealDelay().toNanos(),
                         )
                     setView(
                         if (progress.complete) State.WAITING_FOR_INPUT else State.REVEALING,
@@ -1078,7 +1084,7 @@ public class SessionDriver(
                 } else preferences = next
                 val m = current() as? Message
                 if (m != null && !translating && view.revealedGraphemes < view.totalGraphemes) {
-                    if (preferences.graphemeDelay.isZero)
+                    if (revealDelay().isZero)
                         setView(
                             if (confirming) State.WAITING_FOR_PROVIDER else State.WAITING_FOR_INPUT,
                             view.speaker,
@@ -1100,7 +1106,7 @@ public class SessionDriver(
                             SessionReveal.rebaseEnteredNanos(
                                 options.scheduler.nanoTime(),
                                 view.revealedGraphemes,
-                                preferences.graphemeDelay.toNanos(),
+                                revealDelay().toNanos(),
                             )
                         if (!confirming)
                             setView(

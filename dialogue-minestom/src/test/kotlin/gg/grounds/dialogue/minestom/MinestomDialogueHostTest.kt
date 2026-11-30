@@ -606,6 +606,39 @@ internal class MinestomDialogueHostTest {
     }
 
     @Test
+    fun messageDurationChangesConflictButEquivalentMapOrderRetries(env: Env) {
+        val fixture = Fixture(env)
+        val request = fixture.request("duration-identity", "v1")
+        fun timed(durations: Map<String, Duration>) =
+            MinestomDialogueRequest(
+                request.requestId,
+                request.player,
+                request.hostGeneration,
+                request.content,
+                request.services,
+                request.context,
+                request.locale,
+                request.preferences.withMessageDurations(durations),
+                request.speakers,
+                request.actors,
+                request.controls,
+                request.openingImpulse,
+            )
+        val values = linkedMapOf("start" to Duration.ofSeconds(3), "bye" to Duration.ofSeconds(2))
+        val first = fixture.host.begin(timed(values))
+        assertSame(
+            first,
+            fixture.host.begin(timed(values.entries.reversed().associate { it.toPair() })),
+        )
+        val conflict = fixture.host.begin(timed(values + ("start" to Duration.ofSeconds(4))))
+        assertEquals(
+            "START_REQUEST_CONFLICT",
+            (done(env, conflict.result()) as DialogueStartResult.Rejected).code,
+        )
+        done(env, fixture.host.closeAsync())
+    }
+
+    @Test
     fun changedBindingGenerationConflicts(env: Env) {
         val fixture = Fixture(env)
         val first = fixture.host.begin(fixture.request("conflict", "v1"))

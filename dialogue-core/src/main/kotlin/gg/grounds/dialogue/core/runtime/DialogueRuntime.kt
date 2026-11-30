@@ -110,6 +110,8 @@ public class DialogueRuntime private constructor(private val options: RuntimeOpt
                             "revealNanos" to preferences.graphemeDelay.toNanos(),
                             "reducedMotion" to preferences.reducedMotion,
                             "effects" to preferences.effects,
+                            "messageDurations" to
+                                preferences.messageDurations.mapValues { it.value.toNanos() },
                         ),
                     "context" to ContentFingerprint.argumentData(request.context),
                     "cancellation" to request.cancellation.id().toString(),
