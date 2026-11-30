@@ -160,6 +160,7 @@ class MinestomDialogueSpeechListenerTest {
         val renderer: Renderer = Renderer(),
         translations: Map<String, String>? = null,
         twoMessages: Boolean = false,
+        graphemeDelay: Duration = Duration.ofMillis(90),
     ) {
         val base = MinestomDialogueHostTest.Fixture(env)
         val player = env.createConnection().connect(base.player.instance, Pos(0.0, 42.0, 0.0))
@@ -174,7 +175,7 @@ class MinestomDialogueSpeechListenerTest {
                 base.request(
                     "speech",
                     "v1",
-                    PresentationPreferences("npc", Duration.ofMillis(90), false, emptyMap()),
+                    PresentationPreferences("npc", graphemeDelay, false, emptyMap()),
                 )
             val services =
                 if (translations == null) original.services
@@ -752,5 +753,195 @@ class MinestomDialogueSpeechListenerTest {
             MinestomDialogueSpeechListener.StopReason.DISCONNECTED,
             listener.stopped.last(),
         )
+    }
+
+    private class MessageRecordingListener :
+        RecordingListener(), gg.grounds.dialogue.minestom.MinestomDialogueMessageListener {
+        val messages =
+            CopyOnWriteArrayList<gg.grounds.dialogue.minestom.MinestomDialogueMessageEvent>()
+        val interruptions =
+            CopyOnWriteArrayList<gg.grounds.dialogue.minestom.MinestomDialogueMessageInterruption>()
+
+        override fun onMessagePresented(
+            event: gg.grounds.dialogue.minestom.MinestomDialogueMessageEvent
+        ) {
+            messages.add(event)
+        }
+
+        override fun onMessageInterrupted(
+            event: gg.grounds.dialogue.minestom.MinestomDialogueMessageInterruption
+        ) {
+            interruptions.add(event)
+        }
+    }
+
+    @Test
+    fun fixedMessageSurvivesNaturalRevealCompletionUntilSessionEnds(env: Env) {
+        val listener = MessageRecordingListener()
+        val fixture = Fixture(env, listener)
+        assertTrue(
+            env.tickWhile(
+                { fixture.session.snapshot()?.state != DialogueView.State.WAITING_FOR_INPUT },
+                Duration.ofSeconds(2),
+            )
+        )
+        env.tick()
+        assertEquals(1, listener.messages.size)
+        assertEquals("start", listener.messages.single().view.nodeId)
+        assertTrue(listener.interruptions.isEmpty())
+        fixture.close()
+        env.tick()
+        assertEquals(1, listener.interruptions.size)
+    }
+
+    @Test
+    fun acceptedManualRevealInterruptsFixedMessageWithoutReplay(env: Env) {
+        val listener = MessageRecordingListener()
+        val fixture =
+            Fixture(env, listener, translations = mapOf("en" to "A longer line for manual reveal"))
+        fixture.waitForRevealed(1)
+        val before = fixture.session.snapshot()!!
+        assertEquals(
+            InputResult.REVEAL_ONLY,
+            MinestomDialogueHostTest.done(
+                env,
+                fixture.session.submit(
+                    DialogueInput.Confirm(
+                        DialogueInput.InputStamp(before.sessionId, before.renderRevision, 100),
+                        null,
+                    )
+                ),
+            ),
+        )
+        env.tick()
+        assertEquals(1, listener.messages.size)
+        assertEquals(
+            gg.grounds.dialogue.minestom.MinestomDialogueMessageInterruption.Reason.MANUAL_REVEAL,
+            listener.interruptions.single().reason,
+        )
+        fixture.close()
+    }
+
+    @Test
+    fun staleManualRevealDoesNotInterruptFixedMessage(env: Env) {
+        val listener = MessageRecordingListener()
+        val fixture =
+            Fixture(env, listener, translations = mapOf("en" to "A longer line for stale input"))
+        fixture.waitForRevealed(1)
+        val before = fixture.session.snapshot()!!
+        assertNotEquals(
+            InputResult.ACCEPTED,
+            MinestomDialogueHostTest.done(
+                env,
+                fixture.session.submit(
+                    DialogueInput.Confirm(
+                        DialogueInput.InputStamp(
+                            java.util.UUID.randomUUID(),
+                            before.renderRevision,
+                            100,
+                        ),
+                        null,
+                    )
+                ),
+            ),
+        )
+        env.tick()
+        assertTrue(listener.interruptions.isEmpty())
+        fixture.close()
+    }
+
+    @Test
+    fun instantMessageStartsOnceEvenWithoutTypewriterFrames(env: Env) {
+        val listener = MessageRecordingListener()
+        val fixture = Fixture(env, listener, graphemeDelay = Duration.ZERO)
+        env.tick()
+        assertEquals(DialogueView.State.WAITING_FOR_INPUT, fixture.session.snapshot()?.state)
+        assertEquals(1, listener.messages.size)
+        assertTrue(listener.interruptions.isEmpty())
+        fixture.close()
+    }
+
+    @Test
+    fun lateFirstPresentationAfterDisconnectCannotStartFixedMessage(env: Env) {
+        val listener = MessageRecordingListener()
+        val renderer = Renderer().also { it.gateOnReveal = 1 }
+        val fixture = Fixture(env, listener, renderer)
+        fixture.waitForRevealed(1)
+        assertTrue(listener.messages.isEmpty())
+        fixture.session.cancel(DialogueEndReason.DISCONNECTED)
+        renderer.gate.complete(null)
+        env.tick()
+        assertTrue(listener.messages.isEmpty())
+    }
+
+    @Test
+    fun failedFirstPresentationDoesNotStartFixedMessage(env: Env) {
+        val listener = MessageRecordingListener()
+        val renderer = Renderer().also { it.gateAllPositive = true }
+        val fixture = Fixture(env, listener, renderer)
+        fixture.waitForRevealed(1)
+        renderer.gate.completeExceptionally(IllegalStateException("failed frame"))
+        env.tick()
+        assertTrue(listener.messages.isEmpty())
+        fixture.close()
+    }
+
+    @Test
+    fun localeRefreshInterruptsFixedMessageWithoutReplayingItsVisit(env: Env) {
+        val listener = MessageRecordingListener()
+        val fixture = Fixture(env, listener, translations = mapOf("en" to "Hello", "de" to "Hallo"))
+        fixture.waitForRevealed(1)
+        MinestomDialogueHostTest.done(
+            env,
+            fixture.coreHandle().refreshLocale(LocaleContext("de", 1, "en")),
+        )
+        env.tick()
+        assertEquals(1, listener.messages.size)
+        assertEquals(1, listener.interruptions.size)
+        fixture.close()
+    }
+
+    @Test
+    fun pendingRejectedManualInputDoesNotTurnNaturalCompletionIntoAnInterruption(env: Env) {
+        val listener = MessageRecordingListener()
+        val fixture = Fixture(env, listener, translations = mapOf("en" to "Hello there"))
+        fixture.waitForRevealed(1)
+        val real = fixture.coreHandle()
+        val pending = CompletableFuture<InputResult>()
+        val wrapper =
+            object : DialogueHandle by real {
+                override fun submit(input: DialogueInput): CompletionStage<InputResult> = pending
+            }
+        val field = MinestomDialogueSession::class.java.getDeclaredField("handle")
+        field.isAccessible = true
+        field.set(fixture.session, wrapper)
+        val before = fixture.session.snapshot()!!
+        try {
+            val submitted =
+                fixture.session.submit(
+                    DialogueInput.Confirm(
+                        DialogueInput.InputStamp(before.sessionId, before.renderRevision, 100),
+                        null,
+                    )
+                )
+            assertTrue(
+                env.tickWhile(
+                    { fixture.session.snapshot()?.state != DialogueView.State.WAITING_FOR_INPUT },
+                    Duration.ofSeconds(2),
+                )
+            )
+            env.tick()
+            assertTrue(
+                listener.interruptions.isEmpty(),
+                "Pending input is not accepted manual reveal",
+            )
+            pending.complete(InputResult.STALE)
+            assertEquals(InputResult.STALE, MinestomDialogueHostTest.done(env, submitted))
+            assertTrue(listener.interruptions.isEmpty())
+            assertEquals(1, listener.messages.size)
+        } finally {
+            pending.complete(InputResult.STALE)
+            fixture.close()
+        }
     }
 }

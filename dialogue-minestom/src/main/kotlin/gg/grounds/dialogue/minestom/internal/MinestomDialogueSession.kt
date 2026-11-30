@@ -79,6 +79,8 @@ public class MinestomDialogueSession(
     private val soundPlayer = request.player
     private val soundInstance = request.player.instance
     private val speech = SessionSpeechObserver(request.speechListener, scheduler)
+    private val messages = SessionMessageObserver(request.speechListener)
+    private var messageRevealReceipt: SessionMessageObserver.RevealReceipt? = null
 
     private class SelectionReceipt(val before: DialogueView, val choice: String) {
         var accepted = false
@@ -163,9 +165,18 @@ public class MinestomDialogueSession(
                         replace(value, Optional.empty())
 
                     override fun invalidateTyping() {
-                        if (speech.hasTimedListener) {
+                        if (speech.hasTimedListener || messages.hasListener) {
                             speechInvalidationEpoch.incrementAndGet()
+                            val pendingReveal = messageRevealReceipt
                             scheduler.execute {
+                                if (pendingReveal == null) {
+                                    messages.stop(
+                                        gg.grounds.dialogue.minestom
+                                            .MinestomDialogueMessageInterruption
+                                            .Reason
+                                            .CONTENT_REPLACED
+                                    )
+                                }
                                 speech.stop(
                                     MinestomDialogueSpeechListener.StopReason.CONTENT_REPLACED
                                 )
@@ -197,6 +208,7 @@ public class MinestomDialogueSession(
                         val epoch = soundEpoch.incrementAndGet()
                         val speechEpoch = speechInvalidationEpoch.get()
                         val suppressed = manualReveals.get() > 0
+                        val messageReveal = messageRevealReceipt?.takeIf { it.matches(value) }
                         observeSpeechCandidate(value, epoch, speechEpoch)
                         val selection = selectionReceipt?.takeIf {
                             value.sessionId == it.before.sessionId &&
@@ -218,7 +230,7 @@ public class MinestomDialogueSession(
                                             !token.isCancelled() &&
                                             !speech.terminalDelivered
                                     ) {
-                                        speech.stop(
+                                        stopSpeech(
                                             MinestomDialogueSpeechListener.StopReason
                                                 .PRESENTATION_FAILED
                                         )
@@ -237,8 +249,10 @@ public class MinestomDialogueSession(
                                         soundPlayer.instance !== soundInstance
                                 )
                                     return@execute
-                                if (speechInvalidationEpoch.get() == speechEpoch)
+                                if (speechInvalidationEpoch.get() == speechEpoch) {
+                                    observeMessagePresented(value, messageReveal)
                                     observeSpeechPresented(value, suppressed, timing.orElse(null))
+                                }
                                 if (selection != null && selectionReceipt === selection) {
                                     selection.presented = value
                                     selection.epoch = epoch
@@ -276,7 +290,7 @@ public class MinestomDialogueSession(
                         if (speech.enabled) {
                             scheduler.execute {
                                 if (!finishing.get() && guard.isCurrent() && !token.isCancelled()) {
-                                    speech.stop(
+                                    stopSpeech(
                                         MinestomDialogueSpeechListener.StopReason.CONTENT_REPLACED
                                     )
                                     speech.resetProgress()
@@ -300,7 +314,7 @@ public class MinestomDialogueSession(
                         soundEpoch.incrementAndGet()
                         if (speech.enabled) {
                             scheduler.execute {
-                                speech.stop(MinestomDialogueSpeechListener.StopReason.PAUSED)
+                                stopSpeech(MinestomDialogueSpeechListener.StopReason.PAUSED)
                             }
                         }
                         return surface.closeAsync()
@@ -379,6 +393,59 @@ public class MinestomDialogueSession(
             }
         }
         return lastSpeaker
+    }
+
+    private fun observeMessagePresented(
+        value: DialogueView,
+        reveal: SessionMessageObserver.RevealReceipt?,
+    ) {
+        if (
+            !messages.hasListener ||
+                value.state !in
+                    setOf(DialogueView.State.REVEALING, DialogueView.State.WAITING_FOR_INPUT)
+        )
+            return
+        if (value.state == DialogueView.State.REVEALING && value.revealedGraphemes <= 0) return
+        val current = request ?: return
+        val message =
+            current.content.definition.nodes[value.nodeId] as? DialogueDefinition.Message ?: return
+        val binding = current.speakers[message.speaker] ?: return
+        val event =
+            gg.grounds.dialogue.minestom.MinestomDialogueMessageEvent(
+                value,
+                message.speaker,
+                binding,
+            )
+        val effective = (renderer as? DialogueInputSource)?.effectiveSurface()
+        if (effective == "npc" && reveal != null) {
+            if (reveal.accepted == null) {
+                reveal.presented = event
+                reveal.effective = effective
+                return
+            }
+            if (reveal.accepted == true) {
+                messages.interrupt(
+                    reveal.before,
+                    gg.grounds.dialogue.minestom.MinestomDialogueMessageInterruption.Reason
+                        .MANUAL_REVEAL,
+                )
+                return
+            }
+        }
+        messages.presented(event, effective)
+    }
+
+    private fun stopSpeech(
+        reason: MinestomDialogueSpeechListener.StopReason,
+        terminal: Boolean = false,
+    ) {
+        messages.stop(
+            gg.grounds.dialogue.minestom.MinestomDialogueMessageInterruption.Reason.valueOf(
+                reason.name
+            ),
+            terminal,
+        )
+        speech.stop(reason, terminal)
     }
 
     private fun speechIdentity(value: DialogueView): SessionSpeechObserver.Identity? {
@@ -672,11 +739,41 @@ public class MinestomDialogueSession(
                     input is DialogueInput.RevealFinished &&
                         input.sessionId == current.sessionId &&
                         input.renderRevision == current.renderRevision)
+        val messageReveal =
+            if (suppress && messages.hasListener)
+                SessionMessageObserver.RevealReceipt(checkNotNull(current)).also {
+                    messageRevealReceipt = it
+                }
+            else null
         if (suppress) manualReveals.incrementAndGet()
         return try {
             (handle?.submit(input) ?: CompletableFuture.completedFuture(InputResult.BUSY))
                 .whenComplete { accepted, failure ->
                     if (suppress) manualReveals.decrementAndGet()
+                    if (messageReveal != null) {
+                        val succeeded =
+                            failure == null &&
+                                (accepted == InputResult.ACCEPTED ||
+                                    accepted == InputResult.REVEAL_ONLY)
+                        messageReveal.accepted = succeeded
+                        if (messageRevealReceipt === messageReveal) messageRevealReceipt = null
+                        scheduler.execute {
+                            val presented = messageReveal.presented
+                            messageReveal.presented = null
+                            if (!finishing.get() && guard.isCurrent() && !token.isCancelled()) {
+                                if (succeeded)
+                                    messages.interrupt(
+                                        messageReveal.before,
+                                        gg.grounds.dialogue.minestom
+                                            .MinestomDialogueMessageInterruption
+                                            .Reason
+                                            .MANUAL_REVEAL,
+                                    )
+                                else if (presented != null && view === presented.view)
+                                    messages.presented(presented, messageReveal.effective)
+                            }
+                        }
+                    }
                     if (failure == null && accepted == InputResult.ACCEPTED) {
                         if (selection != null && selectionReceipt === selection) {
                             selection.accepted = true
@@ -717,7 +814,7 @@ public class MinestomDialogueSession(
                 else -> MinestomDialogueSpeechListener.StopReason.SESSION_ENDED
             }
         if (speech.hasListener) {
-            scheduler.execute { speech.stop(speechStop, terminal = true) }
+            scheduler.execute { stopSpeech(speechStop, terminal = true) }
         }
         CompletableFuture.allOf(
                 runtime.closeAsync().toCompletableFuture(),
