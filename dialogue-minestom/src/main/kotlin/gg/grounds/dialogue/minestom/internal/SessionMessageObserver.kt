@@ -37,6 +37,13 @@ internal class SessionMessageObserver(listener: MinestomDialogueSpeechListener) 
     val hasListener: Boolean
         get() = listener != null
 
+    fun replacing(view: DialogueView) {
+        val previous = active?.view ?: return
+        if (visit(previous) == visit(view) && previous.renderRevision != view.renderRevision) {
+            stop(Reason.CONTENT_REPLACED)
+        }
+    }
+
     fun presented(
         event: MinestomDialogueMessageEvent,
         effective: String?,
@@ -49,6 +56,7 @@ internal class SessionMessageObserver(listener: MinestomDialogueSpeechListener) 
         val id = visit(event.view)
         if (seen != id) {
             stop(Reason.CONTENT_REPLACED)
+            if (disabled) return
             seen = id
             suppressed = null
         }

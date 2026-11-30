@@ -114,6 +114,7 @@ class MinestomDialogueSpeechListenerTest {
 
     private class Renderer(var effective: String = "npc") : DialogueRenderer, DialogueInputSource {
         var gateOnReveal: Int? = null
+        var gateNode: String? = null
         var gateAllPositive = false
         val gate = CompletableFuture<Void>()
         var failOnReveal = false
@@ -133,6 +134,7 @@ class MinestomDialogueSpeechListenerTest {
                 object : DialogueRenderer.PresentationHandle {
                     override fun replace(view: DialogueView): CompletionStage<Void> =
                         when {
+                            gateNode == view.nodeId -> gate
                             failOnReveal && view.revealedGraphemes > 0 ->
                                 CompletableFuture.failedFuture(
                                     IllegalStateException("presentation failed")
@@ -942,6 +944,226 @@ class MinestomDialogueSpeechListenerTest {
         } finally {
             pending.complete(InputResult.STALE)
             fixture.close()
+        }
+    }
+
+    @Test
+    fun acceptedAdvanceStopsPreviousMessageBeforeNextPresentationAcknowledgement(env: Env) {
+        val listener = MessageRecordingListener()
+        val renderer = Renderer().also { it.gateNode = "next" }
+        val fixture = Fixture(env, listener, renderer, mapOf("en" to "Hi"), twoMessages = true)
+        assertTrue(
+            env.tickWhile(
+                { fixture.session.snapshot()?.state != DialogueView.State.WAITING_FOR_INPUT },
+                Duration.ofSeconds(2),
+            )
+        )
+        env.tick()
+        assertEquals(1, listener.messages.size)
+        val before = fixture.session.snapshot()!!
+        assertEquals(
+            InputResult.ACCEPTED,
+            MinestomDialogueHostTest.done(
+                env,
+                fixture.session.submit(
+                    DialogueInput.Confirm(
+                        DialogueInput.InputStamp(before.sessionId, before.renderRevision, 100),
+                        null,
+                    )
+                ),
+            ),
+        )
+        env.tick()
+        assertEquals(
+            1,
+            listener.interruptions.size,
+            "Accepted advance must silence the previous message before the next frame ACK",
+        )
+        assertEquals("start", listener.interruptions.single().message.view.nodeId)
+        assertEquals(1, listener.messages.size)
+        renderer.gate.complete(null)
+        assertTrue(env.tickWhile({ listener.messages.size < 2 }, Duration.ofSeconds(2)))
+        assertEquals("next", listener.messages.last().view.nodeId)
+        fixture.close()
+    }
+
+    @Test
+    fun passiveRevealFinishedDoesNotInterruptRecording(env: Env) {
+        val listener = MessageRecordingListener()
+        val fixture =
+            Fixture(
+                env,
+                listener,
+                translations = mapOf("en" to "A longer line for passive receipt"),
+            )
+        fixture.waitForRevealed(1)
+        val before = fixture.session.snapshot()!!
+        assertEquals(
+            InputResult.ACCEPTED,
+            MinestomDialogueHostTest.done(
+                env,
+                fixture.session.submit(
+                    DialogueInput.RevealFinished(before.sessionId, before.renderRevision)
+                ),
+            ),
+        )
+        env.tick()
+        assertTrue(listener.interruptions.isEmpty(), "Passive render receipt must not stop speech")
+        fixture.close()
+    }
+
+    @Test
+    fun pendingRejectedRevealDoesNotSwallowLocaleInterruption(env: Env) {
+        val listener = MessageRecordingListener()
+        val fixture =
+            Fixture(
+                env,
+                listener,
+                translations = mapOf("en" to "A longer original line", "de" to "Eine andere Zeile"),
+            )
+        fixture.waitForRevealed(1)
+        val real = fixture.coreHandle()
+        val pending = CompletableFuture<InputResult>()
+        val field =
+            MinestomDialogueSession::class.java.getDeclaredField("handle").also {
+                it.isAccessible = true
+            }
+        field.set(
+            fixture.session,
+            object : DialogueHandle by real {
+                override fun submit(input: DialogueInput): CompletionStage<InputResult> = pending
+            },
+        )
+        val before = fixture.session.snapshot()!!
+        val submitted =
+            fixture.session.submit(
+                DialogueInput.Confirm(
+                    DialogueInput.InputStamp(before.sessionId, before.renderRevision, 100),
+                    null,
+                )
+            )
+        env.tick()
+        MinestomDialogueHostTest.done(env, real.refreshLocale(LocaleContext("de", 1, "en")))
+        pending.complete(InputResult.STALE)
+        MinestomDialogueHostTest.done(env, submitted)
+        env.tick()
+        assertEquals(
+            1,
+            listener.interruptions.size,
+            "Locale change must interrupt despite unrelated pending reveal",
+        )
+        assertEquals(1, listener.messages.size)
+        fixture.close()
+    }
+
+    @Test
+    fun synchronousSubmitFailureSettlesMessageReceipt(env: Env) {
+        val listener = MessageRecordingListener()
+        val fixture =
+            Fixture(env, listener, translations = mapOf("en" to "A longer line for throw"))
+        fixture.waitForRevealed(1)
+        val real = fixture.coreHandle()
+        val field =
+            MinestomDialogueSession::class.java.getDeclaredField("handle").also {
+                it.isAccessible = true
+            }
+        field.set(
+            fixture.session,
+            object : DialogueHandle by real {
+                override fun submit(input: DialogueInput): CompletionStage<InputResult> =
+                    throw IllegalStateException("submit failed")
+            },
+        )
+        val before = fixture.session.snapshot()!!
+        val result =
+            fixture.session.submit(
+                DialogueInput.Confirm(
+                    DialogueInput.InputStamp(before.sessionId, before.renderRevision, 100),
+                    null,
+                )
+            )
+        assertThrows(Exception::class.java) { MinestomDialogueHostTest.done(env, result) }
+        val receipt =
+            MinestomDialogueSession::class.java.getDeclaredField("messageRevealReceipt").also {
+                it.isAccessible = true
+            }
+        assertNull(receipt.get(fixture.session), "Failed submission must release pending receipt")
+        assertTrue(listener.interruptions.isEmpty())
+        fixture.close()
+    }
+
+    @Test
+    fun publicStartedHandleAdvanceInterruptsBeforeNextAcknowledgement(env: Env) {
+        val listener = MessageRecordingListener()
+        val renderer = Renderer().also { it.gateNode = "next" }
+        val fixture = Fixture(env, listener, renderer, mapOf("en" to "Hi"), twoMessages = true)
+        assertTrue(
+            env.tickWhile(
+                { fixture.session.snapshot()?.state != DialogueView.State.WAITING_FOR_INPUT },
+                Duration.ofSeconds(2),
+            )
+        )
+        val handle = (fixture.ready.join() as DialogueStartResult.Started).handle
+        val before = handle.snapshot()
+        MinestomDialogueHostTest.done(
+            env,
+            handle.submit(
+                DialogueInput.Confirm(
+                    DialogueInput.InputStamp(before.sessionId, before.renderRevision, 100),
+                    null,
+                )
+            ),
+        )
+        env.tick()
+        assertEquals(
+            1,
+            listener.interruptions.size,
+            "Published handle must retain native message ownership",
+        )
+        renderer.gate.complete(null)
+        fixture.close()
+    }
+
+    @Test
+    fun nativePackRevocationInterruptsAlreadyWaitingMessage(env: Env) {
+        val listener = MessageRecordingListener()
+        val fixture = Fixture(env, listener, translations = mapOf("en" to "Hi"))
+        fixture.close()
+        env.tick()
+        listener.messages.clear()
+        listener.interruptions.clear()
+        val host = gg.grounds.dialogue.minestom.MinestomDialogueHost(fixture.base.options)
+        try {
+            assertTrue(
+                host.confirmProxyPack(fixture.player, 1, fixture.base.options.assets.pin, 1, true)
+            )
+            val ticket = host.begin(fixture.request)
+            val started =
+                MinestomDialogueHostTest.done(env, ticket.result()) as DialogueStartResult.Started
+            assertTrue(
+                env.tickWhile(
+                    {
+                        started.handle.snapshot().state != DialogueView.State.WAITING_FOR_INPUT ||
+                            listener.messages.isEmpty()
+                    },
+                    Duration.ofSeconds(3),
+                )
+            )
+            assertEquals("npc", ticket.status().effectiveSurface)
+            assertTrue(
+                host.confirmProxyPack(fixture.player, 1, fixture.base.options.assets.pin, 2, false)
+            )
+            assertTrue(
+                env.tickWhile({ ticket.status().effectiveSurface != "chat" }, Duration.ofSeconds(2))
+            )
+            env.tick()
+            assertEquals(
+                1,
+                listener.interruptions.size,
+                "Native fallback after final frame must stop recording",
+            )
+        } finally {
+            MinestomDialogueHostTest.done(env, host.closeAsync())
         }
     }
 }
