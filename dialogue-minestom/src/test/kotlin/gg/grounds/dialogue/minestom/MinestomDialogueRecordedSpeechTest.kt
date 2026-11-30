@@ -118,9 +118,9 @@ class MinestomDialogueRecordedSpeechTest {
                 },
             )
         output.onMessagePresented(event(content = ContentPin("1".repeat(64))))
-        output.onMessagePresented(event(role = "other"))
+        output.onMessagePresented(event(visit = 1, role = "other"))
         lifetimeValid = false
-        output.onMessagePresented(event())
+        output.onMessagePresented(event(visit = 2))
         lifetimeValid = true
         val foreign =
             MinestomSpeakerBinding("foreign", env.createFlatInstance()) {
@@ -128,20 +128,20 @@ class MinestomDialogueRecordedSpeechTest {
             }
         output.onMessagePresented(event(binding = foreign))
         resolverFails = true
-        output.onMessagePresented(event())
+        output.onMessagePresented(event(visit = 3))
         resolverFails = false
         anchorValid = false
-        output.onMessagePresented(event())
+        output.onMessagePresented(event(visit = 4))
         anchorValid = true
         available = false
-        output.onMessagePresented(event())
+        output.onMessagePresented(event(visit = 5))
         env.tick()
         assertTrue(sounds.collect().isEmpty())
         available = true
         sounds = connection.trackIncoming(SoundEffectPacket::class.java)
         assertSame(instance, player.instance, "Test player must have completed its initial spawn")
         assertTrue(player.isOnline, "Test connection must be online")
-        val first = event()
+        val first = event(visit = 6)
         output.onMessagePresented(first)
         output.onMessagePresented(first)
         output.onStop(MinestomDialogueSpeechListener.StopReason.PAUSED)
@@ -165,7 +165,7 @@ class MinestomDialogueRecordedSpeechTest {
         sounds = connection.trackIncoming(SoundEffectPacket::class.java)
         stops = connection.trackIncoming(StopSoundPacket::class.java)
         lifetimeValid = true
-        output.onMessagePresented(event(visit = 2))
+        output.onMessagePresented(event(visit = 7))
         env.tick()
         assertEquals(1, sounds.collect().size)
         output.close()

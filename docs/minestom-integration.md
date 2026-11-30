@@ -358,6 +358,19 @@ owned visit. Duplicate/late visits and foreign conversations cannot replace it.
 the listener with the host's session lifetime. Shared NPC entities remain owned
 by Scene/NPC. A recording listener cannot be reused for another conversation.
 
+Each presented visit is reserved before application callbacks, including silent
+or failed resolutions. A stop during resolution cancels that reservation. The
+final borrowed anchor is re-read after lookup and immediately before wire
+publication. Ordinary lookup exceptions remain silent and do not disable later
+visits. Application callbacks run outside playback/dispatch monitors. Clip
+lifetime starts after actual packet publication rather than when a queued send
+is requested.
+
+SDK listeners coordinate the physical VOICE key on each concrete connection. A
+new listener taking the same key retires the previous owner before playing;
+late cleanup and timers cannot stop its successor. Different keys and player
+connections retain independent ownership.
+
 ## Optional message reveal durations
 
 Use `preferences.withMessageDurations(mapOf("start" to Duration.ofMillis(5380)))`

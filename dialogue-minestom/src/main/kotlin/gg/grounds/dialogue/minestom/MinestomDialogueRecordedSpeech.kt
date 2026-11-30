@@ -1,6 +1,7 @@
 package gg.grounds.dialogue.minestom
 
 import gg.grounds.dialogue.core.validation.ContentPin
+import gg.grounds.dialogue.minestom.internal.RecordedSpeechChannels
 import gg.grounds.dialogue.minestom.internal.RecordedSpeechCue
 import gg.grounds.dialogue.minestom.internal.RecordedSpeechPlayback
 import gg.grounds.dialogue.minestom.internal.RecordedSpeechVisit
@@ -41,27 +42,44 @@ public class MinestomDialogueRecordedSpeech(
     private fun current(): Boolean =
         try {
             sameConnection() && player.instance === instance && valid.asBoolean
-        } catch (_: RuntimeException) {
+        } catch (_: Exception) {
             false
         }
 
-    private val output =
+    private val channel = RecordedSpeechChannels.forConnection(connection)
+    private val output: RecordedSpeechPlayback =
         RecordedSpeechPlayback(
             ::current,
-            { cue ->
-                if (current()) {
-                    val position = cue.position
-                    player.playSound(
-                        Sound.sound(Key.key(cue.recording.soundKey), Sound.Source.VOICE, .8f, 1f),
-                        position.x(),
-                        position.y(),
-                        position.z(),
-                    )
-                }
-            },
-            { key ->
-                if (sameConnection())
-                    player.stopSound(SoundStop.namedOnSource(Key.key(key), Sound.Source.VOICE))
+            { selection, cue ->
+                val key = Key.key(cue.recording.soundKey)
+                channel.Lease(
+                    key.asString(),
+                    { output.isActive(selection) && current() && output.isActive(selection) },
+                    {
+                        val anchor = cue.speaker?.snapshot?.get()
+                        if (
+                            !sameConnection() ||
+                                player.instance !== instance ||
+                                anchor?.valid == false
+                        )
+                            false
+                        else {
+                            val position = anchor?.lookOrigin ?: cue.position
+                            player.playSound(
+                                Sound.sound(key, Sound.Source.VOICE, .8f, 1f),
+                                position.x(),
+                                position.y(),
+                                position.z(),
+                            )
+                            true
+                        }
+                    },
+                    {
+                        if (sameConnection())
+                            player.stopSound(SoundStop.namedOnSource(key, Sound.Source.VOICE))
+                    },
+                    { output.cancel(selection) },
+                )
             },
             { delay, task ->
                 val scheduled =
@@ -79,20 +97,40 @@ public class MinestomDialogueRecordedSpeech(
 
     override fun onMessagePresented(event: MinestomDialogueMessageEvent) {
         if (
-            event.view.contentPin != contentPin || event.speaker.instance !== instance || !current()
+            event.view.contentPin != contentPin ||
+                event.speaker.instance !== instance ||
+                !sameConnection() ||
+                player.instance !== instance
         )
             return
-        val cue =
-            try {
-                val anchor = event.speaker.snapshot.get()
-                if (!anchor.valid) return
-                val recording = recordings.apply(event) ?: return
-                val position = anchor.lookOrigin
-                RecordedSpeechCue(recording, Pos(position.x(), position.y(), position.z()))
-            } catch (_: RuntimeException) {
+        val selection = output.reserve(visit(event)) ?: return
+        try {
+            if (!current() || !output.isPending(selection)) {
+                output.abandon(selection)
                 return
             }
-        output.start(visit(event), cue)
+            val recording = recordings.apply(event)
+            if (recording == null || !output.isPending(selection)) {
+                output.abandon(selection)
+                return
+            }
+            val anchor = event.speaker.snapshot.get()
+            if (!anchor.valid) {
+                output.abandon(selection)
+                return
+            }
+            val position = anchor.lookOrigin
+            output.commit(
+                selection,
+                RecordedSpeechCue(
+                    recording,
+                    Pos(position.x(), position.y(), position.z()),
+                    event.speaker,
+                ),
+            )
+        } catch (_: Exception) {
+            output.abandon(selection)
+        }
     }
 
     override fun onMessageInterrupted(event: MinestomDialogueMessageInterruption) {
