@@ -338,6 +338,26 @@ The default native world scrollbar supports track heights up to192 GUI
 pixels; unsupported custom geometry falls back intact to chat. All displays
 remain inside the shared per-connection32 budget, including pending/closing ones.
 
+## Fixed dialogue recordings
+
+`MinestomDialogueRecordedSpeech` is the reusable player for non-looping recordings.
+Create one per conversation with the player, instance, validated content pin,
+host lifetime predicate and a resolver from `MinestomDialogueMessageEvent` to an
+optional `MinestomDialogueRecording(soundKey, duration)`. Pass it as the request's
+`speechListener`. The application supplies content admission and recording data;
+the SDK owns private packets, timers and interruption handling. Null recordings,
+resolver errors, invalid anchors and expired lifetimes remain silent.
+
+The player uses the valid borrowed speaker look origin and sends VOICE sound
+only to the captured player connection, at volume 0.8 and unchanged pitch 1.
+Recordings must be non-looping and declare their full positive duration, up to
+60 seconds. Natural typewriter and clip completion never send a truncating stop.
+Accepted manual reveal and other typed message interruptions stop the exact
+owned visit. Duplicate/late visits and foreign conversations cannot replace it.
+`stopCurrent()` stops the owned effect without replaying the same visit; close
+the listener with the host's session lifetime. Shared NPC entities remain owned
+by Scene/NPC. A recording listener cannot be reused for another conversation.
+
 ## Optional message reveal durations
 
 Use `preferences.withMessageDurations(mapOf("start" to Duration.ofMillis(5380)))`
