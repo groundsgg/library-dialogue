@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.0](https://github.com/groundsgg/library-dialogue/compare/v2.0.0...v2.1.0) (2026-11-30)
+
+
+### Features
+
+* **minestom:** expose message-scoped presentation effects ([#56](https://github.com/groundsgg/library-dialogue/issues/56)) ([fa1a66d](https://github.com/groundsgg/library-dialogue/commit/fa1a66d4f52311b9c8cd9e960b5be2e88a961f4b))
+
 ## [2.0.0](https://github.com/groundsgg/library-dialogue/compare/v1.8.0...v2.0.0) (2026-11-30)
 
 ### ⚠ BREAKING CHANGES
