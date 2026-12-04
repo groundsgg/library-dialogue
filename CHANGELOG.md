@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.0](https://github.com/groundsgg/library-dialogue/compare/v2.1.0...v2.2.0) (2026-12-04)
+
+
+### Features
+
+* add recorded speech playback and message reveal timing ([#58](https://github.com/groundsgg/library-dialogue/issues/58)) ([97258b9](https://github.com/groundsgg/library-dialogue/commit/97258b95b5ac7e40ef8a746b98ce7d3e5d9fd3b0))
+
 ## [2.1.0](https://github.com/groundsgg/library-dialogue/compare/v2.0.0...v2.1.0) (2026-11-30)
 
 ### Features
