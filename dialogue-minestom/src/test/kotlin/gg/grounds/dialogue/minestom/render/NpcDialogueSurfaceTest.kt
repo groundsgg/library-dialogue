@@ -31,6 +31,7 @@ import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
 import java.util.concurrent.CompletionStage
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import net.kyori.adventure.key.Key
@@ -117,6 +118,7 @@ class NpcDialogueSurfaceTest {
         gate: CompletableFuture<Void>,
         private val assets: AssetBundle = RenderFixtures.ASSETS,
         private val time: AtomicLong? = null,
+        private val scheduleFromClock: Boolean = false,
     ) {
         val first: Player
         val firstConnection = env.createConnection()
@@ -195,6 +197,27 @@ class NpcDialogueSurfaceTest {
                     targets,
                     object : DialogueScheduler by scheduler {
                         override fun nanoTime(): Long = time?.get() ?: scheduler.nanoTime()
+
+                        override fun schedule(
+                            delay: Duration,
+                            command: Runnable,
+                        ): DialogueScheduler.ScheduledTask {
+                            val clock = time
+                            if (!scheduleFromClock || clock == null)
+                                return scheduler.schedule(delay, command)
+                            val canceled = AtomicBoolean()
+                            val deadline = clock.get() + delay.toNanos()
+                            val poll =
+                                object : Runnable {
+                                    override fun run() {
+                                        if (canceled.get()) return
+                                        if (clock.get() - deadline >= 0) command.run()
+                                        else scheduler.execute(this)
+                                    }
+                                }
+                            scheduler.execute(poll)
+                            return DialogueScheduler.ScheduledTask { canceled.set(true) }
+                        }
                     },
                     { bindingForView?.invoke(it) ?: overriddenBinding ?: binding },
                     {},
@@ -1800,7 +1823,13 @@ class NpcDialogueSurfaceTest {
     @Test
     fun finiteSpeakerStartHeightRisesBeforeTheDialoguePanelAppears(env: Env) {
         val time = AtomicLong()
-        val fixture = Fixture(env, CompletableFuture.completedFuture(null), time = time)
+        val fixture =
+            Fixture(
+                env,
+                CompletableFuture.completedFuture(null),
+                time = time,
+                scheduleFromClock = true,
+            )
         val handle = fixture.open(env, mapOf("npcSpeakerLabelStartHeight" to "2.0"))
         try {
             val opening = handle.replace(fixture.frame()).toCompletableFuture()

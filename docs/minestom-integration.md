@@ -338,6 +338,53 @@ The default native world scrollbar supports track heights up to192 GUI
 pixels; unsupported custom geometry falls back intact to chat. All displays
 remain inside the shared per-connection32 budget, including pending/closing ones.
 
+## Fixed dialogue recordings
+
+`MinestomDialogueRecordedSpeech` is the reusable player for non-looping recordings.
+Create one per conversation with the player, instance, validated content pin,
+host lifetime predicate and a resolver from `MinestomDialogueMessageEvent` to an
+optional `MinestomDialogueRecording(soundKey, duration)`. Pass it as the request's
+`speechListener`. The application supplies content admission and recording data;
+the SDK owns private packets, timers and interruption handling. Null recordings,
+resolver errors, invalid anchors and expired lifetimes remain silent.
+
+The player uses the valid borrowed speaker look origin and sends VOICE sound
+only to the captured player connection, at volume 0.8 and unchanged pitch 1.
+Recordings must be non-looping and declare their full positive duration, up to
+60 seconds. Natural typewriter and clip completion never send a truncating stop.
+Accepted manual reveal and other typed message interruptions stop the exact
+owned visit. Duplicate/late visits and foreign conversations cannot replace it.
+`stopCurrent()` stops the owned effect without replaying the same visit; close
+the listener with the host's session lifetime. Shared NPC entities remain owned
+by Scene/NPC. A recording listener cannot be reused for another conversation.
+
+Each presented visit is reserved before application callbacks, including silent
+or failed resolutions. A stop during resolution cancels that reservation. The
+final borrowed anchor is re-read after lookup and immediately before wire
+publication. Ordinary lookup exceptions remain silent and do not disable later
+visits. Application callbacks run outside playback/dispatch monitors. Clip
+lifetime starts after actual packet publication rather than when a queued send
+is requested.
+
+SDK listeners coordinate the physical VOICE key on each concrete connection. A
+new listener taking the same key retires the previous owner before playing;
+late cleanup and timers cannot stop its successor. Different keys and player
+connections retain independent ownership.
+
+## Optional message reveal durations
+
+Use `preferences.withMessageDurations(mapOf("start" to Duration.ofMillis(5380)))`
+to return a copy with a total reveal duration for selected message node IDs. The
+map is an immutable snapshot; each duration must be positive and at most 60
+seconds. Unlisted nodes retain `graphemeDelay`. The runtime divides each duration
+by the actual resolved grapheme count, so differently sized translations take
+approximately the same time; rounding can add less than one nanosecond per
+grapheme. This provides sentence-level pacing, not word alignment or audio
+playback. Explicit zero `graphemeDelay` still reveals immediately, and manual
+reveal remains available. Native preference overlays preserve the duration map.
+Changing language retains the existing full-text refresh behavior. Audio effects
+must own their lifetime independently of natural typewriter completion.
+
 ## Optional typing sound
 
 Set `PresentationPreferences.effects()["typingSound"]` to `"true"` to enable a

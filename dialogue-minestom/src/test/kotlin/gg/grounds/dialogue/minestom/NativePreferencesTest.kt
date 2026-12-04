@@ -32,6 +32,19 @@ internal class NativePreferencesTest {
         PresentationPreferences("extension:surface", Duration.ofMillis(57), true, effects)
 
     @Test
+    fun overlaysPreserveOptionalMessageDurations() {
+        val timed = base().withMessageDurations(mapOf("start" to Duration.ofSeconds(3)))
+        val overlays =
+            listOf(
+                NativePreferences.withHud(timed, HudOptions.defaults()),
+                NativePreferences.withVisuals(timed, NativeVisualOptions.defaults()),
+                NativePreferences.withSounds(timed, NativeSoundOptions.defaults()),
+                NativePreferences.withNpcPanel(timed, NpcPanelOptions(12.0, 12.0)),
+            )
+        overlays.forEach { assertEquals(timed.messageDurations, it.messageDurations) }
+    }
+
+    @Test
     fun eachDefaultOverlayReplacesItsWholeGroupAndPreservesEveryOtherRawValue() {
         val cases =
             listOf(

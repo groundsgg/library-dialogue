@@ -329,11 +329,12 @@ public class MinestomDialogueSession(
         val preferences =
             if (requestedPreferences.surfaceKey == "chat") {
                 PresentationPreferences(
-                    "chat",
-                    Duration.ZERO,
-                    requestedPreferences.reducedMotion,
-                    requestedPreferences.effects,
-                )
+                        "chat",
+                        Duration.ZERO,
+                        requestedPreferences.reducedMotion,
+                        requestedPreferences.effects,
+                    )
+                    .withMessageDurations(requestedPreferences.messageDurations)
             } else {
                 requestedPreferences
             }

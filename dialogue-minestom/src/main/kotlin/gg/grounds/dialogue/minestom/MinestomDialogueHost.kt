@@ -713,6 +713,8 @@ private constructor(
                             "delay" to preferences.graphemeDelay.toNanos(),
                             "reducedMotion" to preferences.reducedMotion,
                             "effects" to preferences.effects,
+                            "messageDurations" to
+                                preferences.messageDurations.mapValues { it.value.toNanos() },
                         ),
                     "context" to ContentFingerprint.argumentData(request.context),
                     "controls" to
